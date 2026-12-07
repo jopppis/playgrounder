@@ -24,7 +24,7 @@ Status: draft, 2026-12-07. Nothing has been implemented yet.
 - **The v1 DB stores no OSM IDs.** The notebook wrote only name, point, city and source into the SQL seeds. OSM sync needs those IDs, so the converter must recover them by matching.
 - **Admin edits and deletions live in `edited_playgrounds`.** `v_active_playgrounds` applies them. In v2, deleted playgrounds must become tombstones, or the first OSM sync will bring them back.
 - **Per-user data:** visits (one per playground), 1–5 ratings with a public flag, saved filters and preferences.
-- **Base maps:** raster tiles from OSM, Carto and Esri satellite. The satellite option goes away with self-hosted vector tiles.
+- **Base maps:** raster tiles from OSM, Carto and Esri World Imagery (aerial). The self-hosted vector base map replaces OSM and Carto. The Esri aerial layer stays as it is in v1.
 - **Payload measured with the current data:**
   - As one GeoJSON file: 2.1 MB raw, 169 KB gzip, 122 KB brotli.
   - As GeoParquet (zstd): 219 KB, small enough for git.
@@ -42,7 +42,7 @@ GitHub repo                                Bunny: 1 storage zone + 1 pull zone (
 Browser: IndexedDB (visits, ratings, local edits, settings) ⇄ export/import files
 ```
 
-Everything is served from one origin. That means no CORS, one TLS connection and one cache policy to reason about.
+Everything is served from one origin. That means no CORS, one TLS connection and one cache policy to reason about. The one exception is the optional Esri aerial layer, which loads directly from Esri as it does in v1.
 
 ## Key decisions
 
@@ -216,7 +216,7 @@ Each step is roughly one PR, with a check that tells you it's done.
    - Enable brotli.
    - Edge Rules: `Cache-Control: immutable` for hashed paths.
    - No-cache for `index.html`, `manifest.json` and `sw.js`.
-   - Security headers and a CSP. MapLibre needs `worker-src blob:`.
+   - Security headers and a CSP. MapLibre needs `worker-src blob:`. The aerial layer needs `https://server.arcgisonline.com` allowed in `connect-src` and `img-src`.
 8. Write the Bunny module in `pg`: upload (rclone over S3, with the HTTP API as fallback), purge, and prune-older-than.
 9. Upload a small test PMTiles file and verify range requests:
    - `curl -r` against cold and warm edges;
@@ -265,7 +265,8 @@ Each slice is usable on staging.
 17. Map shell:
     - a full-screen map with geolocate;
     - attribution (© OpenStreetMap, Protomaps);
-    - the map view in the URL hash (`#14/60.17/24.94`), with `&p=123` deep-linking a playground.
+    - the map view in the URL hash (`#14/60.17/24.94`), with `&p=123` deep-linking a playground;
+    - a base map switcher, "Map" (vector) or "Aerial". Aerial is the Esri World Imagery raster layer exactly as in v1: same tile URL, the same attribution text, and max zoom 18.
 18. Playground layer: load the manifest and data, cluster, and style visited, unvisited and selected playgrounds. They differ by shape and fill, not colour alone.
 19. Local store: IndexedDB schema v1, migrations, and `persist()`.
 20. Details panel. It's a sidebar on desktop and a bottom sheet on mobile, replacing the popup. It shows:
@@ -356,7 +357,6 @@ This runs in parallel from step 18, once the real map renders.
 3. **Hostnames:** the production domain and a staging subdomain.
 4. **Accept these v1 losses:**
    - Public and average ratings, since there's no backend.
-   - The satellite layer. Orthophotos from the National Land Survey of Finland via WMTS could return later; it's EU-based and free with an API key.
    - Other users' data (already confirmed).
 5. **Migrate the owner's own visits** with `--visits-for`?
 6. **Palette:** any preference before the spike in step 26?
@@ -366,6 +366,7 @@ This runs in parallel from step 18, once the real map renders.
 - **Safari storage eviction.** Mitigated by the install prompt, `persist()` and backup reminders. The risk remains for iOS users who don't install the app.
 - **Bunny range behaviour on cold edges, and S3 API maturity.** The Phase 2 spike covers both before anything depends on them.
 - **Overpass outages.** The weekly job simply retries the following week. If it becomes chronic, Geofabrik's Finland extract (Germany) is the fallback source.
+- **Esri aerial tiles.** They are used anonymously, as in v1. Esri gives no availability guarantee, and its terms may require an ArcGIS account. If the tiles stop working, the fallback is National Land Survey of Finland orthophotos (WMTS, free API key).
 
 ## Sources
 
