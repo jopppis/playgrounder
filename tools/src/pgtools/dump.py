@@ -1,8 +1,9 @@
 """`pg dump FILE`: print a master data file as text, one line per row.
 
-git uses it to show changes to the .parquet files in data/. To turn that on in a clone:
+git uses it to show changes to the .parquet files in data/. To turn that on in a clone,
+run this from the repo root:
 
-    git config diff.parquet.textconv "uv run --quiet --project tools pg dump"
+    git config diff.parquet.textconv "uv run --quiet pg dump"
     git config diff.parquet.cachetextconv true
 """
 

@@ -4,11 +4,11 @@ The master data lives in `data/` as GeoParquet 1.1: WKB geometry in longitude/la
 
 - Writes are deterministic. The same rows always give the same bytes, so git only records real changes.
 - Rows are sorted by their key.
-- `uv run pg validate` (in `tools/`) checks both files. CI runs it whenever `data/` or `tools/` changes.
+- `uv run pg validate` checks both files. CI runs it whenever `data/` or `tools/` changes.
 - `uv run pg dump FILE` prints a file as text, one line per row. Set it up as git's diff driver once per clone, from the repo root, and `git diff` then shows changes row by row:
 
   ```sh
-  git config diff.parquet.textconv "uv run --quiet --project tools pg dump"
+  git config diff.parquet.textconv "uv run --quiet pg dump"
   git config diff.parquet.cachetextconv true
   ```
 

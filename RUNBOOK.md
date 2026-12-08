@@ -7,7 +7,6 @@ How to operate Playgrounder 1.0. Sections for procedures that don't exist yet na
 Step 31 will run this automatically when a change to `data/` is merged to `main`. By hand:
 
 ```sh
-cd tools
 uv run pg build               # validates, then writes build/data/
 uv run pg publish --dry-run   # shows what would change
 uv run pg publish
@@ -20,10 +19,9 @@ uv run pg publish
 Municipal mergers take effect on 1 January. Statistics Finland publishes each year's boundaries as layer `kunta1000k_<year>`. Each January:
 
 ```sh
-cd tools
 uv run pg municipalities --year 2027   # writes data/municipalities.parquet
 uv run pg validate
-git diff ../data/                      # readable once the diff driver in docs/data.md is set up
+git diff data/                         # readable once the diff driver in docs/data.md is set up
 ```
 
 If nothing changed, the file comes out byte for byte the same and there is nothing to commit. Otherwise open a PR. The playground file picks up the new municipalities at the next `pg build`.
@@ -41,7 +39,6 @@ Step 14 adds `pg basemap`, and step 16 adds the `basemap.yml` workflow.
 The pull zone's settings and edge rules are code in `tools/src/pgtools/cdn.py`. Change them there, not in the Bunny dashboard:
 
 ```sh
-cd tools
 uv run pg cdn-config          # show what differs
 uv run pg cdn-config --apply  # make the pull zone match
 ```

@@ -36,6 +36,9 @@ jobs:
             tools:
               - 'tools/**'
               - 'data/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - '.python-version'
               - '.github/workflows/ci.yml'
 
   web:
@@ -71,15 +74,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tools == 'true'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: tools
     steps:
       - uses: actions/checkout@v7
       # setup-uv publishes no major-version tags, so pin a full version.
       - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          working-directory: tools
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
