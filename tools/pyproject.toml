@@ -3,7 +3,10 @@ name = "playgrounder-tools"
 version = "0"
 description = "The pg command: data, base map and deploy tooling for Playgrounder"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "geopandas>=1.2.1",
+    "pyarrow>=26.0.1",
+]
 
 [project.scripts]
 pg = "pgtools.cli:main"

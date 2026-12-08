@@ -1,0 +1,102 @@
+# Data
+
+The master data lives in `data/` as GeoParquet 1.1: WKB geometry in longitude/latitude (OGC:CRS84), zstd compression. `tools/src/pgtools/schema.py` defines the schema and is the only code that reads or writes the files.
+
+- Writes are deterministic. The same rows always give the same bytes, so git only records real changes.
+- Rows are sorted by their key.
+- `uv run pg validate` (in `tools/`) checks both files. CI runs it whenever `data/` or `tools/` changes.
+- `uv run pg dump FILE` prints a file as text, one line per row. Set it up as git's diff driver once per clone, from the repo root, and `git diff` then shows changes row by row:
+
+  ```sh
+  git config diff.parquet.textconv "uv run --quiet --project tools pg dump"
+  git config diff.parquet.cachetextconv true
+  ```
+
+## `data/playgrounds.parquet`
+
+One row per playground, including deleted ones.
+
+| column          | type                     | notes |
+| --------------- | ------------------------ | ----- |
+| `id`            | int64                    | Stable and never reused. See [IDs](#ids). |
+| `geometry`      | Point                    | Rounded to 7 decimals (about 1 cm). For an OSM area, its centroid. |
+| `name`          | string, nullable         | No surrounding spaces. Null when the playground has no name. |
+| `source`        | `osm`, `municipality` or `manual` | Where the playground came from. |
+| `source_ref`    | string, nullable         | The playground's ID in its source. See [Source references](#source-references). |
+| `supervised`    | bool, nullable           | Whether there is supervised play (*ohjattu leikkipuistotoiminta*). Null means unknown. |
+| `features`      | list of strings          | Any of `slide`, `swings`, `sandpit`, `climbing`, `toddler`, `fenced`, `toilets`, `accessible`. Sorted. |
+| `manual_fields` | list of strings          | Fields a person set: any of `name`, `geometry`, `supervised`, `features`. OSM sync doesn't change these. Sorted. |
+| `status`        | `active` or `deleted`    | A deleted row is a tombstone. |
+| `rev`           | int32                    | Starts at 1 and goes up by one with each change. Browser edits record the `rev` they started from, which shows when two edits conflict. |
+| `updated_at`    | timestamp (ms, UTC)      | When the row last changed. |
+
+### IDs
+
+- `pg` assigns new IDs in sequence, from 1 up.
+- Playgrounds added in the browser get a random ID of 1,000,000,000 or more. Merging them keeps that ID, so visits to them survive.
+- An ID is never reused. Deleting a playground sets `status` to `deleted` and keeps the row.
+
+### Tombstones
+
+A deleted row stays in the file:
+
+- so its ID is never reused;
+- so OSM sync recognises the element by its `source_ref` and doesn't add it back.
+
+`pg build` leaves tombstones out of the published file.
+
+### Source references
+
+| source         | `source_ref`                     | example                     |
+| -------------- | -------------------------------- | --------------------------- |
+| `osm`          | `osm:<node, way or relation>/<id>` | `osm:way/131511488`       |
+| `municipality` | `<dataset>:<id in the dataset>`  | `hel:78680`                 |
+| `manual`       | none                             |                             |
+
+The municipal datasets are frozen at what the 0.x app imported in 2025:
+
+| prefix | dataset | ID |
+| ------ | ------- | -- |
+| `hel`  | Helsinki region service map (*palvelukartta*): Helsinki, Espoo, Vantaa and Kauniainen | `ID` |
+| `tku`  | Turku and Kaarina playgrounds | `Id` |
+| `tre`  | Tampere playgrounds | `ID` |
+| `oulu` | Oulu playgrounds (`gis:leikkipaikat`) | `Tunnus`, which is unique in that dataset |
+
+The raw files are in git at tag `v0.27.0`, under `data/playgrounds/`.
+
+### Rules
+
+`pg validate` checks these:
+
+- IDs are positive and unique, and the rows are sorted by ID.
+- A `source_ref` is unique across all rows, including tombstones. It is required for `osm` and `municipality` and has the format above. `manual` rows have none.
+- `source`, `status`, `features` and `manual_fields` only hold the values listed above.
+- Every point is inside Finland's bounding box (19.0–31.6° E, 59.3–70.1° N).
+- Every active playground is in a Finnish municipality, or within 2 km of one. The boundaries are coarse along the coast, so piers and shore parks can fall just outside.
+- No two active playgrounds are within 5 m of each other.
+
+## `data/municipalities.parquet`
+
+Finland's municipalities, one row each.
+
+| column     | type                  | notes |
+| ---------- | --------------------- | ----- |
+| `code`     | string                | Statistics Finland's three-digit code, such as `091`. |
+| `name_fi`  | string                | Finnish name. |
+| `name_sv`  | string                | Swedish name. Same as the Finnish one for most municipalities. |
+| `geometry` | Polygon or MultiPolygon | |
+
+The file's metadata records the boundaries' year and source.
+
+## Sources and licences
+
+| data | source | licence |
+| ---- | ------ | ------- |
+| OSM playgrounds | © OpenStreetMap contributors | ODbL 1.0 |
+| `hel` | Helsinki, Espoo, Vantaa and Kauniainen, service map | not yet confirmed |
+| `tku` | Turun kaupunki | not yet confirmed |
+| `tre` | Tampereen kaupunki | CC BY 4.0 (data.tampere.fi, checked 2026-12-08) |
+| `oulu` | Oulun kaupunki | not yet confirmed |
+| Municipal boundaries | Tilastokeskus (Statistics Finland) | not yet confirmed |
+
+Finnish municipal open data is usually CC BY 4.0, which requires credit. Confirm each licence on its dataset page before the About panel is written (plan step 24). The About panel must credit all of them.

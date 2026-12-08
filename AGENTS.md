@@ -40,6 +40,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and
 - Bunny secrets live in `.env` at the repo root, which git ignores, and `pg` loads them. Never print their values. Zone IDs and hostnames are not secret and live in `tools/src/pgtools/bunny.py`.
 - Change the pull zone's settings and edge rules in `tools/src/pgtools/cdn.py`, then run `pg cdn-config --apply`. Don't change them in the Bunny dashboard.
 - Playground IDs are never reused. Deleted playgrounds stay as tombstones (`status = deleted`).
+- Only `tools/src/pgtools/schema.py` reads and writes the files in `data/`. `docs/data.md` describes them, and `pg validate` checks them.
 - The UI follows https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb:
   - no eyebrow labels, decorative badges, emoji or gradients;
   - literal copy;

@@ -1,0 +1,230 @@
+"""The master data files in data/, their schema, and reading and writing them.
+
+docs/data.md describes the files. Both are GeoParquet 1.1 with WKB geometry in
+longitude/latitude, compressed with zstd. Writing is deterministic: the same rows
+always give the same bytes, so git only sees real changes.
+"""
+
+import json
+import os
+import re
+import tempfile
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import shapely
+
+REPO = Path(__file__).resolve().parents[3]
+DATA = REPO / "data"
+PLAYGROUNDS = "playgrounds.parquet"
+MUNICIPALITIES = "municipalities.parquet"
+
+SOURCES = ("osm", "municipality", "manual")
+STATUSES = ("active", "deleted")
+FEATURES = ("slide", "swings", "sandpit", "climbing", "toddler", "fenced", "toilets", "accessible")
+# Fields a person can set. OSM sync leaves a field alone once it is listed in manual_fields.
+MANUAL_FIELDS = ("name", "geometry", "supervised", "features")
+
+OSM_REF = re.compile(r"osm:(node|way|relation)/[1-9][0-9]*")
+# Municipal open data, frozen at what 0.x imported. The prefix names the dataset.
+MUNICIPAL_DATASETS = {
+    "hel": "Helsinki region service map (Helsinki, Espoo, Vantaa, Kauniainen)",
+    "tku": "Turku and Kaarina playgrounds",
+    "tre": "Tampere playgrounds",
+    "oulu": "Oulu playgrounds",
+}
+MUNICIPAL_REF = re.compile(rf"({'|'.join(MUNICIPAL_DATASETS)}):\S.*")
+
+# Stored coordinates are rounded to 7 decimals, about 1 cm.
+COORDINATE_DECIMALS = 7
+
+# Playgrounds added in the browser get random IDs from here up (plan decision 6).
+BROWSER_ID_START = 1_000_000_000
+
+
+class DataError(ValueError):
+    pass
+
+
+@dataclass
+class Playground:
+    id: int
+    lon: float
+    lat: float
+    name: str | None
+    source: str
+    source_ref: str | None
+    updated_at: datetime
+    supervised: bool | None = None
+    features: list[str] = field(default_factory=list)
+    manual_fields: list[str] = field(default_factory=list)
+    status: str = "active"
+    rev: int = 1
+
+    @property
+    def active(self) -> bool:
+        return self.status == "active"
+
+
+@dataclass
+class Municipality:
+    code: str
+    name_fi: str
+    name_sv: str
+    geometry: shapely.Geometry
+
+
+def _geo_metadata(geometry_types: list[str]) -> bytes:
+    # No "crs" key: GeoParquet then means OGC:CRS84, longitude/latitude.
+    geo = {
+        "version": "1.1.0",
+        "primary_column": "geometry",
+        "columns": {"geometry": {"encoding": "WKB", "geometry_types": geometry_types}},
+    }
+    return json.dumps(geo, separators=(",", ":")).encode()
+
+
+PLAYGROUND_SCHEMA = pa.schema(
+    [
+        pa.field("id", pa.int64(), nullable=False),
+        pa.field("geometry", pa.binary(), nullable=False),
+        pa.field("name", pa.string()),
+        pa.field("source", pa.string(), nullable=False),
+        pa.field("source_ref", pa.string()),
+        pa.field("supervised", pa.bool_()),
+        pa.field("features", pa.list_(pa.string()), nullable=False),
+        pa.field("manual_fields", pa.list_(pa.string()), nullable=False),
+        pa.field("status", pa.string(), nullable=False),
+        pa.field("rev", pa.int32(), nullable=False),
+        pa.field("updated_at", pa.timestamp("ms", tz="UTC"), nullable=False),
+    ],
+    metadata={"geo": _geo_metadata(["Point"])},
+)
+
+MUNICIPALITY_SCHEMA = pa.schema(
+    [
+        pa.field("code", pa.string(), nullable=False),
+        pa.field("name_fi", pa.string(), nullable=False),
+        pa.field("name_sv", pa.string(), nullable=False),
+        pa.field("geometry", pa.binary(), nullable=False),
+    ],
+    metadata={"geo": _geo_metadata(["Polygon", "MultiPolygon"])},
+)
+
+
+def _wkb(geometries: list[shapely.Geometry]) -> list[bytes]:
+    return list(shapely.to_wkb(geometries, output_dimension=2, byte_order=1, flavor="iso"))
+
+
+def _write(table: pa.Table, path: Path, metadata: dict[str, str] | None = None) -> None:
+    """Write atomically, so a failed write never leaves half a file in data/."""
+    if metadata:
+        table = table.replace_schema_metadata({**table.schema.metadata, **metadata})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    os.close(fd)
+    try:
+        pq.write_table(table, tmp, compression="zstd", compression_level=9)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def _read(path: Path, schema: pa.Schema) -> pa.Table:
+    if not path.is_file():
+        raise DataError(f"{path} does not exist")
+    table = pq.read_table(path)
+    if not table.schema.equals(schema, check_metadata=False):
+        raise DataError(f"{path} does not have the expected columns and types:\n{table.schema}")
+    return table
+
+
+def _ms(moment: datetime) -> datetime:
+    if moment.tzinfo is None:
+        raise DataError(f"timestamp without a time zone: {moment}")
+    moment = moment.astimezone(UTC)
+    return moment.replace(microsecond=moment.microsecond // 1000 * 1000)
+
+
+def write_playgrounds(rows: list[Playground], path: Path | None = None) -> None:
+    rows = sorted(rows, key=lambda r: r.id)
+    points = shapely.points(
+        [round(r.lon, COORDINATE_DECIMALS) for r in rows],
+        [round(r.lat, COORDINATE_DECIMALS) for r in rows],
+    )
+    columns: dict[str, Any] = {
+        "id": [r.id for r in rows],
+        "geometry": _wkb(points),
+        "name": [r.name for r in rows],
+        "source": [r.source for r in rows],
+        "source_ref": [r.source_ref for r in rows],
+        "supervised": [r.supervised for r in rows],
+        "features": [sorted(r.features) for r in rows],
+        "manual_fields": [sorted(r.manual_fields) for r in rows],
+        "status": [r.status for r in rows],
+        "rev": [r.rev for r in rows],
+        "updated_at": [_ms(r.updated_at) for r in rows],
+    }
+    _write(pa.table(columns, schema=PLAYGROUND_SCHEMA), path or DATA / PLAYGROUNDS)
+
+
+def read_playgrounds(path: Path | None = None) -> list[Playground]:
+    table = _read(path or DATA / PLAYGROUNDS, PLAYGROUND_SCHEMA)
+    c = table.to_pydict()
+    points = shapely.from_wkb(c["geometry"])
+    if len(points) and not (shapely.get_type_id(points) == shapely.GeometryType.POINT).all():
+        raise DataError("every playground geometry must be a Point")
+    lons, lats = shapely.get_x(points).tolist(), shapely.get_y(points).tolist()
+    return [
+        Playground(
+            id=c["id"][i],
+            lon=lons[i],
+            lat=lats[i],
+            name=c["name"][i],
+            source=c["source"][i],
+            source_ref=c["source_ref"][i],
+            supervised=c["supervised"][i],
+            features=c["features"][i],
+            manual_fields=c["manual_fields"][i],
+            status=c["status"][i],
+            rev=c["rev"][i],
+            updated_at=c["updated_at"][i],
+        )
+        for i in range(table.num_rows)
+    ]
+
+
+def write_municipalities(
+    rows: list[Municipality], year: int, source: str, path: Path | None = None
+) -> None:
+    rows = sorted(rows, key=lambda m: m.code)
+    columns = {
+        "code": [m.code for m in rows],
+        "name_fi": [m.name_fi for m in rows],
+        "name_sv": [m.name_sv for m in rows],
+        "geometry": _wkb([m.geometry for m in rows]),
+    }
+    about = json.dumps({"year": year, "source": source}, separators=(",", ":"))
+    table = pa.table(columns, schema=MUNICIPALITY_SCHEMA)
+    _write(table, path or DATA / MUNICIPALITIES, {"boundaries": about})
+
+
+def read_municipalities(path: Path | None = None) -> list[Municipality]:
+    table = _read(path or DATA / MUNICIPALITIES, MUNICIPALITY_SCHEMA)
+    c = table.to_pydict()
+    geometries = shapely.from_wkb(c["geometry"])
+    return [
+        Municipality(c["code"][i], c["name_fi"][i], c["name_sv"][i], geometries[i])
+        for i in range(table.num_rows)
+    ]
+
+
+def municipality_boundaries(path: Path | None = None) -> dict[str, Any]:
+    """The year and source recorded in municipalities.parquet."""
+    metadata = pq.read_schema(path or DATA / MUNICIPALITIES).metadata or {}
+    return json.loads(metadata.get(b"boundaries", b"{}"))

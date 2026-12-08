@@ -8,7 +8,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from pgtools import bunny, cdn
+from pgtools import bunny, cdn, dump, validate
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -16,6 +16,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pg", description="Playgrounder data, base map and deploy tooling."
     )
     subparsers = parser.add_subparsers(title="commands", metavar="<command>", required=True)
+    validate.register(subparsers)
+    dump.register(subparsers)
     cdn.register(subparsers)
     return parser
 

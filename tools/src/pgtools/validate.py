@@ -1,0 +1,163 @@
+"""`pg validate`: check the master data in data/.
+
+Exits with status 1 and lists every problem if any check fails. docs/data.md
+describes the rules.
+"""
+
+import argparse
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import shapely
+
+from pgtools import geo, schema
+from pgtools.schema import Municipality, Playground
+
+# Longitude and latitude limits of Finland, Åland included, with a margin.
+FINLAND_BBOX = (19.0, 59.3, 31.6, 70.1)
+# Active playgrounds closer than this are taken to be duplicates.
+DUPLICATE_DISTANCE_M = 5.0
+# How far outside a municipality's boundary an active playground may be. The 1:1,000,000
+# boundaries are coarse along the coast, so piers and shore parks can fall just outside.
+MAX_OUTSIDE_M = 2000.0
+
+
+def _describe(row: Playground) -> str:
+    name = f' "{row.name}"' if row.name else ""
+    return f"id {row.id}{name}"
+
+
+def check_playgrounds(rows: list[Playground], municipalities: list[Municipality]) -> list[str]:
+    problems: list[str] = []
+    ids = [r.id for r in rows]
+    if ids != sorted(ids):
+        problems.append("rows are not sorted by id")
+    for id_, count in Counter(ids).items():
+        if count > 1:
+            problems.append(f"id {id_} is used {count} times")
+    refs = Counter(r.source_ref for r in rows if r.source_ref is not None)
+    for ref, count in refs.items():
+        if count > 1:
+            problems.append(f"source_ref {ref} is used {count} times")
+
+    west, south, east, north = FINLAND_BBOX
+    for r in rows:
+        where = _describe(r)
+        if r.id <= 0:
+            problems.append(f"{where}: id must be positive")
+        if r.source not in schema.SOURCES:
+            problems.append(f"{where}: unknown source {r.source!r}")
+        if r.status not in schema.STATUSES:
+            problems.append(f"{where}: unknown status {r.status!r}")
+        problems += [f"{where}: {p}" for p in _ref_problems(r)]
+        if r.name is not None and (not r.name.strip() or r.name != r.name.strip()):
+            problems.append(f"{where}: name {r.name!r} is blank or has surrounding spaces")
+        for name, values, allowed in (
+            ("features", r.features, schema.FEATURES),
+            ("manual_fields", r.manual_fields, schema.MANUAL_FIELDS),
+        ):
+            if unknown := sorted(set(values) - set(allowed)):
+                problems.append(f"{where}: unknown {name} {unknown}")
+            if len(set(values)) != len(values):
+                problems.append(f"{where}: {name} lists a value twice")
+        if r.rev < 1:
+            problems.append(f"{where}: rev must be at least 1")
+        if not (west <= r.lon <= east and south <= r.lat <= north):
+            problems.append(f"{where}: ({r.lon}, {r.lat}) is outside Finland's bounding box")
+
+    active = [r for r in rows if r.active]
+    if active:
+        points = geo.to_tm35([r.lon for r in active], [r.lat for r in active])
+        problems += _far_from_municipalities(active, points, municipalities)
+        for i, j, gap in geo.close_pairs(points, DUPLICATE_DISTANCE_M):
+            problems.append(
+                f"{_describe(active[i])} and {_describe(active[j])} are {gap:.1f} m apart;"
+                f" active playgrounds must be at least {DUPLICATE_DISTANCE_M:g} m apart"
+            )
+    return problems
+
+
+def _ref_problems(r: Playground) -> list[str]:
+    ref = r.source_ref
+    if r.source == "osm" and not (ref and schema.OSM_REF.fullmatch(ref)):
+        return [f"source osm needs a source_ref like osm:way/123, not {ref!r}"]
+    if r.source == "municipality" and not (ref and schema.MUNICIPAL_REF.fullmatch(ref)):
+        datasets = ", ".join(f"{d}:" for d in schema.MUNICIPAL_DATASETS)
+        return [f"source municipality needs a source_ref starting with {datasets} not {ref!r}"]
+    if r.source == "manual" and ref is not None:
+        return [f"source manual has no source_ref, not {ref!r}"]
+    return []
+
+
+def _far_from_municipalities(
+    active: list[Playground], points: np.ndarray, municipalities: list[Municipality]
+) -> list[str]:
+    if not municipalities:
+        return ["there are no municipalities to check playground locations against"]
+    areas = geo.geometries_to_tm35([m.geometry for m in municipalities])
+    found, _ = shapely.STRtree(areas).query_nearest(
+        points, max_distance=MAX_OUTSIDE_M, return_distance=True
+    )
+    near = set(found[0].tolist())
+    return [
+        f"{_describe(r)}: ({r.lon}, {r.lat}) is more than {MAX_OUTSIDE_M:g} m"
+        " from every Finnish municipality"
+        for i, r in enumerate(active)
+        if i not in near
+    ]
+
+
+def check_municipalities(rows: list[Municipality]) -> list[str]:
+    problems = []
+    for code, count in Counter(m.code for m in rows).items():
+        if count > 1:
+            problems.append(f"municipality {code} is listed {count} times")
+    for m in rows:
+        if not (len(m.code) == 3 and m.code.isdigit()):
+            problems.append(f"municipality {m.code!r}: the code must be three digits")
+        if not m.name_fi or not m.name_sv:
+            problems.append(f"municipality {m.code}: a name is missing")
+        if not shapely.is_valid(m.geometry) or m.geometry.geom_type not in (
+            "Polygon",
+            "MultiPolygon",
+        ):
+            problems.append(f"municipality {m.code} {m.name_fi}: the geometry is not a valid area")
+    return problems
+
+
+def run(args: argparse.Namespace) -> int:
+    data: Path = args.data
+    try:
+        municipalities = schema.read_municipalities(data / schema.MUNICIPALITIES)
+        playgrounds = schema.read_playgrounds(data / schema.PLAYGROUNDS)
+    except schema.DataError as error:
+        print(f"pg validate: {error}")
+        return 1
+    problems = check_municipalities(municipalities)
+    problems += check_playgrounds(playgrounds, municipalities)
+    for problem in problems:
+        print(problem)
+    active = sum(r.active for r in playgrounds)
+    summary = (
+        f"{len(playgrounds):,} playgrounds ({active:,} active, {len(playgrounds) - active:,}"
+        f" deleted) in {len(municipalities)} municipalities"
+    )
+    if problems:
+        print(f"{summary}: {len(problems)} problems")
+        return 1
+    print(f"{summary}: valid")
+    return 0
+
+
+def register(subparsers) -> None:
+    parser = subparsers.add_parser(
+        "validate",
+        help="check the master data",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--data", type=Path, default=schema.DATA, help="data folder (default: %(default)s)"
+    )
+    parser.set_defaults(run=run)

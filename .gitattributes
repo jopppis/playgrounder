@@ -1,0 +1,2 @@
+# `pg dump` shows these as text in git diff. docs/data.md says how to turn it on.
+data/*.parquet diff=parquet
