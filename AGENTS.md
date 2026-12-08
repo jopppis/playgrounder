@@ -48,4 +48,4 @@ CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and
   - whitespace instead of card boxes;
   - one single-weight icon set (Lucide);
   - states that differ by shape or fill, not by colour alone.
-- The UI is in Finnish and English.
+- The UI is in Finnish and English. Its strings live in `web/src/i18n.ts`, in both languages.

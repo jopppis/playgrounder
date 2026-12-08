@@ -30,3 +30,82 @@ main {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Map controls: MapLibre's, and the base map switcher drawn to match them. The system
+   colours Canvas and CanvasText follow the light or dark theme. */
+
+.maplibregl-ctrl-group {
+  background: Canvas;
+}
+
+/* Top right: the attribution spans the bottom of a phone screen until the map moves. */
+.base-switcher {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
+  background: Canvas;
+  color: CanvasText;
+  font-size: 0.875rem;
+}
+
+.base-switcher label {
+  padding: 0 0.75rem;
+  line-height: 29px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* The chosen one is filled, so it stands out without relying on colour. */
+.base-switcher label:has(:checked) {
+  background: CanvasText;
+  color: Canvas;
+}
+
+@media (forced-colors: active) {
+  .base-switcher label:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+.base-switcher label:has(:focus-visible) {
+  box-shadow: 0 0 2px 2px #0096ff;
+}
+
+.base-switcher input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .maplibregl-ctrl-group button + button {
+    border-top-color: #444;
+  }
+
+  /* MapLibre's icons are dark images. This makes them light and keeps their hue. */
+  .maplibregl-ctrl .maplibregl-ctrl-icon,
+  .maplibregl-ctrl-attrib.maplibregl-compact::after {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
+  .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    background-color: rgb(0 0 0 / 50%);
+  }
+
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .maplibregl-ctrl-attrib a {
+    color: rgb(255 255 255 / 75%);
+  }
+}

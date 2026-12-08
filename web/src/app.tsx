@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
+import { t } from './i18n';
 import { loadManifest, type Manifest } from './manifest';
+import { BaseSwitcher } from './map/base-switcher';
 import { MapView } from './map/map-view';
 
 export function App() {
@@ -17,7 +19,8 @@ export function App() {
     <main>
       <h1 class="visually-hidden">Leikkipuistokartta</h1>
       {manifest && <MapView manifest={manifest} />}
-      {failed && <p role="alert">Kartan tietoja ei saatu ladattua. Yritä myöhemmin uudelleen.</p>}
+      {manifest && <BaseSwitcher />}
+      {failed && <p role="alert">{t('loadFailed')}</p>}
     </main>
   );
 }
