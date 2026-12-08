@@ -5,17 +5,25 @@ Each command lives in its own module and registers a subparser here, with
 """
 
 import argparse
+import sys
 from collections.abc import Sequence
+
+from pgtools import bunny, cdn
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pg", description="Playgrounder data, base map and deploy tooling."
     )
-    parser.add_subparsers(title="commands", metavar="<command>", required=True)
+    subparsers = parser.add_subparsers(title="commands", metavar="<command>", required=True)
+    cdn.register(subparsers)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.run(args)
+    try:
+        return args.run(args)
+    except bunny.BunnyError as error:
+        print(f"pg: {error}", file=sys.stderr)
+        return 1

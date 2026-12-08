@@ -1,0 +1,235 @@
+"""`pg cdn-config`: keep the pull zone's settings and edge rules as written here.
+
+Without `--apply` it only prints what differs. Edge rules whose description starts
+with `pg: ` belong to this command: it rewrites them to match and deletes the ones no
+longer listed. Other edge rules are left alone and listed.
+"""
+
+import argparse
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from pgtools import bunny
+
+# Files whose names change whenever their content does, so browsers may keep them forever.
+# /basemap/ holds fonts and sprites, which must go under a versioned folder.
+IMMUTABLE = ("*/assets/*", "*/data/playgrounds.*.json", "*/tiles/*", "*/basemap/*")
+
+ESRI = "https://server.arcgisonline.com"
+CSP = "; ".join(
+    [
+        "default-src 'self'",
+        f"img-src 'self' data: blob: {ESRI}",
+        f"connect-src 'self' {ESRI}",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+SECURITY_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "geolocation=(self), camera=(), microphone=()",
+    "Content-Security-Policy": CSP,
+}
+
+SETTINGS: dict[str, Any] = {
+    # Hotlink protection would refuse visitors who type the address or come from a search.
+    "AllowedReferrers": [],
+    "BlockNoneReferrer": False,
+    "EnableTLS1": False,
+    "EnableTLS1_1": False,
+    # Everything is served from one origin, so no file needs CORS.
+    "EnableAccessControlOriginHeader": False,
+    "IgnoreQueryStrings": True,
+    "DisableCookies": True,
+    "CacheErrorResponses": False,
+    "EnableLogging": True,
+    "LoggingIPAnonymizationEnabled": True,
+}
+
+# bunny.net enum values (EdgeRuleV2Model in the API reference).
+OVERRIDE_CACHE_TIME = 3
+SET_RESPONSE_HEADER = 5
+URL_TRIGGER = 0
+MATCH_ANY = 0
+MATCH_NONE = 2
+
+PREFIX = "pg: "
+
+
+@dataclass(frozen=True)
+class Rule:
+    description: str
+    action: int
+    param1: str
+    param2: str = ""
+    patterns: tuple[str, ...] = ("*",)
+    match_none: bool = False
+
+    def key(self) -> tuple:
+        trigger = (URL_TRIGGER, self.patterns, MATCH_NONE if self.match_none else MATCH_ANY)
+        return (self.action, self.param1, self.param2, (trigger,), MATCH_ANY, True)
+
+    def body(self, guid: str | None) -> dict[str, Any]:
+        rule: dict[str, Any] = {
+            "ActionType": self.action,
+            "ActionParameter1": self.param1,
+            "ActionParameter2": self.param2,
+            "Triggers": [
+                {
+                    "Type": URL_TRIGGER,
+                    "PatternMatches": list(self.patterns),
+                    "PatternMatchingType": MATCH_NONE if self.match_none else MATCH_ANY,
+                }
+            ],
+            "TriggerMatchingType": MATCH_ANY,
+            "Description": self.description,
+            "Enabled": True,
+        }
+        if guid:
+            rule["Guid"] = guid
+        return rule
+
+
+RULES = (
+    Rule(
+        f"{PREFIX}browsers keep hashed and dated files",
+        SET_RESPONSE_HEADER,
+        "Cache-Control",
+        "public, max-age=31536000, immutable",
+        IMMUTABLE,
+    ),
+    Rule(
+        f"{PREFIX}edge does not cache other files",
+        OVERRIDE_CACHE_TIME,
+        "0",
+        patterns=IMMUTABLE,
+        match_none=True,
+    ),
+    Rule(
+        f"{PREFIX}browsers revalidate other files",
+        SET_RESPONSE_HEADER,
+        "Cache-Control",
+        "no-cache",
+        IMMUTABLE,
+        match_none=True,
+    ),
+    *(
+        Rule(f"{PREFIX}header {name}", SET_RESPONSE_HEADER, name, value)
+        for name, value in SECURITY_HEADERS.items()
+    ),
+)
+
+
+def current_key(rule: dict[str, Any]) -> tuple:
+    triggers = tuple(
+        (t["Type"], tuple(t.get("PatternMatches") or ()), t.get("PatternMatchingType"))
+        for t in rule.get("Triggers") or ()
+    )
+    return (
+        rule.get("ActionType"),
+        rule.get("ActionParameter1") or "",
+        rule.get("ActionParameter2") or "",
+        triggers,
+        rule.get("TriggerMatchingType"),
+        bool(rule.get("Enabled")),
+    ) + (("extra actions",) if rule.get("ExtraActions") else ())
+
+
+@dataclass
+class Plan:
+    settings: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+    write: list[tuple[Rule, str | None]] = field(default_factory=list)
+    delete: list[dict[str, Any]] = field(default_factory=list)
+    unmanaged: list[dict[str, Any]] = field(default_factory=list)
+
+    def empty(self) -> bool:
+        return not (self.settings or self.write or self.delete)
+
+
+def make_plan(zone: dict[str, Any]) -> Plan:
+    plan = Plan()
+    for name, wanted in SETTINGS.items():
+        have = zone.get(name)
+        if have != wanted and not (have is None and wanted == []):
+            plan.settings[name] = (have, wanted)
+
+    existing: dict[str, dict[str, Any]] = {}
+    for rule in zone.get("EdgeRules") or ():
+        description = rule.get("Description") or ""
+        if not description.startswith(PREFIX):
+            plan.unmanaged.append(rule)
+        elif description in existing:
+            plan.delete.append(rule)
+        else:
+            existing[description] = rule
+
+    wanted_descriptions = {rule.description for rule in RULES}
+    for rule in RULES:
+        have = existing.get(rule.description)
+        if have is None:
+            plan.write.append((rule, None))
+        elif current_key(have) != rule.key():
+            plan.write.append((rule, have["Guid"]))
+    plan.delete += [r for d, r in existing.items() if d not in wanted_descriptions]
+    return plan
+
+
+def show(plan: Plan) -> None:
+    for name, (have, wanted) in plan.settings.items():
+        print(f"setting {name}: {json.dumps(have)} -> {json.dumps(wanted)}")
+    for rule, guid in plan.write:
+        print(f"edge rule {'update' if guid else 'add'}: {rule.description}")
+    for rule in plan.delete:
+        print(f"edge rule delete: {rule.get('Description')}")
+    for rule in plan.unmanaged:
+        print(f"edge rule left alone (not managed by pg): {rule.get('Description')!r}")
+
+
+def apply(plan: Plan) -> None:
+    zone_path = f"/pullzone/{bunny.PULL_ZONE_ID}"
+    if plan.settings:
+        bunny.api("POST", zone_path, {name: wanted for name, (_, wanted) in plan.settings.items()})
+    for rule, guid in plan.write:
+        bunny.api("POST", f"{zone_path}/edgerules/addOrUpdate", rule.body(guid))
+    for rule in plan.delete:
+        bunny.api("DELETE", f"{zone_path}/edgerules/{rule['Guid']}")
+
+
+def fetch_zone() -> dict[str, Any]:
+    return bunny.api("GET", f"/pullzone/{bunny.PULL_ZONE_ID}")
+
+
+def run(args: argparse.Namespace) -> int:
+    plan = make_plan(fetch_zone())
+    show(plan)
+    if plan.empty():
+        print("The pull zone matches.")
+        return 0
+    if not args.apply:
+        print("Run with --apply to make these changes.")
+        return 0
+    apply(plan)
+    remaining = make_plan(fetch_zone())
+    if not remaining.empty():
+        print("Still different after applying:")
+        show(remaining)
+        return 1
+    print("Applied. The pull zone matches.")
+    return 0
+
+
+def register(subparsers: argparse._SubParsersAction) -> None:
+    parser = subparsers.add_parser(
+        "cdn-config",
+        help="check or apply the pull zone's settings and edge rules",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--apply", action="store_true", help="make the changes")
+    parser.set_defaults(run=run)
