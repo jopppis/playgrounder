@@ -271,8 +271,11 @@ def convert(rows: list[LegacyRow], matches: dict[str, SourcePoint]) -> Result:
             name=name,
             source=source,
             source_ref=ref,
-            # 0.x stored false for "unknown". Only the Helsinki region data says either way.
-            supervised=row.supervised if ref and ref.startswith("hel:") else None,
+            # 0.x stored false for "unknown". Only the Helsinki region data and the admin's
+            # own edits say either way.
+            supervised=row.supervised
+            if "supervised" in row.edited or (ref and ref.startswith("hel:"))
+            else None,
             manual_fields=sorted(row.edited),
             status="active" if row.active else "deleted",
             updated_at=row.changed_at or row.created_at,

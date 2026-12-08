@@ -210,6 +210,22 @@ def test_supervised_comes_only_from_helsinki_data_and_names_are_tidied():
     assert result.names_tidied == 1
 
 
+def test_supervised_keeps_the_admins_edit_anywhere():
+    raw, geometries = sources(("osm:node/1", 24.95, 60.17, None))
+    rows = [
+        row("o", 24.95, edited={"supervised"}),
+        row("u", 24.96, source="community", name="Oma", edited={"supervised"}),
+    ]
+    rows[0].supervised = True
+
+    result = legacy.convert(rows, legacy.match(rows, raw, geometries))
+
+    assert [(p.supervised, p.manual_fields) for p in result.rows] == [
+        (True, ["supervised"]),
+        (False, ["supervised"]),
+    ]
+
+
 def test_backup_merges_visits_and_uses_finnish_dates(tmp_path):
     visits = tmp_path / "my_visits.csv"
     write_csv(

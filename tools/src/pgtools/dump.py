@@ -13,7 +13,6 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-import pyarrow.parquet as pq
 import shapely
 
 from pgtools import schema
@@ -82,12 +81,9 @@ def municipality_lines(path: Path) -> Iterator[str]:
 
 
 def lines(path: Path) -> Iterator[str]:
-    names = set(pq.read_schema(path).names)
-    if names == set(schema.PLAYGROUND_SCHEMA.names):
+    if schema.file_kind(path) == "playgrounds":
         return playground_lines(path)
-    if names == set(schema.MUNICIPALITY_SCHEMA.names):
-        return municipality_lines(path)
-    raise schema.DataError(f"{path} is not a playground or municipality file")
+    return municipality_lines(path)
 
 
 def run(args: argparse.Namespace) -> int:

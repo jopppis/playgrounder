@@ -154,3 +154,12 @@ def test_publish_uploads_the_file_then_the_manifest(data, tmp_path, storage):
 def test_publish_without_a_build(tmp_path, storage, capsys):
     assert publish.run(args(tmp_path / "nothing")) == 1
     assert "run pg build first" in capsys.readouterr().out
+
+
+def test_publish_without_the_built_file(data, tmp_path, storage, capsys):
+    path, _ = build.build(data([playground(1)]), tmp_path / "out")
+    path.unlink()
+
+    assert publish.run(args(tmp_path / "out")) == 1
+    assert "run pg build first" in capsys.readouterr().out
+    assert storage == {}

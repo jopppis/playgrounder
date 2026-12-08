@@ -228,6 +228,18 @@ def read_municipalities(path: Path | None = None) -> list[Municipality]:
     ]
 
 
+def file_kind(path: Path) -> str:
+    """Whether a parquet file holds "playgrounds" or "municipalities", by its columns."""
+    if not path.is_file():
+        raise DataError(f"{path} does not exist")
+    names = set(pq.read_schema(path).names)
+    if names == set(PLAYGROUND_SCHEMA.names):
+        return "playgrounds"
+    if names == set(MUNICIPALITY_SCHEMA.names):
+        return "municipalities"
+    raise DataError(f"{path} is not a playground or municipality file")
+
+
 def municipality_boundaries(path: Path | None = None) -> dict[str, Any]:
     """The year and source recorded in municipalities.parquet."""
     metadata = pq.read_schema(path or DATA / MUNICIPALITIES).metadata or {}

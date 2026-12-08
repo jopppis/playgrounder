@@ -40,6 +40,9 @@ def run(args: argparse.Namespace) -> int:
         return 1
     built = json.loads(manifest_path.read_text())
     name = built["playgrounds"]["url"].removeprefix(build.DATA_PATH)
+    if not (folder / name).is_file():
+        print(f"pg publish: {folder / name} is missing; run pg build first")
+        return 1
 
     stored = {f.name for f in bunny.list_folder(FOLDER)}
     if name in stored:
