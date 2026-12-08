@@ -44,7 +44,9 @@ Step 28 adds `pg apply-changes`.
 
 ## Refresh the base map
 
-Step 16 will run this quarterly in the `basemap.yml` workflow. By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
+The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. GitHub runs scheduled and manual workflows only from `main`, so both start at cutover (plan step 36). Until then, and after it too, a push that changes the workflow or `pg basemap` runs a dry run.
+
+By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
 
 ```sh
 uv run pg basemap --publish --dry-run   # the newest build, the sizes and what would change
@@ -71,7 +73,7 @@ Edge rules whose description starts with `pg: ` belong to the command: it rewrit
 
 ## Rotate keys
 
-Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. Step 32 copies them to the GitHub `production` environment.
+Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD` and `BUNNY_S3_SECRET` for the base map workflow. After rotating a key, update it there too (Settings → Environments → production).
 
 | Variable | What it is | How to rotate |
 | --- | --- | --- |

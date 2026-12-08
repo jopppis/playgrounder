@@ -1,0 +1,70 @@
+name: Base map
+
+# Refreshes the base map from the newest Protomaps build with `pg basemap --publish`.
+# RUNBOOK.md, "Refresh the base map", has the details and how to run it by hand.
+on:
+  schedule:
+    # 04:23 UTC on the 2nd of January, April, July and October. Scheduled runs use main.
+    - cron: '23 4 2 1,4,7,10 *'
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'Protomaps build date, as YYYYMMDD. Leave empty for the newest.'
+        required: false
+        default: ''
+      dry-run:
+        description: 'Only show what would change'
+        type: boolean
+        default: false
+  # A change to the workflow or to pg basemap gets a dry run, which uploads nothing.
+  push:
+    branches: [main, rewrite]
+    paths:
+      - '.github/workflows/basemap.yml'
+      - 'tools/src/pgtools/basemap.py'
+
+permissions:
+  contents: read
+
+# pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once.
+concurrency:
+  group: manifest
+  cancel-in-progress: false
+
+jobs:
+  basemap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # setup-uv publishes no major-version tags, so pin a full version.
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - name: Install pmtiles and rclone
+        env:
+          PMTILES_VERSION: 1.31.2
+          PMTILES_SHA256: 3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o pmtiles.tar.gz \
+            "https://github.com/protomaps/go-pmtiles/releases/download/v${PMTILES_VERSION}/go-pmtiles_${PMTILES_VERSION}_Linux_x86_64.tar.gz"
+          echo "${PMTILES_SHA256}  pmtiles.tar.gz" | sha256sum --check
+          mkdir bin
+          tar -xzf pmtiles.tar.gz -C bin pmtiles
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+      - name: pg basemap
+        env:
+          BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
+          BUNNY_S3_SECRET: ${{ secrets.BUNNY_S3_SECRET }}
+          BUILD: ${{ inputs.build }}
+          DRY_RUN: ${{ github.event_name == 'push' || inputs.dry-run }}
+        run: |
+          args=(--publish)
+          if [ -n "$BUILD" ]; then args+=(--build "$BUILD"); fi
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          uv run pg basemap "${args[@]}"
