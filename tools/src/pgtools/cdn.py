@@ -45,6 +45,9 @@ SETTINGS: dict[str, Any] = {
     "EnableTLS1_1": False,
     # Everything is served from one origin, so no file needs CORS.
     "EnableAccessControlOriginHeader": False,
+    # "Optimize for large object delivery". Without it, a range request for a file the edge
+    # hasn't cached gets the whole file with status 200, which breaks PMTiles.
+    "EnableCacheSlice": True,
     "IgnoreQueryStrings": True,
     "DisableCookies": True,
     "CacheErrorResponses": False,

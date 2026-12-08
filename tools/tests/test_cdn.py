@@ -1,6 +1,4 @@
-import os
-
-from pgtools import bunny, cdn
+from pgtools import cdn
 
 
 def matching_zone() -> dict:
@@ -52,25 +50,3 @@ def test_null_referrer_list_counts_as_empty():
     zone = {**matching_zone(), "AllowedReferrers": None}
 
     assert cdn.make_plan(zone).empty()
-
-
-def test_load_dotenv_reads_nearest_file_without_overriding(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text(
-        "# comment\n"
-        "PG_TEST_PLAIN=abc-123   # trailing comment\n"
-        "PG_TEST_QUOTED='has # hash'\n"
-        "PG_TEST_SET=from-file\n"
-    )
-    nested = tmp_path / "tools"
-    nested.mkdir()
-    monkeypatch.setenv("PG_TEST_SET", "from-env")
-    for name in ("PG_TEST_PLAIN", "PG_TEST_QUOTED"):
-        monkeypatch.delenv(name, raising=False)
-
-    bunny.load_dotenv(nested)
-
-    assert os.environ["PG_TEST_PLAIN"] == "abc-123"
-    assert os.environ["PG_TEST_QUOTED"] == "has # hash"
-    assert os.environ["PG_TEST_SET"] == "from-env"
-    for name in ("PG_TEST_PLAIN", "PG_TEST_QUOTED"):
-        monkeypatch.delenv(name)

@@ -1,0 +1,121 @@
+import os
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from pgtools import bunny
+
+NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+
+
+def stored(name: str, days_old: int) -> bunny.StoredFile:
+    return bunny.StoredFile(name, 1, NOW - timedelta(days=days_old))
+
+
+def test_load_dotenv_reads_nearest_file_without_overriding(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(
+        "# comment\n"
+        "PG_TEST_PLAIN=abc-123   # trailing comment\n"
+        "PG_TEST_QUOTED='has # hash'\n"
+        "PG_TEST_SET=from-file\n"
+    )
+    nested = tmp_path / "tools"
+    nested.mkdir()
+    monkeypatch.setenv("PG_TEST_SET", "from-env")
+    for name in ("PG_TEST_PLAIN", "PG_TEST_QUOTED"):
+        monkeypatch.delenv(name, raising=False)
+
+    bunny.load_dotenv(nested)
+
+    assert os.environ["PG_TEST_PLAIN"] == "abc-123"
+    assert os.environ["PG_TEST_QUOTED"] == "has # hash"
+    assert os.environ["PG_TEST_SET"] == "from-env"
+    for name in ("PG_TEST_PLAIN", "PG_TEST_QUOTED"):
+        monkeypatch.delenv(name)
+
+
+def test_prunable_keeps_new_files_and_files_in_use():
+    files = [stored("old.pmtiles", 40), stored("current.pmtiles", 90), stored("new.pmtiles", 2)]
+
+    old = bunny.prunable(files, now=NOW, older_than=timedelta(days=30), keep={"current.pmtiles"})
+
+    assert [f.name for f in old] == ["old.pmtiles"]
+
+
+def test_prune_refuses_to_empty_a_folder(monkeypatch):
+    monkeypatch.setattr(bunny, "list_folder", lambda folder: [stored("a.pmtiles", 40)])
+    monkeypatch.setattr(bunny, "delete", lambda path: pytest.fail("must not delete"))
+
+    with pytest.raises(bunny.BunnyError, match="every file"):
+        bunny.prune("tiles", older_than=timedelta(days=30), keep=[])
+
+
+@pytest.fixture
+def storage_calls(monkeypatch):
+    calls = []
+
+    def fake_storage(method, path, data=None, headers=None):
+        calls.append((method, path, data.read() if data else None, headers or {}))
+        return b""
+
+    monkeypatch.setattr(bunny, "_storage", fake_storage)
+    return calls
+
+
+def test_small_file_goes_over_http_with_its_checksum(tmp_path, storage_calls, monkeypatch):
+    local = tmp_path / "manifest.json"
+    local.write_bytes(b"{}")
+    monkeypatch.setattr(bunny, "_rclone", lambda *a, **k: pytest.fail("must not use S3"))
+
+    bunny.upload(local, "/data/manifest.json")
+
+    [(method, path, body, headers)] = storage_calls
+    assert (method, path, body) == ("PUT", "data/manifest.json", b"{}")
+    assert headers["Checksum"] == bunny.digest(local, "sha256").upper()
+
+
+@pytest.fixture
+def big_file(tmp_path, monkeypatch):
+    local = tmp_path / "fi.pmtiles"
+    local.write_bytes(b"tiles")
+    monkeypatch.setattr(bunny, "S3_THRESHOLD", 1)
+    return local
+
+
+def fake_rclone(monkeypatch, md5: str) -> list[tuple]:
+    calls = []
+
+    def rclone(*args, capture=False):
+        calls.append(args)
+        return f"{md5}  fi.pmtiles\n" if args[0] == "md5sum" else ""
+
+    monkeypatch.setattr(bunny, "_rclone", rclone)
+    return calls
+
+
+def test_big_file_goes_over_s3_and_is_verified(big_file, storage_calls, monkeypatch):
+    calls = fake_rclone(monkeypatch, md5=bunny.digest(big_file, "md5"))
+
+    bunny.upload(big_file, "tiles/fi.pmtiles")
+
+    assert [args[0] for args in calls] == ["copyto", "md5sum"]
+    assert calls[0][-1] == ":s3:playgrounder-web/tiles/fi.pmtiles"
+    assert storage_calls == []
+
+
+def test_big_file_falls_back_to_http_when_s3_result_differs(big_file, storage_calls, monkeypatch):
+    fake_rclone(monkeypatch, md5="0" * 32)
+
+    bunny.upload(big_file, "tiles/fi.pmtiles")
+
+    assert [(m, p) for m, p, _, _ in storage_calls] == [("PUT", "tiles/fi.pmtiles")]
+
+
+def test_purge_covers_every_hostname(monkeypatch):
+    urls = []
+    monkeypatch.setattr(bunny, "api", lambda method, path, body=None: urls.append(path))
+
+    bunny.purge(["/index.html"])
+
+    assert len(urls) == 1 + len(bunny.HOSTNAMES)
+    assert all("index.html" in url for url in urls)

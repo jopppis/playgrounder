@@ -1,13 +1,23 @@
-"""bunny.net: zone identifiers, credentials and a small API client.
+"""bunny.net: zone identifiers, credentials, the API client and storage.
 
 Secrets come from the environment. Locally they can live in `.env` at the repo root,
 which is gitignored. Everything else about the zones is here, in git.
+
+Storage paths are relative to the storage zone root, such as `tiles/fi-20261208.pmtiles`.
 """
 
+import hashlib
 import json
 import os
+import shutil
+import subprocess
+import sys
 import urllib.error
+import urllib.parse
 import urllib.request
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +28,11 @@ STORAGE_ZONE = "playgrounder-web"
 STORAGE_ZONE_ID = 2114582
 STORAGE_HOST = "se.storage.bunnycdn.com"
 S3_ENDPOINT = "https://se-s3.storage.bunnycdn.com"
+CDN_HOSTNAME = "playgrounder-web.b-cdn.net"
 HOSTNAMES = ("next.leikkipuistokartta.fi",)
+
+# Files at least this big go through the S3 API, which uploads them in parts.
+S3_THRESHOLD = 100 * 1024 * 1024
 
 
 class BunnyError(RuntimeError):
@@ -55,18 +69,165 @@ def secret(name: str) -> str:
     return value
 
 
+def _request(request: urllib.request.Request, what: str) -> bytes:
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        detail = error.read()[:500].decode(errors="replace")
+        raise BunnyError(f"{what}: HTTP {error.code} {detail}") from None
+    except urllib.error.URLError as error:
+        raise BunnyError(f"{what}: {error.reason}") from None
+
+
 def api(method: str, path: str, body: Any = None) -> Any:
-    """Call the bunny.net API with the account or scoped key in BUNNY_API_KEY."""
+    """Call the bunny.net API with the scoped key in BUNNY_API_KEY."""
     headers = {"AccessKey": secret("BUNNY_API_KEY"), "Accept": "application/json"}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(API + path, data=data, method=method, headers=headers)
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            payload = response.read()
-    except urllib.error.HTTPError as error:
-        detail = error.read()[:500].decode(errors="replace")
-        raise BunnyError(f"{method} {path}: HTTP {error.code} {detail}") from None
+    payload = _request(request, f"{method} {path}")
     return json.loads(payload) if payload else None
+
+
+# Storage
+
+
+@dataclass(frozen=True)
+class StoredFile:
+    name: str
+    size: int
+    changed: datetime
+
+
+def _storage(method: str, path: str, data: Any = None, headers: dict | None = None) -> bytes:
+    url = f"https://{STORAGE_HOST}/{STORAGE_ZONE}/{urllib.parse.quote(path.lstrip('/'))}"
+    headers = {"AccessKey": secret("BUNNY_STORAGE_PASSWORD"), **(headers or {})}
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    return _request(request, f"storage {method} /{path.lstrip('/')}")
+
+
+def digest(path: Path, algorithm: str) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, algorithm).hexdigest()
+
+
+def list_folder(folder: str) -> list[StoredFile]:
+    """The files directly inside a storage folder, without subfolders. Missing means empty."""
+    folder = folder.strip("/")
+    listing = _storage(
+        "GET", f"{folder}/" if folder else "", headers={"Accept": "application/json"}
+    )
+    return [
+        StoredFile(
+            name=item["ObjectName"],
+            size=item["Length"],
+            changed=datetime.fromisoformat(item["LastChanged"]).astimezone(UTC),
+        )
+        for item in json.loads(listing)
+        if not item["IsDirectory"]
+    ]
+
+
+def upload(local: Path, path: str) -> None:
+    """Upload one file and check that storage holds the same bytes.
+
+    Files of S3_THRESHOLD or more go through the S3 API with rclone, which uploads them
+    in parts. Smaller files, and big ones when S3 is unavailable or fails, use the HTTP API.
+    """
+    path = path.lstrip("/")
+    if local.stat().st_size >= S3_THRESHOLD:
+        try:
+            _rclone("copyto", "--stats-one-line", "--stats=30s", str(local), _s3(path))
+            # The HTTP listing's checksum is not the file's SHA-256 after a multipart
+            # upload, but the S3 API reports the whole file's MD5.
+            if _rclone("md5sum", _s3(path), capture=True).split()[:1] != [digest(local, "md5")]:
+                raise BunnyError(f"after the S3 upload, /{path} does not match {local}")
+            return
+        except BunnyError as error:
+            print(f"pg: S3 upload failed, using the HTTP API instead: {error}", file=sys.stderr)
+    with local.open("rb") as body:
+        headers = {
+            "Content-Type": "application/octet-stream",
+            "Content-Length": str(local.stat().st_size),
+            # Storage refuses the upload if the bytes it received don't match.
+            "Checksum": digest(local, "sha256").upper(),
+        }
+        _storage("PUT", path, data=body, headers=headers)
+
+
+def _s3(path: str) -> str:
+    return f":s3:{STORAGE_ZONE}/{path.lstrip('/')}"
+
+
+def _rclone(*args: str, capture: bool = False) -> str:
+    rclone = shutil.which("rclone")
+    if rclone is None:
+        raise BunnyError("rclone is not installed")
+    env = {
+        **os.environ,
+        "RCLONE_S3_PROVIDER": "Other",
+        "RCLONE_S3_ENDPOINT": S3_ENDPOINT,
+        "RCLONE_S3_ACCESS_KEY_ID": STORAGE_ZONE,
+        "RCLONE_S3_SECRET_ACCESS_KEY": secret("BUNNY_S3_SECRET"),
+        "RCLONE_S3_NO_CHECK_BUCKET": "true",
+    }
+    result = subprocess.run(
+        [rclone, *args],
+        env=env,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE if capture else None,
+    )
+    if result.returncode != 0:
+        raise BunnyError(f"rclone {args[0]} exited with status {result.returncode}")
+    return result.stdout or ""
+
+
+def delete(path: str) -> None:
+    _storage("DELETE", path)
+
+
+def prunable(
+    files: Iterable[StoredFile], *, now: datetime, older_than: timedelta, keep: Iterable[str]
+) -> list[StoredFile]:
+    """The files changed before `now - older_than`, except those named in `keep`."""
+    keep = set(keep)
+    cutoff = now - older_than
+    return [f for f in files if f.changed < cutoff and f.name not in keep]
+
+
+def prune(
+    folder: str, *, older_than: timedelta, keep: Iterable[str], dry_run: bool = False
+) -> list[str]:
+    """Delete old files directly inside `folder`, except those named in `keep`.
+
+    Refuses to empty the folder, which would mean `keep` misses the files in use.
+    """
+    folder = folder.strip("/")
+    files = list_folder(folder)
+    old = prunable(files, now=datetime.now(UTC), older_than=older_than, keep=keep)
+    if files and len(old) == len(files):
+        raise BunnyError(f"pruning would delete every file in /{folder}/; refusing")
+    for file in old:
+        print(f"{'would delete' if dry_run else 'delete'} /{folder}/{file.name}")
+        if not dry_run:
+            delete(f"{folder}/{file.name}")
+    return [file.name for file in old]
+
+
+# CDN cache
+
+
+def purge(paths: Iterable[str]) -> None:
+    """Remove paths from the CDN cache on every hostname. A trailing `*` matches a prefix."""
+    for host in (CDN_HOSTNAME, *HOSTNAMES):
+        for path in paths:
+            url = f"https://{host}/{path.lstrip('/')}"
+            api("POST", "/purge?" + urllib.parse.urlencode({"url": url, "async": "false"}))
+
+
+def purge_all() -> None:
+    api("POST", f"/pullzone/{PULL_ZONE_ID}/purgeCache")
