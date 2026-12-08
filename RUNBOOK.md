@@ -4,7 +4,16 @@ How to operate Playgrounder 1.0. Sections for procedures that don't exist yet na
 
 ## Publish playground data
 
-Step 13 adds `pg build` and `pg publish`. Step 31 runs them automatically when a change to `data/` is merged to `main`.
+Step 31 will run this automatically when a change to `data/` is merged to `main`. By hand:
+
+```sh
+cd tools
+uv run pg build               # validates, then writes build/data/
+uv run pg publish --dry-run   # shows what would change
+uv run pg publish
+```
+
+`pg publish` uploads the playground file, then points `/data/manifest.json` at it. Visitors get the new data on their next page load, with no purge. Running it again changes nothing. Old playground files are deleted 30 days after they stop being current.
 
 ## Update municipal boundaries
 
@@ -54,4 +63,5 @@ After rotating, `uv run pg cdn-config` checks the API key.
 ## Restore
 
 - **0.x data:** the export from 2026-12-07 is on the owner's machine in `~/playgrounder-0.x-export/2026-12-07/`. Its `README.txt` describes the files.
-- **Published files:** steps 13 and 14 add this.
+- **Playground data:** git holds every version. Revert the change in `data/`, then publish as above. The older file is uploaded again if it was already deleted.
+- **Base map files:** step 14 adds this.

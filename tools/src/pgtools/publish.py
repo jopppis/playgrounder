@@ -1,0 +1,84 @@
+"""`pg publish`: upload what pg build made to Bunny's /data/.
+
+1. Uploads the playground file, unless storage already has it.
+2. Updates the "playgrounds" entry of /data/manifest.json and keeps its other entries,
+   such as the base map's. The app sees the new data from its next page load.
+3. Deletes playground files older than 30 days that the manifest no longer names. Older
+   copies of the app shell or a service worker may still ask for a recent one.
+
+The edge never caches manifest.json (pg cdn-config), so nothing needs purging.
+"""
+
+import argparse
+import json
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from pgtools import build, bunny
+
+FOLDER = "data"
+KEEP_FOR = timedelta(days=30)
+
+
+def merged_manifest(current: bytes | None, built: dict[str, Any]) -> dict[str, Any]:
+    """The live manifest with the newly built entries in place of the old ones."""
+    live = json.loads(current) if current else {}
+    if live.get("format", build.MANIFEST_FORMAT) != build.MANIFEST_FORMAT:
+        raise bunny.BunnyError(
+            f"the live manifest has format {live['format']}, and this pg writes"
+            f" {build.MANIFEST_FORMAT}"
+        )
+    return {**live, **built}
+
+
+def run(args: argparse.Namespace) -> int:
+    folder: Path = args.out / FOLDER
+    manifest_path = folder / build.MANIFEST
+    if not manifest_path.is_file():
+        print(f"pg publish: {manifest_path} is missing; run pg build first")
+        return 1
+    built = json.loads(manifest_path.read_text())
+    name = built["playgrounds"]["url"].removeprefix(build.DATA_PATH)
+
+    stored = {f.name for f in bunny.list_folder(FOLDER)}
+    if name in stored:
+        print(f"/{FOLDER}/{name} is already stored")
+    elif args.dry_run:
+        print(f"would upload /{FOLDER}/{name}")
+    else:
+        bunny.upload(folder / name, f"{FOLDER}/{name}")
+        print(f"uploaded /{FOLDER}/{name}")
+
+    live_bytes = bunny.download(f"{FOLDER}/{build.MANIFEST}")
+    new = merged_manifest(live_bytes, built)
+    if live_bytes and json.loads(live_bytes) == new:
+        print(f"/{FOLDER}/{build.MANIFEST} already names it")
+    elif args.dry_run:
+        print(f"would update /{FOLDER}/{build.MANIFEST}:\n{json.dumps(new, indent=2)}")
+    else:
+        local = folder / f".{build.MANIFEST}.publish"
+        local.write_text(json.dumps(new, indent=2) + "\n")
+        bunny.upload(local, f"{FOLDER}/{build.MANIFEST}")
+        local.unlink()
+        print(f"updated /{FOLDER}/{build.MANIFEST}")
+
+    bunny.prune(FOLDER, older_than=KEEP_FOR, keep={name, build.MANIFEST}, dry_run=args.dry_run)
+    return 0
+
+
+def register(subparsers) -> None:
+    parser = subparsers.add_parser(
+        "publish",
+        help="upload the built playground data",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=build.OUT,
+        help="the folder pg build wrote to (default: %(default)s)",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="only show what would change")
+    parser.set_defaults(run=run)

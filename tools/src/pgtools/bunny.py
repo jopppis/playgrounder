@@ -36,7 +36,9 @@ S3_THRESHOLD = 100 * 1024 * 1024
 
 
 class BunnyError(RuntimeError):
-    pass
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status  # the HTTP status, when there was a response
 
 
 def load_dotenv(start: Path | None = None) -> None:
@@ -75,7 +77,7 @@ def _request(request: urllib.request.Request, what: str) -> bytes:
             return response.read()
     except urllib.error.HTTPError as error:
         detail = error.read()[:500].decode(errors="replace")
-        raise BunnyError(f"{what}: HTTP {error.code} {detail}") from None
+        raise BunnyError(f"{what}: HTTP {error.code} {detail}", error.code) from None
     except urllib.error.URLError as error:
         raise BunnyError(f"{what}: {error.reason}") from None
 
@@ -129,6 +131,16 @@ def list_folder(folder: str) -> list[StoredFile]:
         for item in json.loads(listing)
         if not item["IsDirectory"]
     ]
+
+
+def download(path: str) -> bytes | None:
+    """A stored file's bytes, or None if there is no such file."""
+    try:
+        return _storage("GET", path)
+    except BunnyError as error:
+        if error.status == 404:
+            return None
+        raise
 
 
 def upload(local: Path, path: str) -> None:

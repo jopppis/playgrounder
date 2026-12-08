@@ -101,6 +101,47 @@ The file's metadata records the boundaries' year and source.
 
 Finnish municipal open data is usually CC BY 4.0, which requires credit. Confirm each licence on its dataset page before the About panel is written (plan step 24). The About panel must credit all of them.
 
+## Published files
+
+`pg build` writes these to `build/data/` at the repo root, and `pg publish` uploads them to `/data/` on Bunny. The same master data always gives the same bytes.
+
+### `/data/manifest.json`
+
+```json
+{
+  "format": 1,
+  "playgrounds": {
+    "url": "/data/playgrounds.5abf3e964458.json",
+    "count": 6688,
+    "updatedAt": "2026-06-21T06:58:24Z"
+  }
+}
+```
+
+- The app loads it first. It is never cached.
+- `pg publish` replaces the `playgrounds` entry and keeps the others. `pg basemap --publish` (plan step 14) will own a `basemap` entry the same way.
+- `format` goes up only for a change that older app versions can't read.
+- `updatedAt` is the newest `updated_at` in the master data, so the manifest changes only when the data does.
+
+### `/data/playgrounds.<hash>.json`
+
+A GeoJSON FeatureCollection of the active playgrounds. `<hash>` is the start of the content's SHA-256, so the file is cached forever.
+
+Each feature has the master `id` at its top level, a Point with 6-decimal coordinates (about 10 cm) and these properties:
+
+| property       | notes |
+| -------------- | ----- |
+| `name`         | Left out when the playground has no name. |
+| `municipality` | Its code, a key into `municipalities`. The municipality the point is in, or the nearest one for a point just outside. |
+| `source`       | `osm`, `municipality` or `manual`. |
+| `supervised`   | Left out when unknown. |
+| `features`     | Left out when empty. |
+| `rev`          | The master `rev`. Local edits compare it with their `baseRev`. |
+
+The collection also has a `municipalities` member, which GeoJSON allows. It maps every municipality's code to `{ "fi", "sv", "bbox" }`, where `bbox` is `[west, south, east, north]` with 4 decimals.
+
+On 2026-12-08 the file was 1,120 KB, and Bunny served it brotli-compressed at 135 KB.
+
 ## Backup file
 
 The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and imports it again (plan step 22). `pg import-legacy --backup` writes the same format from the owner's 0.x visits.
