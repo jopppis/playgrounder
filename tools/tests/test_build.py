@@ -112,27 +112,6 @@ def test_publish_refuses_a_newer_manifest_format():
         publish.merged_manifest(b'{"format": 2}', {"format": 1})
 
 
-@pytest.fixture
-def storage(monkeypatch):
-    """A fake storage zone: path to bytes."""
-    files: dict[str, bytes] = {}
-    monkeypatch.setattr(
-        bunny,
-        "list_folder",
-        lambda folder: [
-            bunny.StoredFile(p.split("/")[-1], len(b), None)
-            for p, b in files.items()
-            if p.startswith(folder + "/")
-        ],
-    )
-    monkeypatch.setattr(bunny, "download", lambda path: files.get(path))
-    monkeypatch.setattr(
-        bunny, "upload", lambda local, path: files.__setitem__(path, local.read_bytes())
-    )
-    monkeypatch.setattr(bunny, "prune", lambda *a, **k: [])
-    return files
-
-
 def args(out, dry_run=False):
     return type("Args", (), {"out": out, "dry_run": dry_run})
 

@@ -32,7 +32,19 @@ Step 28 adds `pg apply-changes`.
 
 ## Refresh the base map
 
-Step 14 adds `pg basemap`, and step 16 adds the `basemap.yml` workflow.
+Step 16 will run this quarterly in the `basemap.yml` workflow. By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
+
+```sh
+uv run pg basemap --publish --dry-run   # the newest build, the sizes and what would change
+uv run pg basemap --publish
+```
+
+It takes about 10 minutes, most of it downloading from Protomaps and uploading to Bunny. Without `--publish` it only extracts into `build/tiles/`, and a later `--publish` uses those files. `--build YYYYMMDD` picks an older build while Protomaps still lists it.
+
+- It uploads under new dated names and then switches `/data/manifest.json`, so visitors get the new base map on their next page load, with no purge. Archives stay stored for 30 days after the manifest stops naming them.
+- If it says the tile schema has a new major version, the style must change first: update `@protomaps/basemaps` in `web/`, then `TILE_SCHEMA_MAJOR` in `tools/src/pgtools/basemap.py`, in one PR.
+- To update the fonts and sprites, change `ASSETS_COMMIT` in the same file. They go to a new folder under `/basemap/`.
+- Bunny's storage API sometimes refuses a correct password with 401 (about one request in four on 2026-12-08). `pg` tries each storage call up to 9 times, so this only shows if it gets worse.
 
 ## CDN settings
 
@@ -61,4 +73,4 @@ After rotating, `uv run pg cdn-config` checks the API key.
 
 - **0.x data:** the export from 2026-12-07 is on the owner's machine in `~/playgrounder-0.x-export/2026-12-07/`. Its `README.txt` describes the files.
 - **Playground data:** git holds every version. Revert the change in `data/`, then publish as above. The older file is uploaded again if it was already deleted.
-- **Base map files:** step 14 adds this.
+- **Base map:** if a new base map is broken, point the manifest back at the previous one with `uv run pg basemap --publish --build <its date>`. Its archives stay stored for 30 days, so nothing is extracted or uploaded. After that, the same command extracts them again, as long as Protomaps still lists the build.

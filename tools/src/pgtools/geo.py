@@ -10,6 +10,7 @@ import pyproj
 import shapely
 
 _TO_TM35 = pyproj.Transformer.from_crs("OGC:CRS84", "EPSG:3067", always_xy=True)
+_FROM_TM35 = pyproj.Transformer.from_crs("EPSG:3067", "OGC:CRS84", always_xy=True)
 
 
 def to_tm35(lons: Sequence[float], lats: Sequence[float]) -> np.ndarray:
@@ -18,11 +19,20 @@ def to_tm35(lons: Sequence[float], lats: Sequence[float]) -> np.ndarray:
     return shapely.points(x, y)
 
 
-def geometries_to_tm35(geometries: Sequence[shapely.Geometry]) -> np.ndarray:
+def _transform(geometries, transformer: pyproj.Transformer) -> np.ndarray:
     return shapely.transform(
         np.asarray(geometries, dtype=object),
-        lambda xy: np.column_stack(_TO_TM35.transform(xy[:, 0], xy[:, 1])),
+        lambda xy: np.column_stack(transformer.transform(xy[:, 0], xy[:, 1])),
     )
+
+
+def geometries_to_tm35(geometries: Sequence[shapely.Geometry]) -> np.ndarray:
+    return _transform(geometries, _TO_TM35)
+
+
+def geometry_from_tm35(geometry: shapely.Geometry) -> shapely.Geometry:
+    """A geometry in metres, back in longitude/latitude."""
+    return _transform([geometry], _FROM_TM35)[0]
 
 
 def close_pairs(points: np.ndarray, distance: float) -> list[tuple[int, int, float]]:

@@ -34,6 +34,8 @@ uv run pytest
 uv run ruff check && uv run ruff format --check
 ```
 
+Uploads need [rclone](https://rclone.org/install/), and `pg basemap` also needs [pmtiles](https://github.com/protomaps/go-pmtiles/releases).
+
 In VS Code, pick `.venv` with "Python: Select Interpreter". Data Wrangler can then open the `.parquet` files in `data/`. The geometry column shows as WKB bytes.
 
 [RUNBOOK.md](RUNBOOK.md) covers operating the live site. [AGENTS.md](AGENTS.md) describes the architecture and the project rules.

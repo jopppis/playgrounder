@@ -11,6 +11,7 @@ The edge never caches manifest.json (pg cdn-config), so nothing needs purging.
 
 import argparse
 import json
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -53,21 +54,29 @@ def run(args: argparse.Namespace) -> int:
         bunny.upload(folder / name, f"{FOLDER}/{name}")
         print(f"uploaded /{FOLDER}/{name}")
 
-    live_bytes = bunny.download(f"{FOLDER}/{build.MANIFEST}")
-    new = merged_manifest(live_bytes, built)
-    if live_bytes and json.loads(live_bytes) == new:
-        print(f"/{FOLDER}/{build.MANIFEST} already names it")
-    elif args.dry_run:
-        print(f"would update /{FOLDER}/{build.MANIFEST}:\n{json.dumps(new, indent=2)}")
-    else:
-        local = folder / f".{build.MANIFEST}.publish"
-        local.write_text(json.dumps(new, indent=2) + "\n")
-        bunny.upload(local, f"{FOLDER}/{build.MANIFEST}")
-        local.unlink()
-        print(f"updated /{FOLDER}/{build.MANIFEST}")
-
+    update_manifest({"playgrounds": built["playgrounds"]}, dry_run=args.dry_run)
     bunny.prune(FOLDER, older_than=KEEP_FOR, keep={name, build.MANIFEST}, dry_run=args.dry_run)
     return 0
+
+
+def update_manifest(entries: dict[str, Any], *, dry_run: bool = False) -> None:
+    """Replace these entries of the live /data/manifest.json and keep its others.
+
+    pg publish owns the "playgrounds" entry and pg basemap the "basemap" entry.
+    """
+    path = f"{FOLDER}/{build.MANIFEST}"
+    live = bunny.download(path)
+    new = merged_manifest(live, {"format": build.MANIFEST_FORMAT, **entries})
+    if live and json.loads(live) == new:
+        print(f"/{path} is up to date")
+    elif dry_run:
+        print(f"would update /{path}:\n{json.dumps(new, indent=2)}")
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp) / build.MANIFEST
+            local.write_text(json.dumps(new, indent=2) + "\n")
+            bunny.upload(local, path)
+        print(f"updated /{path}")
 
 
 def register(subparsers) -> None:

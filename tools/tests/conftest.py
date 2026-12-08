@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 import shapely
 
+from pgtools import bunny
 from pgtools.schema import Municipality, Playground
 
 WHEN = datetime(2026, 12, 8, 10, 30, 15, 123456, tzinfo=UTC)
@@ -25,3 +26,24 @@ def playground(id: int, lon: float = 24.94, lat: float = 60.17, **fields) -> Pla
 @pytest.fixture
 def municipalities() -> list[Municipality]:
     return [HELSINKI, ESPOO]
+
+
+@pytest.fixture
+def storage(monkeypatch):
+    """A fake storage zone: path to bytes. Pruning is a no-op."""
+    files: dict[str, bytes] = {}
+    monkeypatch.setattr(
+        bunny,
+        "list_folder",
+        lambda folder: [
+            bunny.StoredFile(p.rpartition("/")[2], len(b), WHEN)
+            for p, b in files.items()
+            if p.rpartition("/")[0] == folder.strip("/")
+        ],
+    )
+    monkeypatch.setattr(bunny, "download", lambda path: files.get(path))
+    monkeypatch.setattr(
+        bunny, "upload", lambda local, path: files.__setitem__(path, local.read_bytes())
+    )
+    monkeypatch.setattr(bunny, "prune", lambda *a, **k: [])
+    return files

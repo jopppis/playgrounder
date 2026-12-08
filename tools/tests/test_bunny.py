@@ -119,3 +119,52 @@ def test_purge_covers_every_hostname(monkeypatch):
 
     assert len(urls) == 1 + len(bunny.HOSTNAMES)
     assert all("index.html" in url for url in urls)
+
+
+@pytest.fixture
+def flaky_storage(monkeypatch):
+    """Fails each storage request with the statuses in `failures`, in turn, then succeeds."""
+    failures: list[int | None] = []
+    bodies: list[bytes] = []
+
+    def request(request, what):
+        data = request.data
+        bodies.append(data.read() if hasattr(data, "read") else data)
+        if failures:
+            status = failures.pop(0)
+            raise bunny.BunnyError(f"{what}: {status}", status)
+        return b"[]"
+
+    monkeypatch.setattr(bunny, "_request", request)
+    monkeypatch.setattr(bunny, "secret", lambda name: "key")
+    monkeypatch.setattr(bunny.time, "sleep", lambda seconds: None)
+    return failures, bodies
+
+
+def test_storage_retries_spurious_refusals_and_network_errors(tmp_path, flaky_storage):
+    failures, bodies = flaky_storage
+    failures += [401, None, 503]
+    local = tmp_path / "manifest.json"
+    local.write_bytes(b"{}")
+
+    bunny.upload(local, "data/manifest.json")
+
+    assert bodies == [b"{}"] * 4  # the file is sent whole each time
+
+
+def test_storage_gives_up(flaky_storage):
+    failures, bodies = flaky_storage
+    failures += [401] * bunny.STORAGE_TRIES
+
+    with pytest.raises(bunny.BunnyError, match="401"):
+        bunny.list_folder("tiles")
+
+    assert len(bodies) == bunny.STORAGE_TRIES
+
+
+def test_storage_does_not_retry_a_missing_file(flaky_storage):
+    failures, bodies = flaky_storage
+    failures.append(404)
+
+    assert bunny.download("data/manifest.json") is None
+    assert len(bodies) == 1

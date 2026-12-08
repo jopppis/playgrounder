@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,6 +34,12 @@ HOSTNAMES = ("next.leikkipuistokartta.fi",)
 
 # Files at least this big go through the S3 API, which uploads them in parts.
 S3_THRESHOLD = 100 * 1024 * 1024
+
+# On 2026-12-08 the storage API refused about one request in four with 401 Unauthorized,
+# from both of its addresses and at any request rate, although the password was right.
+# Connections were sometimes reset too. A storage call is tried up to this many times.
+STORAGE_TRIES = 9
+STORAGE_RETRY = {401, 408, 429, 500, 502, 503, 504}
 
 
 class BunnyError(RuntimeError):
@@ -80,6 +87,8 @@ def _request(request: urllib.request.Request, what: str) -> bytes:
         raise BunnyError(f"{what}: HTTP {error.code} {detail}", error.code) from None
     except urllib.error.URLError as error:
         raise BunnyError(f"{what}: {error.reason}") from None
+    except OSError as error:  # such as a reset while reading the response
+        raise BunnyError(f"{what}: {error}") from None
 
 
 def api(method: str, path: str, body: Any = None) -> Any:
@@ -105,10 +114,25 @@ class StoredFile:
 
 
 def _storage(method: str, path: str, data: Any = None, headers: dict | None = None) -> bytes:
+    """One storage API call, tried again after a network error or a STORAGE_RETRY status.
+
+    `data` may be an open file, which is rewound before each try.
+    """
     url = f"https://{STORAGE_HOST}/{STORAGE_ZONE}/{urllib.parse.quote(path.lstrip('/'))}"
     headers = {"AccessKey": secret("BUNNY_STORAGE_PASSWORD"), **(headers or {})}
-    request = urllib.request.Request(url, data=data, method=method, headers=headers)
-    return _request(request, f"storage {method} /{path.lstrip('/')}")
+    what = f"storage {method} /{path.lstrip('/')}"
+    for attempt in range(1, STORAGE_TRIES + 1):
+        if hasattr(data, "seek"):
+            data.seek(0)
+        request = urllib.request.Request(url, data=data, method=method, headers=headers)
+        try:
+            return _request(request, what)
+        except BunnyError as error:
+            retry = error.status is None or error.status in STORAGE_RETRY
+            if not retry or attempt == STORAGE_TRIES:
+                raise
+            time.sleep(min(0.5 * attempt, 3))
+    raise AssertionError("unreachable")
 
 
 def digest(path: Path, algorithm: str) -> str:

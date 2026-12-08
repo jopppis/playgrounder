@@ -98,6 +98,9 @@ The file's metadata records the boundaries' year and source.
 | `tre` | Tampereen kaupunki | CC BY 4.0 (data.tampere.fi, checked 2026-12-08) |
 | `oulu` | Oulun kaupunki | not yet confirmed |
 | Municipal boundaries | Tilastokeskus (Statistics Finland) | not yet confirmed |
+| Base map | © OpenStreetMap contributors, through Protomaps' daily builds. Natural Earth at low zoom levels. | ODbL 1.0. Natural Earth is public domain. |
+| Base map fonts | Noto Sans, from protomaps/basemaps-assets | SIL Open Font License 1.1 (`fonts/OFL.txt` in `/basemap/<commit>/`) |
+| Base map icons | protomaps/basemaps-assets, derived from tangrams/icons | MIT |
 
 Finnish municipal open data is usually CC BY 4.0, which requires credit. Confirm each licence on its dataset page before the About panel is written (plan step 24). The About panel must credit all of them.
 
@@ -114,14 +117,40 @@ Finnish municipal open data is usually CC BY 4.0, which requires credit. Confirm
     "url": "/data/playgrounds.5abf3e964458.json",
     "count": 6688,
     "updatedAt": "2026-06-21T06:58:24Z"
+  },
+  "basemap": {
+    "date": "2026-12-08",
+    "version": "4.15.2",
+    "world": "/tiles/world-20261208.pmtiles",
+    "finland": "/tiles/fi-20261208.pmtiles",
+    "glyphs": "/basemap/028c18f713ba/fonts/{fontstack}/{range}.pbf",
+    "sprite": "/basemap/028c18f713ba/sprites/v4"
   }
 }
 ```
 
 - The app loads it first. It is never cached.
-- `pg publish` replaces the `playgrounds` entry and keeps the others. `pg basemap --publish` (plan step 14) will own a `basemap` entry the same way.
+- `pg publish` replaces the `playgrounds` entry and `pg basemap --publish` the `basemap` entry. Each keeps the other's.
 - `format` goes up only for a change that older app versions can't read.
 - `updatedAt` is the newest `updated_at` in the master data, so the manifest changes only when the data does.
+
+The `basemap` entry:
+
+| key       | notes |
+| --------- | ----- |
+| `date`    | The Protomaps daily build the archives were cut from. Its OpenStreetMap data is from that morning. |
+| `version` | The build's tile schema version. Its major version must match what `@protomaps/basemaps` in `web/` draws. |
+| `world`   | The whole planet, zoom 0 to 8. |
+| `finland` | Finland and Åland widened by 20 km, zoom 0 to 15. The style draws it from zoom 9 up. |
+| `glyphs`  | The style's `glyphs` URL template. |
+| `sprite`  | The sprite folder. The app adds a flavour, such as `/light`. |
+
+### `/tiles/` and `/basemap/`
+
+- `/tiles/<name>-<YYYYMMDD>.pmtiles`: the base map archives, read with HTTP range requests. A stored archive is never replaced, because CDN edges cache byte ranges and mixing two versions corrupts reads. `pg basemap --publish` deletes archives older than 30 days that the manifest doesn't name.
+- `/basemap/<commit>/`: the fonts (`fonts/`) and sprites (`sprites/v4/`) of [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets) at that commit, the first 12 characters of `ASSETS_COMMIT` in `tools/src/pgtools/basemap.py`. A new commit goes to a new folder. Old folders are not deleted.
+
+All of them are cached forever (`pg cdn-config`).
 
 ### `/data/playgrounds.<hash>.json`
 
