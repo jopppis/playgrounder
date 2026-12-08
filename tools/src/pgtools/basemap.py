@@ -23,7 +23,6 @@ The app uses the new base map from its next page load. Nothing needs purging.
 """
 
 import argparse
-import concurrent.futures
 import io
 import json
 import re
@@ -71,7 +70,6 @@ ASSETS_REPO = "protomaps/basemaps-assets"
 ASSETS_COMMIT = "028c18f713baecad011301ff7a69acc39bcc2ae7"
 ASSETS_VERSION = ASSETS_COMMIT[:12]
 ASSET_FOLDERS = ("fonts/", "sprites/v4/")
-UPLOAD_THREADS = 8
 
 
 class BasemapError(RuntimeError):
@@ -290,25 +288,18 @@ def download_assets(folder: Path) -> None:
 
 
 def upload_assets(folder: Path, *, dry_run: bool) -> None:
-    """Upload the font and sprite files that storage doesn't hold yet, several at a time."""
+    """Upload the font and sprite files that storage doesn't hold yet."""
     root = f"{ASSETS}/{folder.name}"
-    by_folder: dict[str, list[Path]] = {}
-    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
-        by_folder.setdefault(path.parent.relative_to(folder).as_posix(), []).append(path)
-    missing = []
-    for relative, paths in by_folder.items():
-        remote = f"{root}/{relative}"
-        stored = {f.name for f in bunny.list_folder(remote)}
-        missing += [(path, f"{remote}/{path.name}") for path in paths if path.name not in stored]
+    files = {
+        f"{root}/{path.relative_to(folder).as_posix()}": path
+        for path in sorted(folder.rglob("*"))
+        if path.is_file()
+    }
+    missing = bunny.upload_missing(files, dry_run=dry_run)
     if not missing:
         print(f"/{root}/ is already stored")
-    elif dry_run:
-        print(f"would upload {len(missing)} files to /{root}/")
     else:
-        print(f"Uploading {len(missing)} files to /{root}/")
-        with concurrent.futures.ThreadPoolExecutor(UPLOAD_THREADS) as pool:
-            for future in [pool.submit(bunny.upload, *pair) for pair in missing]:
-                future.result()
+        print(f"{'would upload' if dry_run else 'uploaded'} {len(missing)} files to /{root}/")
 
 
 def manifest_entry(source: Build, world: Archive, finland: Archive) -> dict[str, Any]:

@@ -18,12 +18,15 @@
     "verify": "npm run lint && npm run typecheck && npm test && npm run build && npm run size && npm run e2e"
   },
   "dependencies": {
+    "maplibre-gl": "^6.21.0",
+    "pmtiles": "^4.5.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
+    "@protomaps/basemaps": "^5.7.2",
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

@@ -14,6 +14,18 @@ uv run pg publish
 
 `pg publish` uploads the playground file, then points `/data/manifest.json` at it. Visitors get the new data on their next page load, with no purge. Running it again changes nothing. Old playground files are deleted 30 days after they stop being current.
 
+## Deploy the web app
+
+Step 32 will run this automatically when a change to `web/` is merged to `main`. By hand:
+
+```sh
+(cd web && npm run build)
+uv run pg deploy-web --dry-run
+uv run pg deploy-web
+```
+
+`pg deploy-web` uploads the new hashed files in `web/dist/assets/`, then the other files, with `index.html` last. Visitors get the new app on their next page load. The edge never caches `index.html`, so nothing needs purging. Old assets are deleted 7 days after they leave the build. It never touches `/data/`, `/tiles/` or `/basemap/`.
+
 ## Update municipal boundaries
 
 Municipal mergers take effect on 1 January. Statistics Finland publishes each year's boundaries as layer `kunta1000k_<year>`. Each January:

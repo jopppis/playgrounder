@@ -21,7 +21,7 @@ The web app needs Node 24:
 cd web
 npm ci
 npx playwright install chromium   # once, for the end-to-end tests
-npm run dev                       # dev server
+npm run dev                       # dev server, with the data and base map from staging
 npm run verify                    # every check CI runs
 npm run format                    # fix formatting and import order
 ```

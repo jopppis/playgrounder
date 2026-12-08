@@ -6,6 +6,7 @@ which is gitignored. Everything else about the zones is here, in git.
 Storage paths are relative to the storage zone root, such as `tiles/fi-20261208.pmtiles`.
 """
 
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -40,6 +41,7 @@ S3_THRESHOLD = 100 * 1024 * 1024
 # Connections were sometimes reset too. A storage call is tried up to this many times.
 STORAGE_TRIES = 9
 STORAGE_RETRY = {401, 408, 429, 500, 502, 503, 504}
+UPLOAD_THREADS = 8
 
 
 class BunnyError(RuntimeError):
@@ -220,6 +222,27 @@ def _rclone(*args: str, capture: bool = False) -> str:
     if result.returncode != 0:
         raise BunnyError(f"rclone {args[0]} exited with status {result.returncode}")
     return result.stdout or ""
+
+
+def upload_missing(files: dict[str, Path], *, dry_run: bool = False) -> list[str]:
+    """Upload the files (storage path to local file) that storage doesn't hold yet.
+
+    Only for files whose names change with their content, so a stored file with the same
+    path is the same file. Uploads several at a time. Returns the paths it uploaded, or
+    would upload.
+    """
+    by_folder: dict[str, list[str]] = {}
+    for path in sorted(files):
+        by_folder.setdefault(path.lstrip("/").rpartition("/")[0], []).append(path)
+    missing = []
+    for folder, paths in by_folder.items():
+        stored = {f.name for f in list_folder(folder)}
+        missing += [path for path in paths if path.rpartition("/")[2] not in stored]
+    if not dry_run:
+        with concurrent.futures.ThreadPoolExecutor(UPLOAD_THREADS) as pool:
+            for future in [pool.submit(upload, files[path], path) for path in missing]:
+                future.result()
+    return missing
 
 
 def delete(path: str) -> None:
