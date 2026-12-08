@@ -1,4 +1,4 @@
-import { effect } from '@preact/signals';
+import { effect, untracked } from '@preact/signals';
 import {
   addProtocol,
   GeolocateControl,
@@ -12,11 +12,12 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { Protocol } from 'pmtiles';
 import { useEffect, useRef } from 'preact/hooks';
-import { formatHash, MAX_ZOOM, MIN_ZOOM, parseHash } from '../hash';
+import { formatHash, type HashState, MAX_ZOOM, MIN_ZOOM, parseHash } from '../hash';
 import { lang, maplibreLocale } from '../i18n';
 import type { Manifest } from '../manifest';
-import { base, selectedId } from '../state';
-import { baseVisibility, buildStyle } from './style';
+import { base, playgrounds, selectedId } from '../state';
+import { bindPlaygrounds, showPlayground } from './playgrounds';
+import { baseVisibility, buildStyle, type Theme } from './style';
 
 setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
@@ -34,11 +35,11 @@ export function MapView({ manifest }: { manifest: Manifest }) {
     if (!container.current) return;
     const initial = parseHash(location.hash);
     selectedId.value = initial.playground;
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const theme: Theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     const map = new MapLibreMap({
       container: container.current,
       style: buildStyle(manifest.basemap, {
-        theme: dark ? 'dark' : 'light',
+        theme,
         lang,
         origin: location.origin,
         base: base.peek(),
@@ -65,15 +66,18 @@ export function MapView({ manifest }: { manifest: Manifest }) {
     map.addControl(geolocate, 'bottom-right');
 
     let removed = false;
-    if (!initial.view && initial.playground === undefined) {
+    const stops = [syncHash(map, initial)];
+    // With neither a view nor a playground in the URL, the map goes to the user's location.
+    if (initial.view === undefined && initial.playground === undefined) {
       locateIfAllowed(map, geolocate, () => removed);
     }
-    const stopHash = syncHash(map);
-    const stopBase = syncBase(map);
+    // Layers can change once the style has loaded.
+    map.once('style.load', () => {
+      if (!removed) stops.push(syncBase(map), bindPlaygrounds(map, theme));
+    });
     return () => {
       removed = true;
-      stopHash();
-      stopBase();
+      for (const stop of stops) stop();
       map.remove();
     };
   }, [manifest]);
@@ -83,9 +87,10 @@ export function MapView({ manifest }: { manifest: Manifest }) {
 
 /**
  * Keeps the URL hash and the map in step: the view and selectedId go into the hash, and a
- * hash the user changes moves the map.
+ * hash the user changes moves the map. A playground in the hash without a view moves the map
+ * to it once the playgrounds have loaded.
  */
-function syncHash(map: MapLibreMap): () => void {
+function syncHash(map: MapLibreMap, start: HashState): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Mobile Safari refuses more than 100 history changes in 30 seconds, so wait for a pause.
   const write = () => {
@@ -101,9 +106,17 @@ function syncHash(map: MapLibreMap): () => void {
       }
     }, 300);
   };
+  // A newer playground to go to replaces one still waiting for the data.
+  let cancelGoTo = () => {};
+  const goTo = (id: number) => {
+    cancelGoTo();
+    cancelGoTo = afterPlaygroundsLoad(() => showPlayground(map, id));
+  };
   const read = () => {
     const { view, playground } = parseHash(location.hash);
+    cancelGoTo();
     if (view) map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });
+    else if (playground !== undefined) goTo(playground);
     selectedId.value = playground;
   };
 
@@ -113,29 +126,35 @@ function syncHash(map: MapLibreMap): () => void {
     selectedId.value;
     write();
   });
+  if (!start.view && start.playground !== undefined) goTo(start.playground);
   return () => {
     clearTimeout(timer);
+    cancelGoTo();
     map.off('moveend', write);
     removeEventListener('hashchange', read);
     stopEffect();
   };
 }
 
-/** Shows the layers of the chosen base map. */
+/** Shows the layers of the chosen base map. The style must have loaded. */
 function syncBase(map: MapLibreMap): () => void {
-  let stopEffect: (() => void) | undefined;
-  // The style is built with the base map chosen when the map starts. Later choices change
-  // layers, which MapLibre allows once the style has loaded.
-  map.once('style.load', () => {
-    stopEffect = effect(() => {
-      const current = base.value;
-      for (const layer of map.getStyle().layers) {
-        const visibility = baseVisibility(layer, current);
-        if (visibility) map.setLayoutProperty(layer.id, 'visibility', visibility);
-      }
-    });
+  return effect(() => {
+    const current = base.value;
+    for (const layer of map.getStyle().layers) {
+      const visibility = baseVisibility(layer, current);
+      if (visibility) map.setLayoutProperty(layer.id, 'visibility', visibility);
+    }
   });
-  return () => stopEffect?.();
+}
+
+/** Calls fn once the playgrounds have loaded. Returns a function that cancels it. */
+function afterPlaygroundsLoad(fn: () => void): () => void {
+  let done = false;
+  return effect(() => {
+    if (done || !playgrounds.value) return;
+    done = true;
+    untracked(fn);
+  });
 }
 
 /**

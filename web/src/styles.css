@@ -16,10 +16,30 @@ main {
   inset: 0;
 }
 
-[role="alert"] {
+/* For now a small panel. It becomes the sidebar in step 21. */
+.sidebar {
   position: absolute;
-  inset: 1rem 1rem auto;
+  top: 10px;
+  left: 10px;
+  /* Above the map, which comes after it in the page. */
+  z-index: 3;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
+  background: Canvas;
+  color: CanvasText;
+  max-width: min(20rem, calc(100% - 20px));
+  box-sizing: border-box;
+}
+
+.sidebar h1 {
   margin: 0;
+  font-size: 1rem;
+}
+
+.sidebar p {
+  margin: 0;
+  font-size: 0.875rem;
 }
 
 .visually-hidden {

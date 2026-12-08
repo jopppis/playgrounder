@@ -1,0 +1,62 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": 1,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [24.778303, 60.23195]
+      },
+      "properties": {
+        "name": "Tähtimöpuiston leikkipaikka",
+        "municipality": "049",
+        "source": "municipality",
+        "supervised": false,
+        "rev": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 2,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [24.930758, 60.254466]
+      },
+      "properties": {
+        "name": "Leikkipuisto Soihtu",
+        "municipality": "091",
+        "source": "municipality",
+        "supervised": true,
+        "rev": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 3,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [24.987552, 60.267291]
+      },
+      "properties": {
+        "name": "Leikkipaikka Siltalanpuisto",
+        "municipality": "091",
+        "source": "municipality",
+        "supervised": false,
+        "rev": 1
+      }
+    }
+  ],
+  "municipalities": {
+    "049": {
+      "fi": "Espoo",
+      "sv": "Esbo",
+      "bbox": [24.5002, 60.0627, 24.8481, 60.3628]
+    },
+    "091": {
+      "fi": "Helsinki",
+      "sv": "Helsingfors",
+      "bbox": [24.8288, 60.0954, 25.2545, 60.2978]
+    }
+  }
+}

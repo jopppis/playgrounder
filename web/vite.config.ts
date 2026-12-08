@@ -1,10 +1,18 @@
+import { Agent } from 'node:https';
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'vitest/config';
 
 // The dev server takes the data and base map from staging, so the app runs on real files.
 const STAGING = 'https://next.leikkipuistokartta.fi';
+// Node tries each of a host's addresses for 250 ms. While the dev server compiles, it can't
+// see the answer in time: the IPv4 attempt times out, and where IPv6 doesn't work, the request
+// fails with ETIMEDOUT. Longer attempts fix that, and reused connections make tiles faster.
+const agent = new Agent({ keepAlive: true, autoSelectFamilyAttemptTimeout: 5000 });
 const stagingProxy = Object.fromEntries(
-  ['/data', '/tiles', '/basemap'].map((path) => [path, { target: STAGING, changeOrigin: true }]),
+  ['/data', '/tiles', '/basemap'].map((path) => [
+    path,
+    { target: STAGING, changeOrigin: true, agent },
+  ]),
 );
 
 export default defineConfig({
