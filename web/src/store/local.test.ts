@@ -1,0 +1,208 @@
+import 'fake-indexeddb/auto';
+import { forceCloseDatabase, IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openDatabase } from './db';
+import type { Visit } from './visits';
+
+// Each test runs like a fresh page: its own database, module state and channels to other tabs.
+let local: typeof import('./local');
+let state: typeof import('../state');
+
+const channels: BroadcastChannel[] = [];
+class TestChannel extends BroadcastChannel {
+  constructor(name: string) {
+    super(name);
+    channels.push(this);
+  }
+}
+
+/** Starts the app again, on the same database. */
+async function start() {
+  vi.resetModules();
+  state = await import('../state');
+  local = await import('./local');
+}
+
+beforeEach(async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  vi.stubGlobal('BroadcastChannel', TestChannel);
+  await start();
+});
+
+afterEach(() => {
+  for (const channel of channels.splice(0)) channel.close();
+  vi.unstubAllGlobals();
+});
+
+/** What a fresh start of the app would read. */
+async function stored(playgroundId: number): Promise<Visit | undefined> {
+  const db = await openDatabase();
+  const visit = await db.get('visits', playgroundId);
+  db.close();
+  return visit;
+}
+
+/** Stores visits as an earlier session would have. */
+async function store(...records: Visit[]): Promise<void> {
+  const db = await openDatabase();
+  for (const record of records) await db.put('visits', record);
+  db.close();
+}
+
+/** The database connections opened from now on, in order. */
+function watchConnections(): IDBDatabase[] {
+  const connections: IDBDatabase[] = [];
+  const open = indexedDB.open.bind(indexedDB);
+  vi.spyOn(indexedDB, 'open').mockImplementation((name, version) => {
+    const request = open(name, version);
+    request.addEventListener('success', () => connections.push(request.result));
+    return request;
+  });
+  return connections;
+}
+
+const T1 = '2026-01-01T09:00:00.000Z';
+const T2 = '2026-02-01T09:00:00.000Z';
+const T3 = '2026-03-01T09:00:00.000Z';
+const LONG_AGO = '2000-01-01T00:00:00.000Z';
+
+describe('the local store', () => {
+  it('starts empty', async () => {
+    expect(await local.loadLocal()).toEqual({});
+    expect(local.storage.value).toBe('ready');
+    expect(state.visits.value.size).toBe(0);
+  });
+
+  it('records visits and asks once for persistent storage', async () => {
+    const persist = vi.fn(async () => true);
+    vi.stubGlobal('navigator', { storage: { persisted: async () => false, persist } });
+
+    await local.recordVisit(12, '2026-06-01');
+    await local.recordVisit(12, '2025-05-20');
+    await local.recordVisit(13, '2026-06-02');
+
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect([...state.visitedIds.value]).toEqual([12, 13]);
+    expect(await stored(12)).toMatchObject({
+      playgroundId: 12,
+      dates: ['2025-05-20', '2026-06-01'],
+    });
+  });
+
+  it('removes a visit, leaving a tombstone', async () => {
+    await store({ playgroundId: 13, dates: ['2026-06-02'], rating: 4, updatedAt: T1 });
+    await local.loadLocal();
+
+    await local.removeVisit(13);
+
+    expect(state.visitedIds.value.size).toBe(0);
+    expect(await stored(13)).toEqual({
+      playgroundId: 13,
+      dates: [],
+      updatedAt: expect.any(String),
+      deleted: true,
+    });
+  });
+
+  it('loads what it saved', async () => {
+    await local.saveSetting('base', 'aerial');
+    await local.saveSetting('view', { zoom: 12, lat: 61.5, lon: 23.76 });
+    await local.recordVisit(12, '2026-06-01');
+    await local.recordVisit(13, '2026-06-02');
+    await local.removeVisit(13);
+
+    await start();
+
+    expect(await local.loadLocal()).toEqual({
+      base: 'aerial',
+      view: { zoom: 12, lat: 61.5, lon: 23.76 },
+    });
+    expect([...state.visits.value.keys()]).toEqual([12, 13]);
+    expect([...state.visitedIds.value]).toEqual([12]);
+  });
+
+  it('builds on the stored visit before the visits have loaded', async () => {
+    const earlier = { playgroundId: 5, dates: ['2025-08-10'], rating: 4, note: 'Hyvä' };
+    await store({ ...earlier, updatedAt: T1 });
+
+    const recording = local.recordVisit(5, '2026-06-01');
+    // It shows at once, made to what the tab has.
+    expect(state.visits.value.get(5)?.dates).toEqual(['2026-06-01']);
+    await recording;
+
+    const expected = { ...earlier, dates: ['2025-08-10', '2026-06-01'] };
+    expect(await stored(5)).toMatchObject(expected);
+    expect(state.visits.value.get(5)).toMatchObject(expected);
+    // Loading afterwards keeps the newer copy.
+    await local.loadLocal();
+    expect(state.visits.value.get(5)).toMatchObject(expected);
+  });
+
+  it('keeps changes made while it loads, unless the stored copy is newer', async () => {
+    await store(
+      { playgroundId: 1, dates: ['2026-01-01'], updatedAt: T1 },
+      { playgroundId: 2, dates: ['2026-03-01'], updatedAt: T3 },
+    );
+    const changed = (playgroundId: number) => ({
+      playgroundId,
+      dates: ['2026-02-01'],
+      updatedAt: T2,
+    });
+    state.visits.value = new Map([
+      [1, changed(1)],
+      [2, changed(2)],
+    ]);
+
+    await local.loadLocal();
+
+    expect(state.visits.value.get(1)?.dates).toEqual(['2026-02-01']);
+    expect(state.visits.value.get(2)?.dates).toEqual(['2026-03-01']);
+  });
+
+  it('takes changes made in another tab, unless it has a newer copy', async () => {
+    await local.recordVisit(21, '2026-06-04');
+    const otherTab = new BroadcastChannel('playgrounder-visits');
+    otherTab.postMessage({ playgroundId: 20, dates: ['2026-06-03'], updatedAt: T1 });
+    // Older than the visit this tab just recorded.
+    otherTab.postMessage({ playgroundId: 21, dates: [], updatedAt: LONG_AGO, deleted: true });
+    await vi.waitFor(() => expect(state.visitedIds.value.has(20)).toBe(true));
+    expect(state.visitedIds.value.has(21)).toBe(true);
+  });
+
+  it('opens the database again when the browser closes it', async () => {
+    const connections = watchConnections();
+    await local.loadLocal();
+    const [first] = connections;
+    if (!first) throw new Error('no connection');
+    const closed = new Promise((resolve) => first.addEventListener('close', resolve));
+    // The package's type for the argument is the class, not an instance.
+    forceCloseDatabase(first as unknown as typeof IDBDatabase);
+    await closed;
+
+    await local.recordVisit(1, '2026-06-01');
+
+    expect(connections).toHaveLength(2);
+    expect(local.storage.value).toBe('ready');
+    expect(await stored(1)).toMatchObject({ dates: ['2026-06-01'] });
+  });
+
+  it('opens the database again after a failed write, and loads what it missed', async () => {
+    const connections = watchConnections();
+    await local.loadLocal();
+    // Closed without telling the app, so the next write fails.
+    connections[0]?.close();
+
+    await local.recordVisit(1, '2026-06-01');
+    expect(local.storage.value).toBe('failed');
+    expect(state.visitedIds.value.has(1)).toBe(true);
+
+    // Meanwhile, another tab records a visit.
+    await store({ playgroundId: 3, dates: ['2026-06-01'], updatedAt: T1 });
+    await local.recordVisit(2, '2026-06-01');
+
+    expect(local.storage.value).toBe('ready');
+    expect([...state.visitedIds.value]).toEqual([1, 2, 3]);
+    expect(await stored(1)).toBeUndefined();
+    expect(await stored(2)).toMatchObject({ dates: ['2026-06-01'] });
+  });
+});

@@ -197,5 +197,20 @@ The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and i
 - Times are ISO 8601 in UTC with milliseconds.
 - `dates` are the days of the visits in Finnish time, sorted, without repeats.
 - `rating` (1–5) and `note` are left out when not set.
+- A removed visit stays as a tombstone, `{ "playgroundId": 9, "dates": [], "updatedAt": "…", "deleted": true }`, so a merge removes it from the other copy too.
 - Import merges record by record and keeps the one with the newer `updatedAt`.
 - Step 22 defines `edits` and `settings`.
+
+## Browser storage
+
+The app keeps the user's own data in the browser's IndexedDB, in a database called `playgrounder`. `web/src/store/db.ts` defines it.
+
+| store      | key              | records |
+| ---------- | ---------------- | ------- |
+| `visits`   | `playgroundId`   | One per playground, as in the backup file, tombstones included. |
+| `edits`    | `id`             | Changes to the playground data made in the browser, with an index on `playgroundId`. Plan step 23 defines them. |
+| `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view) and `lastBackupAt`. |
+
+- Every change to the schema is a migration added to the end of `MIGRATIONS`, which takes the database up one version. A migration that has shipped is never changed, because browsers that ran it don't run it again.
+- When a newer version of the app needs to migrate, tabs running an older one close the database and reload.
+- A change to a visit reads the stored record and writes it back in one transaction, so a tab that hasn't loaded the record, or loaded it before another tab changed it, doesn't overwrite it. Each change also goes to the app's other open tabs.

@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { base } from '../state';
+import { saveSetting } from '../store/local';
 import type { Base } from './style';
 
 const BASES: Base[] = ['map', 'aerial'];
@@ -18,6 +19,7 @@ export function BaseSwitcher() {
             checked={base.value === value}
             onChange={() => {
               base.value = value;
+              void saveSetting('base', value);
             }}
           />
           {t(`base.${value}`)}

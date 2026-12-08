@@ -12,10 +12,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { Protocol } from 'pmtiles';
 import { useEffect, useRef } from 'preact/hooks';
-import { formatHash, type HashState, MAX_ZOOM, MIN_ZOOM, parseHash } from '../hash';
+import { formatHash, type HashState, MAX_ZOOM, MIN_ZOOM, parseHash, type View } from '../hash';
 import { lang, maplibreLocale } from '../i18n';
 import type { Manifest } from '../manifest';
 import { base, playgrounds, selectedId } from '../state';
+import { saveSetting } from '../store/local';
 import { bindPlaygrounds, showPlayground } from './playgrounds';
 import { baseVisibility, buildStyle, type Theme } from './style';
 
@@ -28,13 +29,20 @@ const FINLAND: [number, number, number, number] = [19.1, 59.7, 31.6, 70.1];
 /** How far in the map goes on the user's location. */
 const LOCATE_ZOOM = 14;
 
-export function MapView({ manifest }: { manifest: Manifest }) {
+export interface MapViewProps {
+  manifest: Manifest;
+  /** Where the map was last time, for a start without a view in the URL. */
+  savedView?: View;
+}
+
+export function MapView({ manifest, savedView }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!container.current) return;
     const initial = parseHash(location.hash);
     selectedId.value = initial.playground;
+    const start = initial.view ?? savedView;
     const theme: Theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     const map = new MapLibreMap({
       container: container.current,
@@ -44,9 +52,7 @@ export function MapView({ manifest }: { manifest: Manifest }) {
         origin: location.origin,
         base: base.peek(),
       }),
-      ...(initial.view
-        ? { center: [initial.view.lon, initial.view.lat], zoom: initial.view.zoom }
-        : { bounds: FINLAND }),
+      ...(start ? { center: [start.lon, start.lat], zoom: start.zoom } : { bounds: FINLAND }),
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
       // North stays up: no rotating or tilting.
@@ -80,7 +86,7 @@ export function MapView({ manifest }: { manifest: Manifest }) {
       for (const stop of stops) stop();
       map.remove();
     };
-  }, [manifest]);
+  }, [manifest, savedView]);
 
   return <div ref={container} class="map" />;
 }
@@ -88,21 +94,32 @@ export function MapView({ manifest }: { manifest: Manifest }) {
 /**
  * Keeps the URL hash and the map in step: the view and selectedId go into the hash, and a
  * hash the user changes moves the map. A playground in the hash without a view moves the map
- * to it once the playgrounds have loaded.
+ * to it once the playgrounds have loaded. The view is saved for the next start too.
  */
 function syncHash(map: MapLibreMap, start: HashState): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const currentView = (): View => {
+    const { lat, lng } = map.getCenter();
+    return { zoom: map.getZoom(), lat, lon: lng };
+  };
+  // The last view saved, rounded as in the hash. The view the map starts at is saved only when
+  // it came from the URL. A saved view needn't be saved again, and Finland, shown when the
+  // database answered too late, mustn't replace it.
+  let savedView = start.view ? '' : formatHash({ view: currentView() });
   // Mobile Safari refuses more than 100 history changes in 30 seconds, so wait for a pause.
   const write = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const { lat, lng } = map.getCenter();
-      const hash = formatHash({
-        view: { zoom: map.getZoom(), lat, lon: lng },
-        playground: selectedId.peek(),
-      });
+      const view = currentView();
+      const hash = formatHash({ view, playground: selectedId.peek() });
       if (hash !== location.hash) {
         history.replaceState(history.state, '', hash || location.pathname + location.search);
+      }
+      // A hash the user changes moves the map without changing the hash, so compare views.
+      const rounded = formatHash({ view });
+      if (rounded !== savedView) {
+        savedView = rounded;
+        void saveSetting('view', view);
       }
     }, 300);
   };
