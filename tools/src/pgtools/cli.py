@@ -1,0 +1,21 @@
+"""Entry point for the `pg` command.
+
+Each command lives in its own module and registers a subparser here, with
+`set_defaults(run=...)` pointing at the function that implements it.
+"""
+
+import argparse
+from collections.abc import Sequence
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="pg", description="Playgrounder data, base map and deploy tooling."
+    )
+    parser.add_subparsers(title="commands", metavar="<command>", required=True)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.run(args)

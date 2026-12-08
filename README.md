@@ -1,136 +1,42 @@
-# PlayGrounder
+# Playgrounder
 
-[![main](https://github.com/jopppis/playgrounder/actions/workflows/main.yml/badge.svg)](https://codecov.io/gh/jopppis/playgrounder) [![codecov](https://codecov.io/gh/jopppis/playgrounder/graph/badge.svg?token=fj2PiGnj23)](https://codecov.io/gh/jopppis/playgrounder)
+Leikkipuistokartta: a map of playgrounds in Finland, where you can mark the ones you have visited.
 
-An interactive web application to help parents and caregivers find and share local playgrounds. Built with React, Vite, and Chakra UI, using Supabase for the backend.
+This branch holds the 1.0 rewrite, and [docs/1.0-plan.md](docs/1.0-plan.md) is its plan. Production still runs the 0.x app from `main`.
 
-![PlayGrounder Screenshot](./screenshot.png)
+## Layout
 
+| Folder   | Contents                                                       |
+| -------- | -------------------------------------------------------------- |
+| `web/`   | The app: Preact, TypeScript and Vite                           |
+| `tools/` | `pg`, the Python command for data, the base map and uploads    |
+| `data/`  | Master data, kept in git                                       |
+| `docs/`  | The plan and data documentation                                |
 
-## Features
+## Develop
 
-- Interactive map showing nearby playgrounds
-- User authentication for tracking visited playgrounds
-- Rating system
-- Mobile-friendly design
+The web app needs Node 24:
 
-## Tech Stack
-
-- React + TypeScript
-- Vite for build tooling
-- Chakra UI for components
-- Leaflet for maps
-- Supabase for backend and authentication
-
-## Development
-
-Clone the repository:
-```bash
-git clone https://github.com/jopppis/playgrounder.git
-cd playgrounder
+```sh
+cd web
+npm ci
+npx playwright install chromium   # once, for the end-to-end tests
+npm run dev                       # dev server
+npm run verify                    # every check CI runs
+npm run format                    # fix formatting and import order
 ```
 
-Install dependencies:
-```bash
-npm install
+The tools need [uv](https://docs.astral.sh/uv/), which installs Python 3.14 itself:
+
+```sh
+cd tools
+uv run pg --help
+uv run pytest
+uv run ruff check && uv run ruff format --check
 ```
 
-If running supabase locally, start the Supabase local development
-```bash
-npx supabase start
-```
+[RUNBOOK.md](RUNBOOK.md) covers operating the live site. [AGENTS.md](AGENTS.md) describes the architecture and the project rules.
 
-Create a `.env.local`, `.env.development` or `.env.production` file from the `.env.example` file and fill in the values. `npx supabase start` will output the values for `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+## License
 
-Start the development server:
-```bash
-npm run dev
-```
-
-## Linting and Code Quality
-
-The project uses ESLint and Prettier for code quality and formatting:
-
-```bash
-# Run ESLint to check for issues
-npm run lint
-
-# Format code with Prettier (automatically runs on pre-commit)
-npx prettier --write .
-
-# Run tests
-npm run test
-
-# Run tests with coverage
-npm run test:coverage
-
-# Run tests in watch mode during development
-npm run test:watch
-```
-
-### Pre-commit Hooks
-
-The project uses Husky with lint-staged to automatically:
-
-- Format code with Prettier
-- Fix ESLint issues
-- Run related tests
-
-These checks run automatically when you commit changes.
-
-## Building
-
-Build the project for production:
-
-```bash
-# Build the application
-npm run build
-
-# Preview the built application locally
-npm run preview
-```
-
-The built files will be output to the `dist/` directory.
-
-## Releases
-
-The project uses automated releases with changelog generation. The releases should be done only from the `main` branch which Vercel follows. Run the following command to create a new version:
-
-First make sure the changelog is up to date, then run the following command to create a new version:
-```bash
-git checkout main
-
-git merge develop
-
-# Create a new patch version (0.19.2 -> 0.19.3)
-npm version patch
-
-# Create a new minor version (0.19.2 -> 0.20.0)
-npm version minor
-
-# Create a new major version (0.19.2 -> 1.0.0)
-npm version major
-```
-
-The release process automatically:
-
-1. Updates the changelog with new version
-2. Creates a git tag
-3. Pushes changes and tags to GitHub
-4. Creates a GitHub release with changelog notes
-
-Note that the release requires Github CLI and push access in the repository.
-
-## TODO
-
-- Slow startup
-
-## Consider
-
-- Move playgrounds
-- More tests
-- Add admin users view and playgrounds view
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
+MIT. See [LICENSE](LICENSE).

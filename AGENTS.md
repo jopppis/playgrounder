@@ -1,0 +1,47 @@
+# Playgrounder
+
+A map of playgrounds in Finland, where people mark the ones they have visited. The Finnish name is Leikkipuistokartta.
+
+The `rewrite` branch holds the 1.0 rewrite. `docs/1.0-plan.md` is the plan, and it records which steps are done. `main` still runs the 0.x app in production.
+
+## Architecture
+
+This is the target. Check the plan for what exists so far.
+
+- No backend. Everything is static files on bunny.net: one storage zone and one pull zone, served from one origin.
+- `manifest.json` is the only file that is never cached. It names the current content-hashed playground GeoJSON and the dated base map PMTiles files.
+- The browser loads all playgrounds as one GeoJSON file and clusters them with MapLibre. Filters can then use the user's own data, such as visits.
+- Visits, ratings and local edits live in IndexedDB. Users back them up as JSON files.
+- The master playground data is GeoParquet in `data/`. Changes reach production only through PRs to `main`.
+- `pg` in `tools/` does all data, base map and upload work, the same way locally and in CI. Each workflow is a thin wrapper around a `pg` command.
+
+## Layout
+
+- `web/`: the app. Preact, TypeScript, Vite and plain CSS, checked with Biome, Vitest and Playwright.
+- `tools/`: the `pg` Python command (package `pgtools`), with uv, ruff and pytest.
+- `data/`: master data.
+- `docs/`: the plan and data documentation.
+- `RUNBOOK.md`: operating procedures.
+
+## Checks
+
+Run these before calling a change done:
+
+- web: `cd web && npm run verify`. It runs Biome, `tsc`, Vitest, the build, the size budget and Playwright. `npm run format` fixes formatting.
+- tools: `cd tools && uv run ruff check && uv run ruff format --check && uv run pytest`.
+
+CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and `tools/` changed.
+
+## Rules
+
+- Keep dependencies few. The plan lists the intended ones (decision 4). App JS has a 40 KB gzip budget, not counting MapLibre.
+- Prefer European providers.
+- Never overwrite a published PMTiles file in place. Upload it under a new dated name.
+- Playground IDs are never reused. Deleted playgrounds stay as tombstones (`status = deleted`).
+- The UI follows https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb:
+  - no eyebrow labels, decorative badges, emoji or gradients;
+  - literal copy;
+  - whitespace instead of card boxes;
+  - one single-weight icon set (Lucide);
+  - states that differ by shape or fill, not by colour alone.
+- The UI is in Finnish and English.
