@@ -8,7 +8,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from pgtools import bunny, cdn, dump, municipalities, validate
+from pgtools import bunny, cdn, dump, legacy, municipalities, validate
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -17,6 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(title="commands", metavar="<command>", required=True)
     validate.register(subparsers)
+    legacy.register(subparsers)
     municipalities.register(subparsers)
     dump.register(subparsers)
     cdn.register(subparsers)

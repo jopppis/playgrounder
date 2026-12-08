@@ -127,7 +127,11 @@ def _write(table: pa.Table, path: Path, metadata: dict[str, str] | None = None) 
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     os.close(fd)
+    umask = os.umask(0)
+    os.umask(umask)
     try:
+        # mkstemp makes the file private; give it the mode a new file normally gets.
+        os.chmod(tmp, 0o666 & ~umask)
         pq.write_table(table, tmp, compression="zstd", compression_level=9)
         os.replace(tmp, path)
     except BaseException:

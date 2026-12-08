@@ -100,3 +100,32 @@ The file's metadata records the boundaries' year and source.
 | Municipal boundaries | Tilastokeskus (Statistics Finland) | not yet confirmed |
 
 Finnish municipal open data is usually CC BY 4.0, which requires credit. Confirm each licence on its dataset page before the About panel is written (plan step 24). The About panel must credit all of them.
+
+## Backup file
+
+The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and imports it again (plan step 22). `pg import-legacy --backup` writes the same format from the owner's 0.x visits.
+
+```json
+{
+  "format": "playgrounder-backup",
+  "version": 1,
+  "exportedAt": "2026-12-08T06:34:16.086Z",
+  "visits": [
+    {
+      "playgroundId": 9,
+      "dates": ["2025-02-24"],
+      "rating": 4,
+      "note": "Hyvä hiekkalaatikko",
+      "updatedAt": "2025-03-17T05:15:14.673Z"
+    }
+  ],
+  "edits": [],
+  "settings": {}
+}
+```
+
+- Times are ISO 8601 in UTC with milliseconds.
+- `dates` are the days of the visits in Finnish time, sorted, without repeats.
+- `rating` (1–5) and `note` are left out when not set.
+- Import merges record by record and keeps the one with the newer `updatedAt`.
+- Step 22 defines `edits` and `settings`.
