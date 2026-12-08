@@ -26,6 +26,8 @@ uv run pg deploy-web
 
 `pg deploy-web` uploads the new hashed files in `web/dist/assets/`, then the other files, with `index.html` last. Visitors get the new app on their next page load. The edge never caches `index.html`, so nothing needs purging. Old assets are deleted 7 days after they leave the build. It never touches `/data/`, `/tiles/` or `/basemap/`.
 
+To go back to an older version, read [Restore](#restore) first.
+
 ## Update municipal boundaries
 
 Municipal mergers take effect on 1 January. Statistics Finland publishes each year's boundaries as layer `kunta1000k_<year>`. Each January:
@@ -87,4 +89,5 @@ After rotating, `uv run pg cdn-config` checks the API key.
 
 - **0.x data:** the export from 2026-12-07 is on the owner's machine in `~/playgrounder-0.x-export/2026-12-07/`. Its `README.txt` describes the files.
 - **Playground data:** git holds every version. Revert the change in `data/`, then publish as above. The older file is uploaded again if it was already deleted.
+- **Web app:** to go back to an older version, check out its commit and deploy it as above. Never go back past a change to the browser database, that is, a migration added to `MIGRATIONS` in `web/src/store/db.ts`. Browsers that ran the newer app hold a higher database version, and IndexedDB refuses to open it for older code. Visits then stop loading and saving until the newer app is back. Nothing is lost, but fix forward instead: undo the broken part in a new commit and keep the migration.
 - **Base map:** if a new base map is broken, point the manifest back at the previous one with `uv run pg basemap --publish --build <its date>`. Its archives stay stored for 30 days, so nothing is extracted or uploaded. After that, the same command extracts them again, as long as Protomaps still lists the build.
