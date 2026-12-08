@@ -4,7 +4,7 @@
 // app marks each feature visited before handing the data over, and the clusters count them.
 // The open playground has a source of its own, so it shows even inside a cluster.
 
-import { effect } from '@preact/signals';
+import { effect, untracked } from '@preact/signals';
 import type { FeatureCollection, Point } from 'geojson';
 import type {
   ExpressionSpecification,
@@ -29,6 +29,8 @@ export const CLUSTER_MAX_ZOOM = 11;
 export const PLAYGROUND_ZOOM = 15;
 /** How far from a tap, in pixels, a playground still counts as tapped. */
 const TAP_TOLERANCE = 12;
+/** How close to the map's edge, in pixels, the open playground may be before the map moves. */
+const EDGE = 40;
 
 // Until the palette (plan step 26): the blue and yellow of 0.x.
 const ACCENT = '#4a90e2';
@@ -205,11 +207,56 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     }),
   ];
 
+  const stopInView = keepSelectedInView(map);
+
   return () => {
     stopData();
     stopSelected();
+    stopInView();
     for (const subscription of subscriptions) subscription.unsubscribe();
   };
+}
+
+/**
+ * Keeps the open playground in view: when it opens off the map's edge, and when the map gets
+ * smaller over it, such as when the details panel opens or grows. A playground the user has
+ * moved off the map stays off it.
+ */
+function keepSelectedInView(map: MapLibreMap): () => void {
+  const container = map.getContainer();
+  let before = container.getBoundingClientRect();
+  const onResize = () => {
+    const after = container.getBoundingClientRect();
+    const was = before;
+    before = after;
+    const playground = selected.peek();
+    if (!playground) return;
+    // Where the playground is on the screen. The map keeps its content still as it resizes
+    // (src/map/map-view.tsx), so this is where it was before.
+    const { x, y } = map.project(playground.geometry.coordinates);
+    const [left, top] = [after.left + x, after.top + y];
+    if (left >= was.left && left <= was.right && top >= was.top && top <= was.bottom) {
+      reveal(map, playground);
+    }
+  };
+  map.on('resize', onResize);
+  const stopEffect = effect(() => {
+    const playground = selected.value;
+    if (playground) untracked(() => reveal(map, playground));
+  });
+  return () => {
+    map.off('resize', onResize);
+    stopEffect();
+  };
+}
+
+/** Centres the map on a playground that is off it or close to its edge. */
+function reveal(map: MapLibreMap, playground: Playground): void {
+  const { x, y } = map.project(playground.geometry.coordinates);
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  if (x < EDGE || y < EDGE || x > width - EDGE || y > height - EDGE) {
+    map.easeTo({ center: playground.geometry.coordinates });
+  }
 }
 
 /** Moves the map to a playground, if it is in the data. */

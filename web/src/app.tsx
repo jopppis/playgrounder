@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { loadPlaygrounds } from './data';
+import { Details } from './details/details';
 import type { View } from './hash';
 import { loadManifest, type Manifest } from './manifest';
 import { BaseSwitcher } from './map/base-switcher';
@@ -37,11 +38,16 @@ export function App() {
       });
   }, []);
 
+  // The details panel takes its space from the map: beside it on a wide screen, below it on
+  // a phone.
   return (
     <main>
-      <Sidebar failed={failed} />
-      {start && <MapView manifest={start.manifest} savedView={start.view} />}
-      {start && <BaseSwitcher />}
+      <div class="map-area">
+        <Sidebar failed={failed} />
+        {start && <MapView manifest={start.manifest} savedView={start.view} />}
+        {start && <BaseSwitcher />}
+      </div>
+      <Details failed={failed} />
     </main>
   );
 }

@@ -1,0 +1,70 @@
+// What every end-to-end test shares: a small playground file instead of staging's data, no
+// base map, so tests need no network, and a check that the page logged no errors.
+
+import { test as base, expect, type Page } from '@playwright/test';
+
+export { expect };
+
+export const test = base.extend<{ errors: string[] }>({
+  errors: [
+    async ({ page }, use) => {
+      // No base map: the style is a plain background.
+      await page.route('/data/manifest.json', (route) =>
+        route.fulfill({
+          json: {
+            format: 1,
+            playgrounds: { url: '/data/playgrounds.test.json', count: 3, updatedAt: '2026-01-01' },
+          },
+        }),
+      );
+      await page.route('/data/playgrounds.test.json', (route) =>
+        route.fulfill({ path: 'e2e/fixtures/playgrounds.json' }),
+      );
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      // MapLibre reports a broken style or layer as a console error.
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await use(errors);
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+/** Today in Finland as YYYY-MM-DD, as the app records visits. */
+export function today(): string {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Helsinki' });
+}
+
+/** The details panel. */
+export function details(page: Page) {
+  return page.getByRole('complementary', { name: 'Leikkipaikan tiedot' });
+}
+
+/**
+ * The visit the browser has stored for a playground, or null. A test waits for this before
+ * reloading, because the app saves in the background and a reload could cut the write short.
+ */
+export function storedVisit(page: Page, playgroundId: number): Promise<unknown> {
+  return page.evaluate(
+    (id) =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('playgrounder');
+        // The app hasn't created the database yet: don't create it for the app.
+        open.onupgradeneeded = () => open.transaction?.abort();
+        open.onerror = () => resolve(null);
+        open.onsuccess = () => {
+          const db = open.result;
+          const get = db.transaction('visits').objectStore('visits').get(id);
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result ?? null);
+          };
+          get.onerror = () => reject(get.error);
+        };
+      }),
+    playgroundId,
+  );
+}

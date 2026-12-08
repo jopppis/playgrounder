@@ -195,8 +195,8 @@ The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and i
 ```
 
 - Times are ISO 8601 in UTC with milliseconds.
-- `dates` are the days of the visits in Finnish time, sorted, without repeats.
-- `rating` (1–5) and `note` are left out when not set.
+- `dates` are the days of the visits in Finnish time, sorted, without repeats. A visit has at least one: the app removes the last day only with the visit.
+- `rating` (1–5) and `note` are left out when not set. The app trims the note and keeps it to 1,000 characters.
 - A removed visit stays as a tombstone, `{ "playgroundId": 9, "dates": [], "updatedAt": "…", "deleted": true }`, so a merge removes it from the other copy too.
 - Import merges record by record and keeps the one with the newer `updatedAt`.
 - Step 22 defines `edits` and `settings`.

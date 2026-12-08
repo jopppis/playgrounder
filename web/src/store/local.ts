@@ -7,7 +7,16 @@
 import { signal } from '@preact/signals';
 import { visits } from '../state';
 import { type Database, openDatabase, type Settings } from './db';
-import { newer, today, tombstone, type Visit, withDay } from './visits';
+import {
+  newer,
+  today,
+  tombstone,
+  type Visit,
+  withDay,
+  withNote,
+  withoutDay,
+  withRating,
+} from './visits';
 
 /** 'failed' when the browser can't store data, so changes last only until the page closes. */
 export const storage = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -50,6 +59,21 @@ export function removeVisit(playgroundId: number): Promise<void> {
   return changeVisit(playgroundId, () => tombstone(playgroundId, now()));
 }
 
+/** Removes one day from a visit. A visit keeps its last day. */
+export function removeVisitDay(playgroundId: number, day: string): Promise<void> {
+  return changeVisit(playgroundId, (visit) => withoutDay(visit, day, now()));
+}
+
+/** Rates a visited playground 1 to 5, or removes the rating. */
+export function setRating(playgroundId: number, rating: number | undefined): Promise<void> {
+  return changeVisit(playgroundId, (visit) => withRating(visit, rating, now()));
+}
+
+/** Sets the note of a visited playground. A blank note removes it. */
+export function setNote(playgroundId: number, note: string): Promise<void> {
+  return changeVisit(playgroundId, (visit) => withNote(visit, note, now()));
+}
+
 export async function saveSetting<K extends keyof Settings>(
   key: K,
   value: Settings[K],
@@ -64,22 +88,34 @@ export async function saveSetting<K extends keyof Settings>(
 /**
  * Changes a playground's visit. The change shows at once, made to this tab's copy. The write
  * makes it to the stored record in one transaction, so it keeps dates, a rating or a note that
- * this tab hasn't loaded yet, or that another tab added.
+ * this tab hasn't loaded yet, or that another tab added. A change that returns undefined has
+ * nothing to change in that copy.
  */
 async function changeVisit(
   playgroundId: number,
-  change: (visit: Visit | undefined) => Visit,
+  change: (visit: Visit | undefined) => Visit | undefined,
 ): Promise<void> {
-  takeVisit(change(visits.peek().get(playgroundId)));
+  const shown = change(visits.peek().get(playgroundId));
+  if (shown) takeVisit(shown);
   try {
-    const stored = await withDatabase(async (db) => {
+    const [changed, current] = await withDatabase(async (db) => {
       const transaction = db.transaction('visits', 'readwrite');
-      const visit = change(await transaction.store.get(playgroundId));
-      await Promise.all([transaction.store.put(visit), transaction.done]);
-      return visit;
+      const current = await transaction.store.get(playgroundId);
+      const changed = change(current);
+      await Promise.all([changed && transaction.store.put(changed), transaction.done]);
+      return [changed, current] as const;
     });
-    takeVisit(stored);
-    channel?.postMessage(stored);
+    if (changed) {
+      takeVisit(changed);
+      channel?.postMessage(changed);
+    } else if (shown) {
+      // The stored copy had nothing to change, such as a visit another tab removed: show it
+      // instead of the change.
+      const next = new Map(visits.peek());
+      if (current) next.set(playgroundId, current);
+      else next.delete(playgroundId);
+      visits.value = next;
+    }
     // The database works again: load what this tab missed.
     if (storage.peek() === 'failed') await loadLocal();
   } catch (error) {

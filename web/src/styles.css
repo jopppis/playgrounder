@@ -1,6 +1,10 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
+  /* Until the palette (plan step 26): the blue of 0.x. Used for controls and icons, not text. */
+  --accent: #4a90e2;
+  --muted: color-mix(in srgb, CanvasText 70%, Canvas);
+  --rule: rgb(128 128 128 / 40%);
 }
 
 html,
@@ -11,12 +15,25 @@ main {
   margin: 0;
 }
 
+/* The map, with the details panel below it on a phone and beside it on a wide screen. */
+main {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
 .map {
   position: absolute;
   inset: 0;
 }
 
-/* For now a small panel. It becomes the sidebar in step 21. */
+/* For now a small panel over the map. It becomes the sidebar in step 21. */
 .sidebar {
   position: absolute;
   top: 10px;
@@ -127,5 +144,322 @@ main {
 
   .maplibregl-ctrl-attrib a {
     color: rgb(255 255 255 / 75%);
+  }
+}
+
+/* The details panel. */
+
+.details {
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: Canvas;
+  color: CanvasText;
+  line-height: 1.4;
+}
+
+@media (min-width: 48rem) {
+  main {
+    flex-direction: row;
+  }
+
+  .details {
+    order: -1;
+    width: 24rem;
+    max-height: none;
+    padding: 1rem 1.25rem;
+    border-top: 0;
+    border-right: 1px solid var(--rule);
+  }
+}
+
+.details p,
+.details ul {
+  margin: 0;
+}
+
+.details ul {
+  padding: 0;
+  list-style: none;
+}
+
+.details h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.details > section {
+  margin-top: 1.5rem;
+}
+
+.details-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* The heading takes the focus only so that keyboard and screen reader users start there. It
+   isn't a control, so it has no focus ring. */
+.details-head h2 {
+  margin: 0.4rem 0 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  outline: none;
+}
+
+.details-head p {
+  margin-top: 0.6rem;
+}
+
+.details-place {
+  color: var(--muted);
+}
+
+.details .details-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-top: 0.75rem;
+}
+
+/* One per line: the labels are long enough to wrap unevenly side by side. */
+.details .details-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 1.25rem;
+}
+
+/* Taller than the text, for fingers. */
+.details-links a {
+  display: inline-block;
+  padding: 0.375rem 0;
+}
+
+.details a {
+  color: inherit;
+}
+
+.details .details-source {
+  margin-top: 1.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Gaps rather than margins, which would also move the dialog off the centre. */
+.visit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.visited {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.visited input {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.rating {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.rating legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.stars {
+  display: flex;
+  margin-left: -0.5rem;
+}
+
+/* Each star is a radio button covered by its icon, so the star itself takes the tap. */
+.star {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--accent);
+}
+
+.star input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.star:has(:focus-visible) {
+  border-radius: 4px;
+  box-shadow: 0 0 2px 2px #0096ff;
+}
+
+/* With a mouse, the stars up to the one under the pointer fill. */
+@media (hover: hover) {
+  .stars:hover svg {
+    fill: none;
+  }
+
+  .star:hover svg,
+  .star:has(~ .star:hover) svg {
+    fill: currentColor;
+  }
+}
+
+.visit-dates li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.25rem;
+  max-width: 16rem;
+}
+
+.add-visit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.note {
+  display: block;
+  align-self: stretch;
+  font-weight: 600;
+}
+
+.note textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  font-weight: normal;
+  resize: vertical;
+}
+
+.details [role="alert"] {
+  font-weight: 600;
+}
+
+/* Buttons and fields. */
+
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.25rem -0.5rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.visit-dates .icon-button {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+}
+
+.icon-button:hover {
+  background: rgb(128 128 128 / 15%);
+}
+
+.button,
+.details input[type="date"] {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+}
+
+.button {
+  cursor: pointer;
+}
+
+.button.primary {
+  border-color: CanvasText;
+  background: CanvasText;
+  color: Canvas;
+}
+
+.link-button {
+  margin-top: 0.25rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.confirm {
+  max-width: min(22rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 4px 24px rgb(0 0 0 / 30%);
+}
+
+.confirm::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.confirm h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.confirm .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+@media (forced-colors: active) {
+  .button.primary {
+    border-color: ButtonText;
+  }
+
+  .confirm {
+    border: 1px solid CanvasText;
   }
 }

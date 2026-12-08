@@ -1,0 +1,227 @@
+// The user's own record of a playground: whether they have been there, on which days, their
+// rating and a note.
+
+import { Star, X } from 'lucide';
+import type { TargetedEvent } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { formatDate, t } from '../i18n';
+import { Icon } from '../icon';
+import { visits } from '../state';
+import {
+  recordVisit,
+  removeVisit,
+  removeVisitDay,
+  setNote,
+  setRating,
+  storage,
+} from '../store/local';
+import { isVisited, removalLoss, today } from '../store/visits';
+
+/** How long the note waits for a pause in typing before it is saved. */
+const NOTE_SAVE_MS = 1000;
+const NOTE_MAX_LENGTH = 1000;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function VisitSection({ playgroundId }: { playgroundId: number }) {
+  const visit = visits.value.get(playgroundId);
+  const visited = isVisited(visit);
+  const confirm = useRef<HTMLDialogElement>(null);
+  const loss = removalLoss(visit, today());
+
+  const onVisitedChange = (event: TargetedEvent<HTMLInputElement>) => {
+    const box = event.currentTarget;
+    if (box.checked) {
+      void recordVisit(playgroundId);
+    } else if (loss && confirm.current) {
+      // It stays visited unless the user confirms.
+      box.checked = true;
+      confirm.current.returnValue = '';
+      confirm.current.showModal();
+    } else {
+      void removeVisit(playgroundId);
+    }
+  };
+
+  return (
+    <section class="visit">
+      <label class="visited">
+        <input type="checkbox" checked={visited} onChange={onVisitedChange} />
+        {t('visited')}
+      </label>
+      {visited && visit && (
+        <>
+          <Rating playgroundId={playgroundId} rating={visit.rating} />
+          <VisitDates playgroundId={playgroundId} dates={visit.dates} />
+          <Note playgroundId={playgroundId} note={visit.note ?? ''} />
+        </>
+      )}
+      {storage.value === 'failed' && <p role="alert">{t('storageFailed')}</p>}
+      <dialog
+        ref={confirm}
+        class="confirm"
+        aria-labelledby="remove-visit-title"
+        onClose={(event) => {
+          if (event.currentTarget.returnValue === 'remove') void removeVisit(playgroundId);
+        }}
+      >
+        <form method="dialog">
+          <h2 id="remove-visit-title">{t('removeVisitTitle')}</h2>
+          {visit && loss && <p>{t('removeVisitText')(visit.dates, loss.rating, loss.note)}</p>}
+          <div class="actions">
+            <button type="submit" class="button" value="cancel">
+              {t('cancel')}
+            </button>
+            <button type="submit" class="button primary" value="remove">
+              {t('remove')}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+  );
+}
+
+function Rating({ playgroundId, rating }: { playgroundId: number; rating?: number }) {
+  return (
+    <fieldset class="rating">
+      <legend>{t('rating')}</legend>
+      <div class="stars">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label key={n} class="star">
+            <input
+              type="radio"
+              name="rating"
+              value={n}
+              checked={rating === n}
+              aria-label={t('stars')(n)}
+              onChange={() => void setRating(playgroundId, n)}
+            />
+            {/* Filled up to the rating, so it shows without colour. */}
+            <Icon icon={Star} size={28} fill={rating !== undefined && n <= rating} />
+          </label>
+        ))}
+      </div>
+      {rating !== undefined && (
+        <button
+          type="button"
+          class="link-button"
+          onClick={() => void setRating(playgroundId, undefined)}
+        >
+          {t('removeRating')}
+        </button>
+      )}
+    </fieldset>
+  );
+}
+
+function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: string[] }) {
+  const latest = today();
+  const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const day = new FormData(event.currentTarget).get('day');
+    if (typeof day === 'string' && DAY.test(day) && day <= today()) {
+      void recordVisit(playgroundId, day);
+    }
+  };
+  return (
+    <section class="visit-dates" aria-labelledby="visit-dates-title">
+      <h3 id="visit-dates-title">{t('visitDates')}</h3>
+      <ul>
+        {/* Newest first. */}
+        {[...dates].reverse().map((day) => (
+          <li key={day}>
+            {formatDate(day)}
+            {/* The last day goes with the visit, through the checkbox. */}
+            {dates.length > 1 && (
+              <button
+                type="button"
+                class="icon-button"
+                aria-label={t('removeDate')(day)}
+                title={t('removeDate')(day)}
+                onClick={() => void removeVisitDay(playgroundId, day)}
+              >
+                <Icon icon={X} size={18} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form class="add-visit" onSubmit={onSubmit}>
+        <input
+          type="date"
+          name="day"
+          aria-label={t('visitDate')}
+          defaultValue={latest}
+          max={latest}
+          required
+        />
+        <button type="submit" class="button">
+          {t('addVisit')}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+/**
+ * The note is saved after a pause in typing, when the field loses focus, when the page is
+ * hidden and when the panel closes. Only what the user typed is saved, so a note changed in
+ * another tab meanwhile isn't overwritten by an untouched field.
+ */
+function Note({ playgroundId, note }: { playgroundId: number; note: string }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState(note);
+  // What the user typed and hasn't been saved, if anything.
+  const unsaved = useRef<string | undefined>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  /** Saves what the user typed. False when there was nothing to save. */
+  const save = (): boolean => {
+    clearTimeout(timer.current);
+    if (unsaved.current === undefined) return false;
+    void setNote(playgroundId, unsaved.current);
+    unsaved.current = undefined;
+    return true;
+  };
+
+  // The saved note shows unless the user is writing.
+  useEffect(() => {
+    if (unsaved.current === undefined && document.activeElement !== field.current) setDraft(note);
+  }, [note]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      save();
+    };
+    // save reads only refs and the playground, which a new panel gets with its key.
+  }, []);
+
+  return (
+    <label class="note">
+      {t('note')}
+      <textarea
+        ref={field}
+        rows={3}
+        maxLength={NOTE_MAX_LENGTH}
+        value={draft}
+        onInput={(event) => {
+          const value = event.currentTarget.value;
+          setDraft(value);
+          unsaved.current = value;
+          clearTimeout(timer.current);
+          timer.current = setTimeout(save, NOTE_SAVE_MS);
+        }}
+        onBlur={() => {
+          // Once saved, the new note arrives as a prop. Otherwise show the saved one, which
+          // may have changed in another tab while the field had focus.
+          if (!save()) setDraft(note);
+        }}
+      />
+    </label>
+  );
+}

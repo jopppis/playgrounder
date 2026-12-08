@@ -2,6 +2,19 @@
 
 export type Source = 'osm' | 'municipality' | 'manual';
 
+/** The features a playground can have, in the order the app lists them. */
+export const FEATURES = [
+  'slide',
+  'swings',
+  'sandpit',
+  'climbing',
+  'toddler',
+  'fenced',
+  'toilets',
+  'accessible',
+] as const;
+export type Feature = (typeof FEATURES)[number];
+
 export interface PlaygroundProperties {
   /** Left out when the playground has no name. */
   name?: string;
@@ -10,7 +23,7 @@ export interface PlaygroundProperties {
   source: Source;
   /** Left out when unknown. */
   supervised?: boolean;
-  /** Left out when empty. */
+  /** Left out when empty. A newer file may hold features this app doesn't know. */
   features?: string[];
   /** The master rev. Local edits compare it with their baseRev. */
   rev: number;

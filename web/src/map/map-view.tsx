@@ -72,7 +72,7 @@ export function MapView({ manifest, savedView }: MapViewProps) {
     map.addControl(geolocate, 'bottom-right');
 
     let removed = false;
-    const stops = [syncHash(map, initial)];
+    const stops = [keepContentOnResize(map), syncHash(map, initial)];
     // With neither a view nor a playground in the URL, the map goes to the user's location.
     if (initial.view === undefined && initial.playground === undefined) {
       locateIfAllowed(map, geolocate, () => removed);
@@ -151,6 +151,31 @@ function syncHash(map: MapLibreMap, start: HashState): () => void {
     removeEventListener('hashchange', read);
     stopEffect();
   };
+}
+
+/**
+ * Keeps the map's content where it is on the screen when one side of the map moves, such as
+ * when the details panel opens beside or below it. MapLibre keeps the centre instead, which
+ * would shift everything by half the panel. When both the width and the height change, such
+ * as when a phone turns, the centre stays.
+ */
+function keepContentOnResize(map: MapLibreMap): () => void {
+  const container = map.getContainer();
+  let before = container.getBoundingClientRect();
+  const onResize = () => {
+    const after = container.getBoundingClientRect();
+    const oneSide = (after.width === before.width) !== (after.height === before.height);
+    // How far the map's centre moved on the screen.
+    const dx = after.left + after.width / 2 - (before.left + before.width / 2);
+    const dy = after.top + after.height / 2 - (before.top + before.height / 2);
+    before = after;
+    if (oneSide && (dx || dy)) {
+      map.jumpTo({ center: map.unproject([after.width / 2 + dx, after.height / 2 + dy]) });
+    }
+  };
+  // Before the playground layer's listener, which relies on this one having run.
+  map.on('resize', onResize);
+  return () => map.off('resize', onResize);
 }
 
 /** Shows the layers of the chosen base map. The style must have loaded. */

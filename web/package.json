@@ -20,6 +20,7 @@
   "dependencies": {
     "@preact/signals": "^2.11.4",
     "idb": "^8.0.4",
+    "lucide": "^1.89.0",
     "maplibre-gl": "^6.21.0",
     "pmtiles": "^4.5.0",
     "preact": "^11.3.0"

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { forceCloseDatabase, IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from './db';
-import type { Visit } from './visits';
+import { tombstone, type Visit } from './visits';
 
 // Each test runs like a fresh page: its own database, module state and channels to other tabs.
 let local: typeof import('./local');
@@ -102,6 +102,37 @@ describe('the local store', () => {
       updatedAt: expect.any(String),
       deleted: true,
     });
+  });
+
+  it('rates, notes and removes days', async () => {
+    await local.recordVisit(7, '2026-06-01');
+    await local.recordVisit(7, '2026-06-08');
+    await local.setRating(7, 4);
+    await local.setNote(7, 'Varjoisa');
+    await local.removeVisitDay(7, '2026-06-01');
+
+    const expected = { playgroundId: 7, dates: ['2026-06-08'], rating: 4, note: 'Varjoisa' };
+    expect(state.visits.value.get(7)).toMatchObject(expected);
+    expect(await stored(7)).toMatchObject(expected);
+
+    await local.setRating(7, undefined);
+    await local.setNote(7, '');
+    expect(await stored(7)).toEqual({
+      playgroundId: 7,
+      dates: ['2026-06-08'],
+      updatedAt: expect.any(String),
+    });
+  });
+
+  it("doesn't bring back a visit another tab removed", async () => {
+    await local.recordVisit(8, '2026-06-01');
+    // Another tab removes it, and this tab hasn't heard yet.
+    await store(tombstone(8, new Date().toISOString()));
+
+    await local.setRating(8, 5);
+
+    expect(state.visitedIds.value.has(8)).toBe(false);
+    expect(await stored(8)).toMatchObject({ deleted: true });
   });
 
   it('loads what it saved', async () => {

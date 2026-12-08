@@ -38,6 +38,61 @@ export function withDay(
   return { ...current, dates, updatedAt };
 }
 
+// The changes below apply only to a visit, not to a removed one, and return undefined when
+// there is nothing to change. A rating or note arriving after the visit was removed, such as
+// from another tab, then doesn't bring the visit back.
+
+/** The visit without one of its days. Its last day stays: removing that removes the visit. */
+export function withoutDay(
+  visit: Visit | undefined,
+  day: string,
+  updatedAt: string,
+): Visit | undefined {
+  if (!isVisited(visit)) return undefined;
+  const current = visit as Visit;
+  const dates = current.dates.filter((d) => d !== day);
+  if (dates.length === current.dates.length || dates.length === 0) return undefined;
+  return { ...current, dates, updatedAt };
+}
+
+/** The visit with a rating of 1 to 5, or without one. */
+export function withRating(
+  visit: Visit | undefined,
+  rating: number | undefined,
+  updatedAt: string,
+): Visit | undefined {
+  if (!isVisited(visit) || visit?.rating === rating) return undefined;
+  const { rating: _, ...rest } = visit as Visit;
+  return rating === undefined ? { ...rest, updatedAt } : { ...rest, rating, updatedAt };
+}
+
+/** The visit with a note, or without one when the note is blank. */
+export function withNote(
+  visit: Visit | undefined,
+  note: string,
+  updatedAt: string,
+): Visit | undefined {
+  const trimmed = note.trim();
+  if (!isVisited(visit) || (visit?.note ?? '') === trimmed) return undefined;
+  const { note: _, ...rest } = visit as Visit;
+  return trimmed ? { ...rest, note: trimmed, updatedAt } : { ...rest, updatedAt };
+}
+
+/**
+ * What removing a visit would lose besides a single visit today, which the user may have just
+ * marked by mistake: other days, a rating or a note. Empty when there is nothing to ask about.
+ */
+export function removalLoss(
+  visit: Visit | undefined,
+  day: string,
+): { days: number; rating: boolean; note: boolean } | undefined {
+  if (!isVisited(visit)) return undefined;
+  const { dates, rating, note } = visit as Visit;
+  const onlyToday = dates.length === 1 && dates[0] === day;
+  if (onlyToday && rating === undefined && !note) return undefined;
+  return { days: dates.length, rating: rating !== undefined, note: Boolean(note) };
+}
+
 /** The tombstone of a removed visit. */
 export function tombstone(playgroundId: number, updatedAt: string): Visit {
   return { playgroundId, dates: [], updatedAt, deleted: true };
