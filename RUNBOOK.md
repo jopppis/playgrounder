@@ -6,6 +6,19 @@ How to operate Playgrounder 1.0. Sections for procedures that don't exist yet na
 
 Step 13 adds `pg build` and `pg publish`. Step 31 runs them automatically when a change to `data/` is merged to `main`.
 
+## Update municipal boundaries
+
+Municipal mergers take effect on 1 January. Statistics Finland publishes each year's boundaries as layer `kunta1000k_<year>`. Each January:
+
+```sh
+cd tools
+uv run pg municipalities --year 2027   # writes data/municipalities.parquet
+uv run pg validate
+git diff ../data/                      # readable once the diff driver in docs/data.md is set up
+```
+
+If nothing changed, the file comes out byte for byte the same and there is nothing to commit. Otherwise open a PR. The playground file picks up the new municipalities at the next `pg build`.
+
 ## Apply edits made in the browser
 
 Step 28 adds `pg apply-changes`.
