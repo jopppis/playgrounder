@@ -76,7 +76,8 @@ jobs:
         working-directory: tools
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv publishes no major-version tags, so pin a full version.
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           working-directory: tools
       - run: uv sync --locked
