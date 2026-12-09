@@ -15,7 +15,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { formatHash, type HashState, MAX_ZOOM, MIN_ZOOM, parseHash, type View } from '../hash';
 import { lang, maplibreLocale } from '../i18n';
 import type { Manifest } from '../manifest';
-import { base, playgrounds, selectedId } from '../state';
+import { base, mapTarget, mapView, playgrounds, selectedId } from '../state';
 import { saveSetting } from '../store/local';
 import { bindPlaygrounds, showPlayground } from './playgrounds';
 import { baseVisibility, buildStyle, type Theme } from './style';
@@ -72,7 +72,12 @@ export function MapView({ manifest, savedView }: MapViewProps) {
     map.addControl(geolocate, 'bottom-right');
 
     let removed = false;
-    const stops = [keepContentOnResize(map), syncHash(map, initial)];
+    const stops = [
+      keepContentOnResize(map),
+      syncHash(map, initial),
+      followView(map),
+      goToTargets(map),
+    ];
     // With neither a view nor a playground in the URL, the map goes to the user's location.
     if (initial.view === undefined && initial.playground === undefined) {
       locateIfAllowed(map, geolocate, () => removed);
@@ -190,6 +195,34 @@ function keepContentOnResize(map: MapLibreMap): () => void {
     map.off('resize', onResize);
     for (const type of inputs) container.removeEventListener(type, touch);
   };
+}
+
+/** Keeps mapView up to date for the sidebar. */
+function followView(map: MapLibreMap): () => void {
+  const update = () => {
+    const { lat, lng } = map.getCenter();
+    mapView.value = { zoom: map.getZoom(), lat, lon: lng };
+  };
+  update();
+  map.on('moveend', update);
+  return () => map.off('moveend', update);
+}
+
+/** Moves the map where the sidebar asks: to a playground, which then opens, or to an area. */
+function goToTargets(map: MapLibreMap): () => void {
+  return effect(() => {
+    const target = mapTarget.value;
+    if (!target) return;
+    untracked(() => {
+      mapTarget.value = undefined;
+      if ('bbox' in target) {
+        map.fitBounds(target.bbox, { padding: 20, animate: false });
+      } else {
+        showPlayground(map, target.playground);
+        selectedId.value = target.playground;
+      }
+    });
+  });
 }
 
 /** Shows the layers of the chosen base map. The style must have loaded. */

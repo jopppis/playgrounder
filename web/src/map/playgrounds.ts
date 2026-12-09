@@ -14,7 +14,7 @@ import type {
   MapMouseEvent,
 } from 'maplibre-gl';
 import type { Playground } from '../data';
-import { playgrounds, playgroundsById, selected, selectedId, visitedIds } from '../state';
+import { playgroundsById, selected, selectedId, shown, visitedIds } from '../state';
 import type { Theme } from './style';
 
 const SOURCE = 'playgrounds';
@@ -159,9 +159,9 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
   const source = map.getSource<GeoJSONSource>(SOURCE);
   const selectedSource = map.getSource<GeoJSONSource>(SELECTED_SOURCE);
 
+  // The playgrounds that pass the filters. The open one shows even when they hide it.
   const stopData = effect(() => {
-    const data = playgrounds.value;
-    if (data) void source?.setData(toSourceData(data.features, visitedIds.value));
+    void source?.setData(toSourceData(shown.value, visitedIds.value));
   });
   const stopSelected = effect(() => {
     const playground = selected.value;

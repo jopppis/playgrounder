@@ -209,7 +209,7 @@ The app keeps the user's own data in the browser's IndexedDB, in a database call
 | ---------- | ---------------- | ------- |
 | `visits`   | `playgroundId`   | One per playground, as in the backup file, tombstones included. |
 | `edits`    | `id`             | Changes to the playground data made in the browser, with an index on `playgroundId`. Plan step 23 defines them. |
-| `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view) and `lastBackupAt`. |
+| `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view), `filters` (the map's filters, see `web/src/sidebar/filters.ts`) and `lastBackupAt`. |
 
 - Every change to the schema is a migration added to the end of `MIGRATIONS`, which takes the database up one version. A migration that has shipped is never changed, because browsers that ran it don't run it again.
 - When a newer version of the app needs to migrate, tabs running an older one close the database and reload.

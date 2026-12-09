@@ -5,6 +5,8 @@
   --accent: #4a90e2;
   --muted: color-mix(in srgb, CanvasText 70%, Canvas);
   --rule: rgb(128 128 128 / 40%);
+  --hover: rgb(128 128 128 / 15%);
+  --focus-ring: 0 0 2px 2px #0096ff;
 }
 
 html,
@@ -33,32 +35,6 @@ main {
   inset: 0;
 }
 
-/* For now a small panel over the map. It becomes the sidebar in step 21. */
-.sidebar {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  /* Above the map, which comes after it in the page. */
-  z-index: 3;
-  padding: 0.5rem 0.75rem;
-  border-radius: 4px;
-  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
-  background: Canvas;
-  color: CanvasText;
-  max-width: min(20rem, calc(100% - 20px));
-  box-sizing: border-box;
-}
-
-.sidebar h1 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.sidebar p {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -73,6 +49,60 @@ main {
 
 .maplibregl-ctrl-group {
   background: Canvas;
+}
+
+/* Top left: the button that opens the sidebar, and a failure to load. */
+.map-corner {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  /* Above the map, which comes before it in the page. */
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(20rem, calc(100% - 20px));
+}
+
+.sidebar-button,
+.map-corner [role="alert"] {
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.sidebar-button {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 29px;
+  height: 29px;
+  padding: 0 0.25rem;
+  border: 0;
+  cursor: pointer;
+}
+
+.sidebar-button span:last-child:not(.visually-hidden) {
+  padding-right: 0.375rem;
+}
+
+.sidebar-button[hidden] {
+  display: none;
+}
+
+.sidebar-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.map-corner [role="alert"] {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
 }
 
 /* Top right: the attribution spans the bottom of a phone screen until the map moves. */
@@ -113,7 +143,7 @@ main {
 }
 
 .base-switcher label:has(:focus-visible) {
-  box-shadow: 0 0 2px 2px #0096ff;
+  box-shadow: var(--focus-ring);
 }
 
 .base-switcher input {
@@ -147,56 +177,46 @@ main {
   }
 }
 
-/* The details panel. */
+/* The sidebar and the details panel. */
 
-.details {
-  flex: none;
-  max-height: 50%;
+.panel {
+  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
-  box-sizing: border-box;
-  padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rule);
   background: Canvas;
   color: CanvasText;
   line-height: 1.4;
 }
 
-@media (min-width: 48rem) {
-  main {
-    flex-direction: row;
-  }
-
-  .details {
-    order: -1;
-    width: 24rem;
-    max-height: none;
-    padding: 1rem 1.25rem;
-    border-top: 0;
-    border-right: 1px solid var(--rule);
-  }
-}
-
-.details p,
-.details ul {
+.panel p,
+.panel ul {
   margin: 0;
 }
 
-.details ul {
+.panel ul {
   padding: 0;
   list-style: none;
 }
 
-.details h3 {
+.panel h2,
+.panel h3 {
   margin: 0 0 0.25rem;
   font-size: 1rem;
 }
 
-.details > section {
+.panel > section {
   margin-top: 1.5rem;
 }
 
-.details-head {
+.panel a {
+  color: inherit;
+}
+
+.panel [role="alert"] {
+  font-weight: 600;
+}
+
+.panel-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -205,15 +225,56 @@ main {
 
 /* The heading takes the focus only so that keyboard and screen reader users start there. It
    isn't a control, so it has no focus ring. */
-.details-head h2 {
+.panel-head h1,
+.panel-head h2 {
   margin: 0.4rem 0 0;
   font-size: 1.25rem;
   line-height: 1.3;
   outline: none;
 }
 
-.details-head p {
+.panel-head p {
   margin-top: 0.6rem;
+}
+
+/* On a phone the sidebar covers the map, and the details panel is a sheet below it. */
+
+.sidebar {
+  position: fixed;
+  inset: 0;
+  /* Above the map's controls. */
+  z-index: 10;
+  padding: 0.75rem 1rem 1.5rem;
+}
+
+.details {
+  flex: none;
+  max-height: 50%;
+  padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+}
+
+/* On a wide screen both are a column left of the map. The details take the sidebar's place. */
+@media (min-width: 48rem) {
+  main {
+    flex-direction: row;
+  }
+
+  .sidebar,
+  .details {
+    position: static;
+    order: -1;
+    flex: none;
+    width: 24rem;
+    max-height: none;
+    padding: 1rem 1.25rem 1.5rem;
+    border-top: 0;
+    border-right: 1px solid var(--rule);
+  }
+
+  main:has(> .details) > .sidebar {
+    display: none;
+  }
 }
 
 .details-place {
@@ -239,10 +300,6 @@ main {
 .details-links a {
   display: inline-block;
   padding: 0.375rem 0;
-}
-
-.details a {
-  color: inherit;
 }
 
 .details .details-source {
@@ -313,7 +370,7 @@ main {
 
 .star:has(:focus-visible) {
   border-radius: 4px;
-  box-shadow: 0 0 2px 2px #0096ff;
+  box-shadow: var(--focus-ring);
 }
 
 /* With a mouse, the stars up to the one under the pointer fill. */
@@ -364,10 +421,6 @@ main {
   resize: vertical;
 }
 
-.details [role="alert"] {
-  font-weight: 600;
-}
-
 /* Buttons and fields. */
 
 .icon-button {
@@ -392,11 +445,11 @@ main {
 }
 
 .icon-button:hover {
-  background: rgb(128 128 128 / 15%);
+  background: var(--hover);
 }
 
 .button,
-.details input[type="date"] {
+.add-visit input {
   min-height: 2.25rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--rule);
@@ -408,6 +461,11 @@ main {
 
 .button {
   cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .button.primary {
@@ -461,5 +519,212 @@ main {
 
   .confirm {
     border: 1px solid CanvasText;
+  }
+}
+
+/* The sidebar's contents. */
+
+.search {
+  position: relative;
+  margin-top: 0.75rem;
+}
+
+.search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search input,
+.field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: Canvas;
+  color: CanvasText;
+  /* At least 16 px, or iOS zooms in on the field. */
+  font: inherit;
+  font-weight: normal;
+}
+
+.search input {
+  padding-left: 2.375rem;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.results ul {
+  margin: 0 -0.5rem;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.result:hover {
+  background: var(--hover);
+}
+
+.result-meta,
+.results [role="status"] {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.panel .progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visited out of all. The numbers beside it say the same. */
+.progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  background: var(--hover);
+  overflow: hidden;
+}
+
+.progress progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+
+.progress progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.progress progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+/* The count goes with the heading. */
+.filters h2 {
+  margin-bottom: -0.5rem;
+}
+
+.filter-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.filter-count .link-button {
+  margin: 0;
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.options legend,
+.field {
+  padding: 0;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 0.25rem;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.years {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.years th,
+.years td {
+  padding: 0.25rem 0 0.25rem 1.5rem;
+  text-align: end;
+}
+
+.years :is(th, td):first-child {
+  padding-left: 0;
+  text-align: start;
+}
+
+.years thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: normal;
+}
+
+.years tbody th {
+  font-weight: normal;
+}
+
+@media (forced-colors: active) {
+  .progress progress {
+    border: 1px solid CanvasText;
+  }
+
+  .progress progress::-webkit-progress-value {
+    background: CanvasText;
+  }
+
+  .progress progress::-moz-progress-bar {
+    background: CanvasText;
   }
 }

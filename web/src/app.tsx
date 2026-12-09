@@ -2,11 +2,13 @@ import { useEffect, useState } from 'preact/hooks';
 import { loadPlaygrounds } from './data';
 import { Details } from './details/details';
 import type { View } from './hash';
+import { t } from './i18n';
 import { loadManifest, type Manifest } from './manifest';
 import { BaseSwitcher } from './map/base-switcher';
 import { MapView } from './map/map-view';
-import { Sidebar } from './sidebar';
-import { base, playgrounds } from './state';
+import { readFilters } from './sidebar/filters';
+import { Sidebar, SidebarButton } from './sidebar/sidebar';
+import { base, filters, playgrounds } from './state';
 import type { Settings } from './store/db';
 import { loadLocal } from './store/local';
 
@@ -26,6 +28,7 @@ export function App() {
     Promise.all([loadManifest(), settings])
       .then(async ([manifest, saved]) => {
         if (saved.base) base.value = saved.base;
+        filters.value = readFilters(saved.filters);
         // The map starts while the playgrounds load.
         setStart({ manifest, view: saved.view });
         if (manifest.playgrounds) {
@@ -38,13 +41,18 @@ export function App() {
       });
   }, []);
 
-  // The details panel takes its space from the map: beside it on a wide screen, below it on
-  // a phone.
+  // The sidebar and the details panel take their space from the map: beside it on a wide
+  // screen, where the details take the sidebar's place. On a phone the details go below the
+  // map and the sidebar covers it.
   return (
     <main>
+      <Sidebar failed={failed} />
       <div class="map-area">
-        <Sidebar failed={failed} />
         {start && <MapView manifest={start.manifest} savedView={start.view} />}
+        <div class="map-corner">
+          <SidebarButton />
+          {failed && <p role="alert">{t('loadFailed')}</p>}
+        </div>
         {start && <BaseSwitcher />}
       </div>
       <Details failed={failed} />

@@ -30,9 +30,9 @@ export function Details({ failed }: { failed: boolean }) {
   if (id === undefined || (failed && !data)) return null;
   const playground = selected.value;
   return (
-    <aside class="details" aria-label={t('details')}>
+    <aside class="details panel" aria-label={t('details')}>
       {!data ? (
-        <div class="details-head">
+        <div class="panel-head">
           <p role="status">{t('loading')}</p>
           <CloseButton />
         </div>
@@ -94,7 +94,7 @@ function Head({ title }: { title: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
-    <div class="details-head">
+    <div class="panel-head">
       <h2 ref={heading} tabIndex={-1}>
         {title}
       </h2>

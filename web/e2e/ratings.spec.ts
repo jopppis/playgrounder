@@ -1,6 +1,5 @@
-import { details, expect, storedVisit, test } from './fixtures.ts';
+import { details, expect, sidebar, storedSetting, storedVisit, test } from './fixtures.ts';
 
-// Step 21 adds the "my rating ≥ 4" filter to this test.
 test('ratings are saved', async ({ page }) => {
   await page.goto('/#p=3');
   const panel = details(page);
@@ -13,4 +12,21 @@ test('ratings are saved', async ({ page }) => {
   await page.reload();
   await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
   await expect(panel.getByRole('checkbox', { name: 'Vierailtu' })).toBeChecked();
+
+  // The "my rating at least 4" filter keeps it on the map and hides the other two.
+  await panel.getByRole('button', { name: 'Sulje' }).click();
+  const side = sidebar(page);
+  const rating = side.getByRole('combobox', { name: 'Oma arvio' });
+  await rating.selectOption({ label: '5 tähteä' });
+  await expect(side.getByText('Kartalla 0 / 3 leikkipaikkaa')).toBeVisible();
+  await rating.selectOption({ label: 'Vähintään 4 tähteä' });
+  await expect(side.getByText('Kartalla 1 / 3 leikkipaikkaa')).toBeVisible();
+
+  // The filter is saved too.
+  await expect.poll(() => storedSetting(page, 'filters')).toEqual({ rating: 4 });
+  // The closed playground leaves the URL after a pause. Reloading before that would open it.
+  await expect(page).not.toHaveURL(/p=3/);
+  await page.reload();
+  await expect(rating).toHaveValue('4');
+  await expect(side.getByText('Kartalla 1 / 3 leikkipaikkaa')).toBeVisible();
 });

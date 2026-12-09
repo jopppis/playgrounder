@@ -43,13 +43,27 @@ export function details(page: Page) {
   return page.getByRole('complementary', { name: 'Leikkipaikan tiedot' });
 }
 
+/** The sidebar: search, filters and statistics. */
+export function sidebar(page: Page) {
+  return page.getByRole('complementary', { name: 'Haku, suodattimet ja tilastot' });
+}
+
 /**
  * The visit the browser has stored for a playground, or null. A test waits for this before
  * reloading, because the app saves in the background and a reload could cut the write short.
  */
 export function storedVisit(page: Page, playgroundId: number): Promise<unknown> {
+  return stored(page, 'visits', playgroundId);
+}
+
+/** A setting the browser has stored, or null. */
+export function storedSetting(page: Page, key: string): Promise<unknown> {
+  return stored(page, 'settings', key);
+}
+
+function stored(page: Page, store: string, key: string | number): Promise<unknown> {
   return page.evaluate(
-    (id) =>
+    ({ store, key }) =>
       new Promise((resolve, reject) => {
         const open = indexedDB.open('playgrounder');
         // The app hasn't created the database yet: don't create it for the app.
@@ -57,7 +71,7 @@ export function storedVisit(page: Page, playgroundId: number): Promise<unknown> 
         open.onerror = () => resolve(null);
         open.onsuccess = () => {
           const db = open.result;
-          const get = db.transaction('visits').objectStore('visits').get(id);
+          const get = db.transaction(store).objectStore(store).get(key);
           get.onsuccess = () => {
             db.close();
             resolve(get.result ?? null);
@@ -65,6 +79,6 @@ export function storedVisit(page: Page, playgroundId: number): Promise<unknown> 
           get.onerror = () => reject(get.error);
         };
       }),
-    playgroundId,
+    { store, key },
   );
 }

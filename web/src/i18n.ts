@@ -9,13 +9,58 @@ export const lang: Lang = 'fi';
 /** The locale for numbers, dates and lists. British English writes dates day first. */
 const LOCALES: Record<Lang, string> = { fi: 'fi-FI', en: 'en-GB' };
 
+const countFi = (n: number) => `${formatNumber(n)} ${n === 1 ? 'leikkipaikka' : 'leikkipaikkaa'}`;
+const starsFi = (n: number) => (n === 1 ? '1 tähti' : `${n} tähteä`);
+const countEn = (n: number) => `${formatNumber(n)} ${n === 1 ? 'playground' : 'playgrounds'}`;
+const starsEn = (n: number) => (n === 1 ? '1 star' : `${n} stars`);
+
 const fi = {
   loadFailed: 'Kartan tietoja ei saatu ladattua. Yritä myöhemmin uudelleen.',
   base: 'Taustakartta',
   'base.map': 'Kartta',
   'base.aerial': 'Ilmakuva',
-  playgroundCount: (n: number) =>
-    `${formatNumber(n)} ${n === 1 ? 'leikkipaikka' : 'leikkipaikkaa'}`,
+  playgroundCount: countFi,
+
+  sidebar: 'Haku, suodattimet ja tilastot',
+  // Shown on the sidebar's button while filters hide playgrounds.
+  showing: (shown: number, total: number) =>
+    `Näkyvissä ${formatNumber(shown)} / ${formatNumber(total)}`,
+  search: 'Hae leikkipaikkaa',
+  searchPlaceholder: 'Hae nimellä tai kunnalla',
+  matches: (n: number) =>
+    n === 0 ? 'Ei osumia' : n === 1 ? '1 osuma' : `${formatNumber(n)} osumaa`,
+  firstMatches: (n: number) => `Näytetään ${n} ensimmäistä.`,
+  municipalityMatch: (n: number) => `Kunta, ${countFi(n)}`,
+  visitedTitle: 'Käydyt leikkipaikat',
+  finland: 'Koko Suomi',
+  fraction,
+  nearestUnvisited: 'Lähin vierailematon leikkipaikka',
+  filters: 'Suodattimet',
+  onMap: (shown: number, total: number) =>
+    shown === total
+      ? `Kartalla ${countFi(total)}`
+      : `Kartalla ${formatNumber(shown)} / ${countFi(total)}`,
+  clearFilters: 'Poista suodattimet',
+  'filter.visits': 'Vierailut',
+  'filter.all': 'Kaikki',
+  'filter.unvisited': 'Vierailemattomat',
+  'filter.visited': 'Vieraillut',
+  'filter.atLeast': (n: number) => (n === 5 ? starsFi(5) : `Vähintään ${starsFi(n)}`),
+  'filter.noRating': 'Ei arviota',
+  'filter.has': 'Leikkipaikalla on',
+  'filter.allMunicipalities': 'Kaikki kunnat',
+  'filter.source': 'Lähde',
+  'filter.allSources': 'Kaikki lähteet',
+  'filter.source.osm': 'OpenStreetMap',
+  'filter.source.municipality': 'Kunnan avoin data',
+  'filter.source.manual': 'Käyttäjien lisäämät',
+  'filter.hideUnnamed': 'Piilota nimettömät',
+  municipality: 'Kunta',
+  byMunicipality: 'Kunnittain',
+  byYear: 'Vuosittain',
+  year: 'Vuosi',
+  visits: 'Käyntejä',
+  newPlaygrounds: 'Uusia leikkipaikkoja',
 
   details: 'Leikkipaikan tiedot',
   close: 'Sulje',
@@ -39,7 +84,7 @@ const fi = {
 
   visited: 'Vierailtu',
   rating: 'Oma arvio',
-  stars: (n: number) => (n === 1 ? '1 tähti' : `${n} tähteä`),
+  stars: starsFi,
   removeRating: 'Poista arvio',
   visitDates: 'Käyntipäivät',
   removeDate: (day: string) => `Poista ${formatDate(day)}`,
@@ -73,7 +118,45 @@ const en: Strings = {
   base: 'Base map',
   'base.map': 'Map',
   'base.aerial': 'Aerial',
-  playgroundCount: (n) => `${formatNumber(n)} ${n === 1 ? 'playground' : 'playgrounds'}`,
+  playgroundCount: countEn,
+
+  sidebar: 'Search, filters and statistics',
+  showing: (shown, total) => `Showing ${formatNumber(shown)} of ${formatNumber(total)}`,
+  search: 'Search for a playground',
+  searchPlaceholder: 'Search by name or municipality',
+  matches: (n) => (n === 0 ? 'No matches' : n === 1 ? '1 match' : `${formatNumber(n)} matches`),
+  firstMatches: (n) => `Showing the first ${n}.`,
+  municipalityMatch: (n) => `Municipality, ${countEn(n)}`,
+  visitedTitle: 'Visited playgrounds',
+  finland: 'All of Finland',
+  fraction,
+  nearestUnvisited: 'Nearest unvisited playground',
+  filters: 'Filters',
+  onMap: (shown, total) =>
+    shown === total
+      ? `${countEn(total)} on the map`
+      : `${formatNumber(shown)} of ${countEn(total)} on the map`,
+  clearFilters: 'Clear filters',
+  'filter.visits': 'Visits',
+  'filter.all': 'All',
+  'filter.unvisited': 'Not visited',
+  'filter.visited': 'Visited',
+  'filter.atLeast': (n) => (n === 5 ? starsEn(5) : `At least ${starsEn(n)}`),
+  'filter.noRating': 'No rating',
+  'filter.has': 'The playground has',
+  'filter.allMunicipalities': 'All municipalities',
+  'filter.source': 'Source',
+  'filter.allSources': 'All sources',
+  'filter.source.osm': 'OpenStreetMap',
+  'filter.source.municipality': 'Municipal open data',
+  'filter.source.manual': 'Added by users',
+  'filter.hideUnnamed': 'Hide unnamed',
+  municipality: 'Municipality',
+  byMunicipality: 'By municipality',
+  byYear: 'By year',
+  year: 'Year',
+  visits: 'Visits',
+  newPlaygrounds: 'New playgrounds',
 
   details: 'Playground details',
   close: 'Close',
@@ -97,7 +180,7 @@ const en: Strings = {
 
   visited: 'Visited',
   rating: 'Your rating',
-  stars: (n) => (n === 1 ? '1 star' : `${n} stars`),
+  stars: starsEn,
   removeRating: 'Remove rating',
   visitDates: 'Visit dates',
   removeDate: (day) => `Remove ${formatDate(day)}`,
@@ -155,6 +238,11 @@ export function formatDate(day: string): string {
 
 function formatNumber(n: number): string {
   return n.toLocaleString(LOCALES[lang]);
+}
+
+/** 23 / 6 688 */
+function fraction(part: number, whole: number): string {
+  return `${formatNumber(part)} / ${formatNumber(whole)}`;
 }
 
 function formatList(items: string[]): string {

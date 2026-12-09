@@ -12,6 +12,7 @@ import {
 } from 'idb';
 import type { View } from '../hash';
 import type { Base } from '../map/style';
+import type { Filters } from '../sidebar/filters';
 import type { Visit } from './visits';
 
 export const DB_NAME = 'playgrounder';
@@ -32,6 +33,8 @@ export interface Settings {
   base?: Base;
   /** The last map view, for a start without a view in the URL. */
   view?: View;
+  /** The filters on the map. readFilters drops what this version doesn't know. */
+  filters?: Filters;
   /** When the user last exported a backup (plan step 22). */
   lastBackupAt?: string;
 }
