@@ -56,6 +56,11 @@ export function storedVisit(page: Page, playgroundId: number): Promise<unknown> 
   return stored(page, 'visits', playgroundId);
 }
 
+/** The edit the browser has stored for a playground, or null. */
+export function storedEdit(page: Page, playgroundId: number): Promise<unknown> {
+  return stored(page, 'edits', playgroundId);
+}
+
 /** A setting the browser has stored, or null. */
 export function storedSetting(page: Page, key: string): Promise<unknown> {
   return stored(page, 'settings', key);

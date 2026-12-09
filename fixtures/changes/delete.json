@@ -1,0 +1,61 @@
+{
+  "description": "Deletes a playground. It leaves the active playgrounds.",
+  "master": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "id": 1,
+        "geometry": { "type": "Point", "coordinates": [24.93, 60.17] },
+        "properties": {
+          "name": "Leikkipuisto Tähti",
+          "source": "osm",
+          "source_ref": "osm:node/101",
+          "rev": 1
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 2,
+        "geometry": { "type": "Point", "coordinates": [24.94, 60.18] },
+        "properties": {
+          "name": "Purettu puisto",
+          "source": "municipality",
+          "source_ref": "hel:102",
+          "supervised": false,
+          "rev": 4
+        }
+      }
+    ]
+  },
+  "changes": {
+    "type": "FeatureCollection",
+    "format": "playgrounder-changes",
+    "version": 1,
+    "exportedAt": "2026-12-09T10:00:00.000Z",
+    "features": [
+      {
+        "type": "Feature",
+        "id": 2,
+        "geometry": { "type": "Point", "coordinates": [24.94, 60.18] },
+        "properties": {
+          "op": "delete",
+          "baseRev": 4,
+          "patch": {},
+          "updatedAt": "2026-12-09T09:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "id": 1,
+        "geometry": { "type": "Point", "coordinates": [24.93, 60.17] },
+        "properties": { "name": "Leikkipuisto Tähti", "source": "osm" }
+      }
+    ]
+  }
+}

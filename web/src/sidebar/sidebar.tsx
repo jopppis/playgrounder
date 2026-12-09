@@ -9,7 +9,17 @@ import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { filters, goTo, playgrounds, selectedId, shown, sidebarOpen, wide } from '../state';
+import {
+  filters,
+  goTo,
+  placing,
+  playgrounds,
+  selectedId,
+  shown,
+  sidebarOpen,
+  wide,
+} from '../state';
+import { EditsSection } from './edits-section';
 import { FilterSection } from './filter-section';
 import { isFiltered } from './filters';
 import { BackupReminder, MyDataSection } from './my-data';
@@ -67,6 +77,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
               <FilterSection data={data} />
               <MunicipalitySection data={data} />
               <YearSection />
+              <EditsSection />
             </>
           ) : (
             !failed && <p role="status">{t('loading')}</p>
@@ -130,6 +141,7 @@ export function SidebarButton() {
 }
 
 function openSidebar() {
+  placing.value = undefined;
   // On a wide screen, the open playground's details would cover it.
   if (wide.peek()) selectedId.value = undefined;
   sidebarOpen.value = true;

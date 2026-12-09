@@ -6,17 +6,33 @@ let count = 0;
 const freshName = () => `test-${++count}`;
 
 describe('openDatabase', () => {
-  it('creates version 1 with its stores', async () => {
+  it('creates the newest version with its stores', async () => {
     const db = await openDatabase({ name: freshName() });
-    expect(db.version).toBe(1);
+    expect(db.version).toBe(2);
     expect([...db.objectStoreNames].sort()).toEqual(['edits', 'settings', 'visits']);
-    expect([...db.transaction('edits').store.indexNames]).toEqual(['playgroundId']);
+    const edits = db.transaction('edits').store;
+    expect(edits.keyPath).toBe('playgroundId');
+    expect([...edits.indexNames]).toEqual([]);
     db.close();
+  });
+
+  it('keys the edits by playground from version 2, and keeps the visits', async () => {
+    const name = freshName();
+    const v1 = await openDatabase({ name, migrations: MIGRATIONS.slice(0, 1) });
+    const visit = { playgroundId: 7, dates: ['2026-05-01'], updatedAt: '2026-05-01T10:00:00.000Z' };
+    await v1.put('visits', visit);
+    v1.close();
+
+    const v2 = await openDatabase({ name });
+    expect(v2.version).toBe(2);
+    expect(v2.transaction('edits').store.keyPath).toBe('playgroundId');
+    expect(await v2.get('visits', 7)).toEqual(visit);
+    v2.close();
   });
 
   it('runs only the migrations a database lacks, and keeps its data', async () => {
     const name = freshName();
-    const v1 = await openDatabase({ name });
+    const v1 = await openDatabase({ name, migrations: MIGRATIONS.slice(0, 1) });
     const visit = { playgroundId: 7, dates: ['2026-05-01'], updatedAt: '2026-05-01T10:00:00.000Z' };
     await v1.put('visits', visit);
     v1.close();
@@ -46,7 +62,7 @@ describe('openDatabase', () => {
     // This only resolves once the old connection has closed.
     const newer = await openDatabase({ name, migrations: [...MIGRATIONS, () => {}] });
     expect(blocking).toBe(1);
-    expect(newer.version).toBe(2);
+    expect(newer.version).toBe(MIGRATIONS.length + 1);
     await expect(old.get('visits', 1)).rejects.toThrow();
     newer.close();
   });

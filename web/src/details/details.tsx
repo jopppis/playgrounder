@@ -3,30 +3,44 @@
 // src/map/map-view.tsx).
 
 import { X } from 'lucide';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { FEATURES, type Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { playgrounds, selected, selectedId, sidebarCovers } from '../state';
+import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
+import type { Fields } from '../store/edits';
+import { addPlayground } from '../store/local';
+import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
 import { mapLinks } from './map-links';
 import { VisitSection } from './visit';
 
-/** Shows while a playground is open, also while the playgrounds load. */
+/** Shows while a playground is open, also while the playgrounds load, or while adding one. */
 export function Details({ failed }: { failed: boolean }) {
   const id = selectedId.value;
   const data = playgrounds.value;
+  const adding = placing.value === 'add';
 
   useEffect(() => {
-    if (id === undefined) return;
+    if (id === undefined && !adding) return;
     const onKey = (event: KeyboardEvent) => {
-      // Escape in the confirmation dialog closes only the dialog.
+      // Escape in a dialog closes only the dialog.
       const inDialog = event.target instanceof Element && event.target.closest('dialog');
-      if (event.key === 'Escape' && !event.defaultPrevented && !inDialog) close();
+      if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
+      // While moving the playground, it goes back to its details.
+      if (placing.peek() === 'move') placing.value = undefined;
+      else closeDetails();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [id]);
+  }, [id, adding]);
 
+  if (adding && data) {
+    return (
+      <aside class="details panel" aria-label={t('details')} inert={sidebarCovers.value}>
+        <AddPlayground />
+      </aside>
+    );
+  }
   if (id === undefined || (failed && !data)) return null;
   const playground = selected.value;
   return (
@@ -48,8 +62,30 @@ export function Details({ failed }: { failed: boolean }) {
   );
 }
 
+/**
+ * A playground's details, or the form that changes them, or the step that moves it. The heading
+ * takes the focus again as each opens.
+ */
 function PlaygroundDetails({ playground }: { playground: Playground }) {
+  const [editing, setEditing] = useState(false);
   const { name, municipality, source, supervised, features = [] } = playground.properties;
+  const title = name ?? t('unnamed');
+  if (placing.value === 'move') {
+    return (
+      <>
+        <Head key="move" title={title} />
+        <MovePlayground playground={playground} />
+      </>
+    );
+  }
+  if (editing) {
+    return (
+      <>
+        <Head key="edit" title={title} />
+        <EditPlayground playground={playground} onDone={() => setEditing(false)} />
+      </>
+    );
+  }
   const { coordinates } = playground.geometry;
   // Municipalities have Finnish names in English too.
   const place = playgrounds.value?.municipalities[municipality]?.fi;
@@ -61,7 +97,7 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
   ];
   return (
     <>
-      <Head title={name ?? t('unnamed')} />
+      <Head key="view" title={title} />
       {place && <p class="details-place">{place}</p>}
       {facts.length > 0 && (
         <ul class="details-facts">
@@ -82,6 +118,22 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
         ))}
       </ul>
       <p class="details-source">{t(`source.${source}`)}</p>
+      <EditActions playground={playground} onEdit={() => setEditing(true)} />
+    </>
+  );
+}
+
+/** A new playground: where it is and what it has. Once added, its details open. */
+function AddPlayground() {
+  const add = (fields: Fields) => {
+    const id = addPlayground(fields);
+    placing.value = undefined;
+    selectedId.value = id;
+  };
+  return (
+    <>
+      <Head title={t('addTitle')} />
+      <AddPlaygroundForm onAdd={add} />
     </>
   );
 }
@@ -110,15 +162,9 @@ function CloseButton() {
       class="icon-button"
       aria-label={t('close')}
       title={t('close')}
-      onClick={close}
+      onClick={closeDetails}
     >
       <Icon icon={X} size={22} />
     </button>
   );
-}
-
-function close() {
-  selectedId.value = undefined;
-  // Back to the map, where the playground was opened.
-  document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus({ preventScroll: true });
 }

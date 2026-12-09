@@ -1,17 +1,20 @@
+import { untracked, useSignalEffect } from '@preact/signals';
+import { MapPin } from 'lucide';
 import { useEffect, useState } from 'preact/hooks';
 import { loadPlaygrounds } from './data';
 import { Details } from './details/details';
 import type { View } from './hash';
 import { t } from './i18n';
+import { Icon } from './icon';
 import { loadManifest, type Manifest } from './manifest';
 import { BaseSwitcher } from './map/base-switcher';
 import { MapView } from './map/map-view';
 import { setFilters } from './sidebar/filter-section';
 import { dropEmptyMunicipality, readFilters } from './sidebar/filters';
 import { Sidebar, SidebarButton } from './sidebar/sidebar';
-import { base, filters, playgrounds, sidebarCovers } from './state';
+import { base, edits, filters, master, placing, sidebarCovers } from './state';
 import type { Settings } from './store/db';
-import { loadLocal } from './store/local';
+import { dropSettledEdits, loadLocal, storage } from './store/local';
 
 /** How long the map waits for the saved settings before it starts without them. */
 const SETTINGS_WAIT_MS = 1000;
@@ -38,7 +41,7 @@ export function App() {
           // playgrounds are gone couldn't be turned off.
           const kept = dropEmptyMunicipality(filters.value, data.features);
           if (kept !== filters.value) setFilters(kept);
-          playgrounds.value = data;
+          master.value = data;
         }
       })
       .catch((error: unknown) => {
@@ -46,6 +49,13 @@ export function App() {
         setFailed(true);
       });
   }, []);
+
+  // Edits the published playgrounds have caught up with go, once both have loaded.
+  useSignalEffect(() => {
+    if (master.value && edits.value.size > 0 && storage.value === 'ready') {
+      untracked(dropSettledEdits);
+    }
+  });
 
   // The sidebar and the details panel take their space from the map: beside it on a wide
   // screen, where the details take the sidebar's place. On a phone the details go below the
@@ -55,6 +65,12 @@ export function App() {
       <Sidebar failed={failed} />
       <div class="map-area" inert={sidebarCovers.value}>
         {start && <MapView manifest={start.manifest} savedView={start.view} />}
+        {/* Its tip is at the map's centre, where a playground being placed goes. */}
+        {placing.value && (
+          <div class="pin">
+            <Icon icon={MapPin} size={40} />
+          </div>
+        )}
         <div class="map-corner">
           <SidebarButton />
           {failed && <p role="alert">{t('loadFailed')}</p>}

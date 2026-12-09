@@ -15,7 +15,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { formatHash, type HashState, MAX_ZOOM, MIN_ZOOM, parseHash, type View } from '../hash';
 import { lang, maplibreLocale } from '../i18n';
 import type { Manifest } from '../manifest';
-import { base, mapTarget, mapView, playgrounds, selectedId } from '../state';
+import { base, mapTarget, mapView, placing, playgrounds, selected, selectedId } from '../state';
 import { saveSetting } from '../store/local';
 import { bindPlaygrounds, showMunicipality, showPlayground } from './playgrounds';
 import { baseVisibility, buildStyle, type Theme } from './style';
@@ -28,6 +28,9 @@ const FINLAND: [number, number, number, number] = [19.1, 59.7, 31.6, 70.1];
 
 /** How far in the map goes on the user's location. */
 const LOCATE_ZOOM = 14;
+
+/** How far in the map goes to move a playground. */
+const MOVE_ZOOM = 17;
 
 export interface MapViewProps {
   manifest: Manifest;
@@ -77,6 +80,7 @@ export function MapView({ manifest, savedView }: MapViewProps) {
       syncHash(map, initial),
       followView(map),
       goToTargets(map),
+      startMoves(map),
     ];
     // With neither a view nor a playground in the URL, the map goes to the user's location.
     if (initial.view === undefined && initial.playground === undefined) {
@@ -139,6 +143,8 @@ function syncHash(map: MapLibreMap, start: HashState): () => void {
     cancelGoTo();
     if (view) map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });
     else if (playground !== undefined) goTo(playground);
+    // Another playground stops placing one.
+    if (playground !== selectedId.peek()) placing.value = undefined;
     selectedId.value = playground;
   };
 
@@ -167,6 +173,8 @@ function syncHash(map: MapLibreMap, start: HashState): () => void {
  * Until the user first touches the map, the map keeps its centre on every resize. A link to a
  * playground opens its panel as the map starts, before the user has seen the map, and the
  * playground, or the view in the link, belongs in the centre of the space the panel leaves.
+ *
+ * While the user places a playground, the centre stays too: it is where the pin is.
  */
 function keepContentOnResize(map: MapLibreMap): () => void {
   const container = map.getContainer();
@@ -182,7 +190,7 @@ function keepContentOnResize(map: MapLibreMap): () => void {
     const dx = after.left + after.width / 2 - (before.left + before.width / 2);
     const dy = after.top + after.height / 2 - (before.top + before.height / 2);
     before = after;
-    if (touched && oneSide && (dx || dy)) {
+    if (touched && oneSide && (dx || dy) && !placing.peek()) {
       map.jumpTo({ center: map.unproject([after.width / 2 + dx, after.height / 2 + dy]) });
     }
   };
@@ -224,6 +232,19 @@ function goToTargets(map: MapLibreMap): () => void {
         showPlayground(map, target.playground);
         selectedId.value = target.playground;
       }
+    });
+  });
+}
+
+/** Puts the open playground under the pin when the user starts to move it. */
+function startMoves(map: MapLibreMap): () => void {
+  return effect(() => {
+    if (placing.value !== 'move') return;
+    untracked(() => {
+      const playground = selected.value;
+      if (!playground) return;
+      const zoom = Math.max(map.getZoom(), MOVE_ZOOM);
+      map.jumpTo({ center: playground.geometry.coordinates, zoom });
     });
   });
 }

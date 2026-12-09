@@ -29,10 +29,16 @@ export interface PlaygroundProperties {
   rev: number;
 }
 
+export interface Point {
+  type: 'Point';
+  /** Longitude and latitude. */
+  coordinates: [number, number];
+}
+
 export interface Playground {
   type: 'Feature';
   id: number;
-  geometry: { type: 'Point'; coordinates: [number, number] };
+  geometry: Point;
   properties: PlaygroundProperties;
 }
 

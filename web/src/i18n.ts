@@ -111,9 +111,56 @@ const fi = {
   'map.search': 'Hae Google Mapsista',
   'map.osm': 'Näytä OpenStreetMapissa',
 
+  edit: 'Muokkaa tietoja',
+  move: 'Muuta sijaintia',
+  addedHere: 'Lisäsit tämän leikkipaikan. Se näkyy vain tässä selaimessa.',
+  changedHere: 'Olet muuttanut tätä leikkipaikkaa. Muutokset näkyvät vain tässä selaimessa.',
+  discardChanges: 'Hylkää muutokset',
+  discardTitle: 'Hylätäänkö muutokset?',
+  discardText: 'Leikkipaikka palaa sellaiseksi kuin se on kartalla kaikille.',
+  discardAddText: 'Lisäämäsi leikkipaikka poistuu kartalta.',
+  discard: 'Hylkää',
+  name: 'Nimi',
+  nameHint: 'Jätä tyhjäksi, jos leikkipaikalla ei ole nimeä.',
+  supervisedTitle: 'Ohjattua toimintaa',
+  yes: 'Kyllä',
+  no: 'Ei',
+  unknown: 'Ei tiedossa',
+  save: 'Tallenna',
+  deletePlayground: 'Poista leikkipaikka',
+  deleteTitle: 'Poistetaanko leikkipaikka?',
+  deleteText:
+    'Poista leikkipaikka vain, jos sitä ei enää ole. Se poistuu kartalta tässä selaimessa.',
+  placeHint: 'Vedä tai napauta karttaa niin, että merkki on leikkipaikan kohdalla.',
+  zoomIn: 'Lähennä karttaa, jotta sijainti on tarkka.',
+  saveLocation: 'Tallenna sijainti',
+  addTitle: 'Uusi leikkipaikka',
+  add: 'Lisää',
+  editsTitle: 'Muutoksesi karttaan',
+  editsText:
+    'Voit lisätä puuttuvia leikkipaikkoja ja korjata leikkipaikkojen tietoja. Muutoksesi näkyvät vain tässä selaimessa.',
+  addPlayground: 'Lisää leikkipaikka',
+  sendChanges:
+    'Jotta muutokset päivittyvät kartalle kaikille, vie ne tiedostoon ja liitä tiedosto uuteen ilmoitukseen (issue) Leikkipuistokartan GitHub-sivulla. Siihen tarvitset GitHub-tunnuksen.',
+  exportChanges: 'Vie muutokset',
+  newIssue: 'Tee ilmoitus GitHubissa',
+  // The new issue's title and text.
+  issueTitle: 'Muutoksia leikkipaikkoihin',
+  issueBody: (file: string) =>
+    `Liitä tähän viemäsi tiedosto ${file}: vedä se tähän kenttään tai valitse se kentän alareunasta.\n\nVoit myös kertoa muutoksista lisää.\n`,
+  'change.add': 'Lisätty',
+  'change.delete': 'Poistettu',
+  // Muutettu: sijainti ja nimi
+  'change.update': (fields: string[]) => `Muutettu: ${formatList(fields)}`,
+  'field.geometry': 'sijainti',
+  'field.name': 'nimi',
+  'field.supervised': 'ohjattu toiminta',
+  'field.features': 'ominaisuudet',
+  discardEdit: (name: string) => `Hylkää muutos: ${name}`,
+
   myData: 'Omat tiedot',
   savedHere:
-    'Vierailusi, arviosi ja muistiinpanosi ovat tallessa vain tässä selaimessa. Varmuuskopiolla voit siirtää ne toiseen selaimeen tai palauttaa ne, jos selaimen tiedot poistetaan.',
+    'Vierailusi, arviosi, muistiinpanosi ja muutoksesi karttaan ovat tallessa vain tässä selaimessa. Varmuuskopiolla voit siirtää ne toiseen selaimeen tai palauttaa ne, jos selaimen tiedot poistetaan.',
   // Viimeisin varmuuskopio tehtiin eilen.
   lastBackup: (days: number) => `Viimeisin varmuuskopio tehtiin ${daysAgo(days)}.`,
   noBackup: 'Et ole vielä tehnyt varmuuskopiota.',
@@ -129,6 +176,8 @@ const fi = {
   importAdded: (n: number) => (n === 1 ? '1 uusi vierailu' : `${formatNumber(n)} uutta vierailua`),
   importUpdated: (n: number) => `${visitsFi(n)} päivittyy`,
   importRemoved: (n: number) => `${visitsFi(n)} poistuu`,
+  importEdits: (n: number) =>
+    n === 1 ? '1 muutos leikkipaikkaan' : `${formatNumber(n)} muutosta leikkipaikkoihin`,
   importKept: (n: number) =>
     n === 1
       ? '1 vierailu on tässä selaimessa uudempi, ja se säilyy.'
@@ -145,7 +194,8 @@ const fi = {
     'Varmuuskopio on tehty Leikkipuistokartan uudemmalla versiolla. Lataa sivu uudelleen ja tuo se sitten.',
   clearData: 'Poista tiedot',
   clearTitle: 'Poistetaanko tiedot?',
-  clearText: 'Tämä poistaa tästä selaimesta kaikki vierailusi, arviosi ja muistiinpanosi.',
+  clearText:
+    'Tämä poistaa tästä selaimesta kaikki vierailusi, arviosi, muistiinpanosi ja muutoksesi karttaan.',
   dataCleared: 'Tiedot poistettiin.',
 };
 
@@ -242,9 +292,54 @@ const en: Strings = {
   'map.search': 'Search Google Maps',
   'map.osm': 'Show in OpenStreetMap',
 
+  edit: 'Edit details',
+  move: 'Change location',
+  addedHere: 'You added this playground. It shows only in this browser.',
+  changedHere: 'You have changed this playground. Your changes show only in this browser.',
+  discardChanges: 'Discard changes',
+  discardTitle: 'Discard the changes?',
+  discardText: 'The playground goes back to how it is on the map for everyone.',
+  discardAddText: 'The playground you added is removed from the map.',
+  discard: 'Discard',
+  name: 'Name',
+  nameHint: 'Leave it empty if the playground has no name.',
+  supervisedTitle: 'Supervised activities',
+  yes: 'Yes',
+  no: 'No',
+  unknown: 'Unknown',
+  save: 'Save',
+  deletePlayground: 'Delete playground',
+  deleteTitle: 'Delete the playground?',
+  deleteText:
+    'Delete a playground only if it no longer exists. It is removed from the map in this browser.',
+  placeHint: 'Drag or tap the map to put the pin on the playground.',
+  zoomIn: 'Zoom in so that the location is exact.',
+  saveLocation: 'Save location',
+  addTitle: 'New playground',
+  add: 'Add',
+  editsTitle: 'Your changes to the map',
+  editsText:
+    'You can add missing playgrounds and correct playgrounds’ details. Your changes show only in this browser.',
+  addPlayground: 'Add playground',
+  sendChanges:
+    'To update the map for everyone, export your changes to a file and attach the file to a new issue on Leikkipuistokartta’s GitHub page. You need a GitHub account for that.',
+  exportChanges: 'Export changes',
+  newIssue: 'Open an issue on GitHub',
+  issueTitle: 'Changes to playgrounds',
+  issueBody: (file) =>
+    `Attach the file you exported, ${file}, here: drag it into this field, or choose it at the bottom of the field.\n\nYou can also tell more about the changes.\n`,
+  'change.add': 'Added',
+  'change.delete': 'Deleted',
+  'change.update': (fields) => `Changed: ${formatList(fields)}`,
+  'field.geometry': 'location',
+  'field.name': 'name',
+  'field.supervised': 'supervised activities',
+  'field.features': 'features',
+  discardEdit: (name) => `Discard change: ${name}`,
+
   myData: 'Your data',
   savedHere:
-    'Your visits, ratings and notes are saved in this browser only. With a backup you can move them to another browser, or get them back if the browser’s data is deleted.',
+    'Your visits, ratings, notes and changes to the map are saved in this browser only. With a backup you can move them to another browser, or get them back if the browser’s data is deleted.',
   lastBackup: (days) => `Your last backup was ${daysAgo(days)}.`,
   noBackup: 'You haven’t made a backup yet.',
   unsaved: (n) =>
@@ -256,6 +351,8 @@ const en: Strings = {
   importAdded: (n) => (n === 1 ? '1 new visit' : `${formatNumber(n)} new visits`),
   importUpdated: (n) => `${visitsEn(n)} ${n === 1 ? 'is' : 'are'} updated`,
   importRemoved: (n) => `${visitsEn(n)} ${n === 1 ? 'is' : 'are'} removed`,
+  importEdits: (n) =>
+    n === 1 ? '1 change to a playground' : `${formatNumber(n)} changes to playgrounds`,
   importKept: (n) =>
     n === 1
       ? '1 visit is newer in this browser and is kept.'
@@ -272,7 +369,8 @@ const en: Strings = {
     'The backup was made with a newer version of Leikkipuistokartta. Reload the page, then import it.',
   clearData: 'Delete data',
   clearTitle: 'Delete your data?',
-  clearText: 'This deletes all your visits, ratings and notes from this browser.',
+  clearText:
+    'This deletes all your visits, ratings, notes and changes to the map from this browser.',
   dataCleared: 'Your data was deleted.',
 };
 

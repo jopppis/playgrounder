@@ -14,7 +14,15 @@ import type {
   MapMouseEvent,
 } from 'maplibre-gl';
 import type { Playground } from '../data';
-import { playgrounds, playgroundsById, selected, selectedId, shown, visitedIds } from '../state';
+import {
+  placing,
+  playgrounds,
+  playgroundsById,
+  selected,
+  selectedId,
+  shown,
+  visitedIds,
+} from '../state';
 import type { Theme } from './style';
 
 const SOURCE = 'playgrounds';
@@ -169,6 +177,11 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
   });
 
   const onClick = (event: MapMouseEvent) => {
+    // While placing a playground, a tap brings that spot under the pin.
+    if (placing.peek()) {
+      map.easeTo({ center: event.lngLat });
+      return;
+    }
     const { x, y } = event.point;
     const hits = map.queryRenderedFeatures(
       [
@@ -220,7 +233,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
 /**
  * Keeps the open playground in view: when it opens off the map's edge, and when the map gets
  * smaller over it, such as when the details panel opens or grows. A playground the user has
- * moved off the map stays off it.
+ * moved off the map stays off it, and so does one the user is moving under the pin.
  */
 function keepSelectedInView(map: MapLibreMap): () => void {
   const container = map.getContainer();
@@ -230,7 +243,7 @@ function keepSelectedInView(map: MapLibreMap): () => void {
     const was = before;
     before = after;
     const playground = selected.peek();
-    if (!playground) return;
+    if (!playground || placing.peek()) return;
     // Where the playground is on the screen. Once the user has touched the map, it keeps its
     // content still as it resizes (src/map/map-view.tsx), so this is where it was before.
     // Until then the map keeps its centre, and this is close to it.
@@ -243,7 +256,7 @@ function keepSelectedInView(map: MapLibreMap): () => void {
   map.on('resize', onResize);
   const stopEffect = effect(() => {
     const playground = selected.value;
-    if (playground) untracked(() => reveal(map, playground));
+    if (playground && !placing.peek()) untracked(() => reveal(map, playground));
   });
   return () => {
     map.off('resize', onResize);

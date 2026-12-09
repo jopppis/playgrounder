@@ -5,13 +5,28 @@ import type { Playground, PlaygroundData } from './data';
 import type { View } from './hash';
 import type { Base } from './map/style';
 import { type Filters, filterPlaygrounds } from './sidebar/filters';
+import { applyEdits, type Edit } from './store/edits';
 import { isVisited, type Visit } from './store/visits';
 
 /** Which base map is shown. */
 export const base = signal<Base>('map');
 
-/** The playground file, once it has loaded. */
-export const playgrounds = signal<PlaygroundData | undefined>(undefined);
+/** The published playground file, once it has loaded. */
+export const master = signal<PlaygroundData | undefined>(undefined);
+
+/** The published playgrounds by id. */
+export const masterById = computed(
+  () => new Map<number, Playground>(master.value?.features.map((p) => [p.id, p])),
+);
+
+/** The user's edits to the playgrounds, by playground id. src/store/local.ts fills it. */
+export const edits = signal<ReadonlyMap<number, Edit>>(new Map());
+
+/** The playgrounds as this browser shows them: the published file with the user's edits. */
+export const playgrounds = computed<PlaygroundData | undefined>(() => {
+  const data = master.value;
+  return data && { ...data, features: applyEdits(data, edits.value) };
+});
 
 export const playgroundsById = computed(
   () => new Map<number, Playground>(playgrounds.value?.features.map((p) => [p.id, p])),
@@ -30,6 +45,12 @@ export const visitedIds = computed<ReadonlySet<number>>(
 
 /** The id of the open playground, which the URL hash holds as &p=123. */
 export const selectedId = signal<number | undefined>(undefined);
+
+/**
+ * While the user places a playground on the map: a new one, or the open one, which moves. The
+ * map then shows a pin at its centre, and the user moves the map under it.
+ */
+export const placing = signal<'add' | 'move' | undefined>(undefined);
 
 /** The open playground, if it is in the data. */
 export const selected = computed(() =>
@@ -78,13 +99,28 @@ export const sidebarCovers = computed(() => sidebarOpen.value && !wide.value);
 export function goTo(target: MapTarget): void {
   // A playground's details take the focus as they open, unless it is open already.
   const opens = 'playground' in target && target.playground !== selectedId.peek();
+  placing.value = undefined;
   mapTarget.value = target;
   if (wide.peek()) return;
   sidebarOpen.value = false;
   // The focus mustn't stay in the hidden sidebar. The map shows once it is no longer inert.
-  if (!opens) {
-    setTimeout(() =>
-      document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus({ preventScroll: true }),
-    );
-  }
+  if (!opens) setTimeout(focusMap);
+}
+
+/** Closes the open playground, or stops adding one, and returns the focus to the map. */
+export function closeDetails(): void {
+  selectedId.value = undefined;
+  placing.value = undefined;
+  focusMap();
+}
+
+export function focusMap(): void {
+  document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus({ preventScroll: true });
+}
+
+/** Starts adding a playground. On a phone, the sidebar closes to show the map. */
+export function startAdding(): void {
+  selectedId.value = undefined;
+  placing.value = 'add';
+  if (!wide.peek()) sidebarOpen.value = false;
 }

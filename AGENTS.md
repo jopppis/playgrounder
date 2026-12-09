@@ -20,6 +20,7 @@ This is the target. Check the plan for what exists so far.
 - `web/`: the app. Preact, TypeScript, Vite and plain CSS, checked with Biome, Vitest and Playwright.
 - `tools/`: the `pg` Python command (package `pgtools`), with uv, ruff and pytest.
 - `data/`: master data.
+- `fixtures/`: test cases that `web/` and `tools/` share.
 - `docs/`: the plan and data documentation.
 - `RUNBOOK.md`: operating procedures.
 

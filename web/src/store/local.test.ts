@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { forceCloseDatabase, IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Playground } from '../data';
 import { openDatabase } from './db';
+import { type Edit, FIRST_ADDED_ID, fieldsOf } from './edits';
 import { tombstone, type Visit } from './visits';
 
 // Each test runs like a fresh page: its own database, module state and channels to other tabs.
@@ -272,11 +274,14 @@ describe('the local store', () => {
     const heard: Visit[] = [];
     otherTab.addEventListener('message', (event: MessageEvent<Visit>) => heard.push(event.data));
 
-    await local.importVisits([
-      { playgroundId: 1, dates: ['2026-01-01', '2026-01-08'], updatedAt: T2 },
-      { playgroundId: 2, dates: ['2026-01-01'], rating: 1, updatedAt: T2 },
-      { playgroundId: 3, dates: ['2026-02-01'], updatedAt: T2 },
-    ]);
+    await local.importBackup({
+      visits: [
+        { playgroundId: 1, dates: ['2026-01-01', '2026-01-08'], updatedAt: T2 },
+        { playgroundId: 2, dates: ['2026-01-01'], rating: 1, updatedAt: T2 },
+        { playgroundId: 3, dates: ['2026-02-01'], updatedAt: T2 },
+      ],
+      edits: [],
+    });
 
     // The stored removal is newer than the backup's visit, and so is this browser's rating.
     expect(await stored(1)).toEqual(tombstone(1, T3));
@@ -295,7 +300,10 @@ describe('the local store', () => {
     vi.stubGlobal('navigator', { storage: { persisted: async () => false, persist } });
     await local.loadLocal();
 
-    await local.importVisits([{ playgroundId: 1, dates: ['2026-01-01'], updatedAt: T1 }]);
+    await local.importBackup({
+      visits: [{ playgroundId: 1, dates: ['2026-01-01'], updatedAt: T1 }],
+      edits: [],
+    });
 
     expect(persist).toHaveBeenCalledOnce();
   });
@@ -306,12 +314,12 @@ describe('the local store', () => {
       tombstone(2, T2),
     ];
     await local.loadLocal();
-    await local.importVisits(file);
+    await local.importBackup({ visits: file, edits: [] });
     const otherTab = new BroadcastChannel('playgrounder-visits');
     const heard = vi.fn();
     otherTab.addEventListener('message', heard);
 
-    await local.importVisits(file.map((visit) => ({ ...visit })));
+    await local.importBackup({ visits: file.map((visit) => ({ ...visit })), edits: [] });
     // A message sent by the second import would arrive by now.
     await local.recordVisit(3, '2026-06-01');
     await vi.waitFor(() => expect(heard).toHaveBeenCalled());
@@ -341,14 +349,7 @@ describe('the local store', () => {
   it('deletes the visits, edits and time of the last backup, and keeps the other settings', async () => {
     await store({ playgroundId: 1, dates: ['2026-01-01'], updatedAt: T1 }, tombstone(2, T2));
     const db = await openDatabase();
-    await db.put('edits', {
-      id: 'e1',
-      playgroundId: 1,
-      op: 'move',
-      baseRev: 1,
-      patch: {},
-      updatedAt: T1,
-    });
+    await db.put('edits', { playgroundId: 1, op: 'delete', baseRev: 1, patch: {}, updatedAt: T1 });
     await db.put('settings', T2, 'lastBackupAt');
     await db.put('settings', 'aerial', 'base');
     db.close();
@@ -360,6 +361,7 @@ describe('the local store', () => {
     await local.clearLocal();
 
     expect(state.visits.value.size).toBe(0);
+    expect(state.edits.value.size).toBe(0);
     expect(state.lastBackupAt.value).toBeUndefined();
     expect(await stored(1)).toBeUndefined();
     expect(await stored(2)).toBeUndefined();
@@ -379,5 +381,149 @@ describe('the local store', () => {
 
     await vi.waitFor(() => expect(state.visits.value.size).toBe(0));
     expect(state.lastBackupAt.value).toBeUndefined();
+  });
+});
+
+describe('edits', () => {
+  const playground = (id: number, rev: number): Playground => ({
+    type: 'Feature',
+    id,
+    geometry: { type: 'Point', coordinates: [24.9, 60.2] },
+    properties: { name: `Puisto ${id}`, municipality: '091', source: 'osm', rev },
+  });
+  const one = playground(1, 2);
+  const publish = (...features: Playground[]) => {
+    state.master.value = { type: 'FeatureCollection', features, municipalities: {} };
+  };
+
+  async function storedEdit(playgroundId: number): Promise<Edit | undefined> {
+    const db = await openDatabase();
+    const edit = await db.get('edits', playgroundId);
+    db.close();
+    return edit;
+  }
+
+  beforeEach(() => publish(one));
+
+  it('stores a change as the fields that differ, and loads it again', async () => {
+    await local.loadLocal();
+    await local.changePlayground(1, { ...fieldsOf(one), name: 'Uusi' });
+
+    const edit = { playgroundId: 1, op: 'update', baseRev: 2, patch: { name: 'Uusi' } };
+    expect(state.edits.value.get(1)).toMatchObject(edit);
+    expect(state.playgroundsById.value.get(1)?.properties.name).toBe('Uusi');
+    expect(await storedEdit(1)).toMatchObject(edit);
+    await start();
+    await local.loadLocal();
+    expect(state.edits.value.get(1)).toMatchObject(edit);
+  });
+
+  it('discards the edit when a change puts the playground back as published', async () => {
+    await local.loadLocal();
+    await local.changePlayground(1, { ...fieldsOf(one), name: 'Uusi' });
+    await local.changePlayground(1, fieldsOf(one));
+
+    expect(state.edits.value.size).toBe(0);
+    expect(await storedEdit(1)).toBeUndefined();
+  });
+
+  it('adds a playground, and deleting it discards it', async () => {
+    await local.loadLocal();
+    const id = local.addPlayground({ coordinates: [24.95, 60.25], name: 'Uusi', features: [] });
+
+    expect(id).toBeGreaterThanOrEqual(FIRST_ADDED_ID);
+    expect(state.playgroundsById.value.get(id)?.properties).toMatchObject({
+      name: 'Uusi',
+      source: 'manual',
+    });
+    await vi.waitFor(async () => expect(await storedEdit(id)).toMatchObject({ op: 'add' }));
+
+    await local.deletePlayground(id);
+    expect(state.playgroundsById.value.has(id)).toBe(false);
+    expect(await storedEdit(id)).toBeUndefined();
+  });
+
+  it('deletes a published playground with a delete edit', async () => {
+    await local.loadLocal();
+    await local.deletePlayground(1);
+
+    expect(state.playgroundsById.value.has(1)).toBe(false);
+    expect(await storedEdit(1)).toMatchObject({ op: 'delete', baseRev: 2, patch: {} });
+  });
+
+  it('drops the edits the published playgrounds have caught up with, once they have loaded', async () => {
+    const two = playground(2, 1);
+    const edits: Edit[] = [
+      // Merged: the playground has a newer rev.
+      { playgroundId: 1, op: 'update', baseRev: 1, patch: { name: 'A' }, updatedAt: T1 },
+      // Pending.
+      { playgroundId: 2, op: 'update', baseRev: 1, patch: { name: 'B' }, updatedAt: T1 },
+      // Merged: published.
+      {
+        playgroundId: FIRST_ADDED_ID,
+        op: 'add',
+        baseRev: 0,
+        patch: { geometry: { type: 'Point', coordinates: [24.9, 60.2] } },
+        updatedAt: T1,
+      },
+      // Merged: gone.
+      { playgroundId: 5, op: 'delete', baseRev: 1, patch: {}, updatedAt: T1 },
+    ];
+    const db = await openDatabase();
+    for (const edit of edits) await db.put('edits', edit);
+    db.close();
+    state.master.value = undefined;
+    await local.loadLocal();
+
+    // Until the playgrounds load, nothing can be told.
+    expect(local.dropSettledEdits()).toBeUndefined();
+    expect(state.edits.value.size).toBe(4);
+
+    publish(one, two, { ...playground(FIRST_ADDED_ID, 1) });
+    await local.dropSettledEdits();
+    expect([...state.edits.value.keys()]).toEqual([2]);
+    await start();
+    await local.loadLocal();
+    expect([...state.edits.value.keys()]).toEqual([2]);
+  });
+
+  it('imports edits, keeping the newer copy of each', async () => {
+    const own: Edit = { playgroundId: 1, op: 'delete', baseRev: 2, patch: {}, updatedAt: T2 };
+    const db = await openDatabase();
+    await db.put('edits', own);
+    db.close();
+    await local.loadLocal();
+    const added: Edit = {
+      playgroundId: FIRST_ADDED_ID,
+      op: 'add',
+      baseRev: 0,
+      patch: { geometry: { type: 'Point', coordinates: [24.9, 60.2] } },
+      updatedAt: T1,
+    };
+
+    await local.importBackup({
+      visits: [],
+      edits: [{ ...own, op: 'update', patch: { name: 'Vanha' }, updatedAt: T1 }, added],
+    });
+
+    expect(await storedEdit(1)).toEqual(own);
+    expect(await storedEdit(FIRST_ADDED_ID)).toEqual(added);
+    expect(state.edits.value.get(1)).toEqual(own);
+    expect(state.edits.value.get(FIRST_ADDED_ID)).toEqual(added);
+  });
+
+  it('tells other tabs of a change, and takes theirs', async () => {
+    await local.loadLocal();
+    const otherTab = new BroadcastChannel('playgrounder-edits');
+    const heard: unknown[] = [];
+    otherTab.addEventListener('message', (event) => heard.push(event.data));
+
+    await local.changePlayground(1, { ...fieldsOf(one), name: 'Uusi' });
+    await vi.waitFor(() =>
+      expect(heard).toEqual([{ playgroundId: 1, edit: expect.objectContaining({ op: 'update' }) }]),
+    );
+
+    otherTab.postMessage({ playgroundId: 1 });
+    await vi.waitFor(() => expect(state.edits.value.size).toBe(0));
   });
 });

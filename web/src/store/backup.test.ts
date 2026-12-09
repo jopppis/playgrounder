@@ -8,6 +8,7 @@ import {
   readBackup,
   summarizeImport,
 } from './backup';
+import { type Edit, FIRST_ADDED_ID } from './edits';
 import { tombstone, type Visit } from './visits';
 
 const T1 = '2026-01-01T09:00:00.000Z';
@@ -36,7 +37,7 @@ const file = (visits: unknown[], more: object = {}) =>
 describe('makeBackup', () => {
   it('holds every visit, removed ones too, by playground', () => {
     const removed = tombstone(2, T2);
-    expect(makeBackup([visit(9, T1), removed, visit(5, T3)], T3)).toEqual({
+    expect(makeBackup([visit(9, T1), removed, visit(5, T3)], [], T3)).toEqual({
       format: 'playgrounder-backup',
       version: 1,
       exportedAt: T3,
@@ -48,7 +49,11 @@ describe('makeBackup', () => {
 
   it('reads back what it wrote', () => {
     const visits = [visit(1, T1, { rating: 4, note: 'Hyvä' }), tombstone(2, T2)];
-    expect(readBackup(JSON.stringify(makeBackup(visits, T3)))).toEqual({ exportedAt: T3, visits });
+    expect(readBackup(JSON.stringify(makeBackup(visits, [], T3)))).toEqual({
+      exportedAt: T3,
+      visits,
+      edits: [],
+    });
   });
 
   it('names the file by day', () => {
@@ -85,6 +90,7 @@ describe('readBackup', () => {
           updatedAt: '2025-03-17T05:15:14.673Z',
         },
       ],
+      edits: [],
     });
   });
 
@@ -117,6 +123,7 @@ describe('readBackup', () => {
         { playgroundId: 5, dates: ['2026-01-01'], updatedAt: T2 },
         { playgroundId: 6, dates: ['2026-01-01'], updatedAt: T1 },
       ],
+      edits: [],
     });
   });
 
@@ -179,12 +186,13 @@ describe('summarizeImport', () => {
       // Removed, and not here.
       tombstone(9, T2),
     ];
-    expect(summarizeImport(own, incoming)).toEqual({
+    expect(summarizeImport(own, new Map(), { visits: incoming, edits: [] })).toEqual({
       added: 2,
       updated: 1,
       removed: 1,
       kept: 1,
       stayRemoved: 1,
+      edits: 0,
     });
   });
 });
@@ -196,26 +204,134 @@ describe('backupState', () => {
 
   it('counts the playgrounds changed since the last backup', () => {
     const visits = [visit(1, T1), visit(2, T3), tombstone(3, T3)];
-    expect(backupState(visits, T2, now)).toEqual({ unsaved: 2, due: false });
-    expect(backupState(visits, T3, now)).toEqual({ unsaved: 0, due: false });
+    expect(backupState(visits, [], T2, now)).toEqual({ unsaved: 2, due: false });
+    expect(backupState(visits, [], T3, now)).toEqual({ unsaved: 0, due: false });
   });
 
   it("before the first backup, doesn't count removed visits", () => {
-    expect(backupState([visit(1, T3), tombstone(2, T3)], undefined, now).unsaved).toBe(1);
+    expect(backupState([visit(1, T3), tombstone(2, T3)], [], undefined, now).unsaved).toBe(1);
   });
 
   it('is due after enough changes', () => {
-    expect(backupState(many(REMIND_CHANGES - 1, T3), undefined, now).due).toBe(false);
-    expect(backupState(many(REMIND_CHANGES, T3), undefined, now).due).toBe(true);
-    expect(backupState(many(REMIND_CHANGES, T3), T2, now).due).toBe(true);
+    expect(backupState(many(REMIND_CHANGES - 1, T3), [], undefined, now).due).toBe(false);
+    expect(backupState(many(REMIND_CHANGES, T3), [], undefined, now).due).toBe(true);
+    expect(backupState(many(REMIND_CHANGES, T3), [], T2, now).due).toBe(true);
   });
 
   it('is due once a change has waited two weeks', () => {
     const at = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
-    expect(backupState([visit(1, at(13))], undefined, now).due).toBe(false);
-    expect(backupState([visit(1, at(14))], undefined, now).due).toBe(true);
-    expect(backupState([visit(1, at(14))], at(15), now).due).toBe(true);
-    expect(backupState([visit(1, at(14))], at(14), now).due).toBe(false);
+    expect(backupState([visit(1, at(13))], [], undefined, now).due).toBe(false);
+    expect(backupState([visit(1, at(14))], [], undefined, now).due).toBe(true);
+    expect(backupState([visit(1, at(14))], [], at(15), now).due).toBe(true);
+    expect(backupState([visit(1, at(14))], [], at(14), now).due).toBe(false);
+  });
+});
+
+describe('edits in a backup', () => {
+  const move: Edit = {
+    playgroundId: 3,
+    op: 'update',
+    baseRev: 2,
+    patch: { geometry: { type: 'Point', coordinates: [24.9, 60.1] }, name: null },
+    updatedAt: T1,
+  };
+  const remove: Edit = { playgroundId: 2, op: 'delete', baseRev: 1, patch: {}, updatedAt: T2 };
+  const add: Edit = {
+    playgroundId: FIRST_ADDED_ID,
+    op: 'add',
+    baseRev: 0,
+    patch: { geometry: { type: 'Point', coordinates: [24.8, 60.2] }, name: 'Uusi' },
+    updatedAt: T2,
+  };
+
+  it('are written by playground and read back', () => {
+    const backup = makeBackup([], [add, move, remove], T3);
+    expect(backup.edits).toEqual([remove, move, add]);
+    expect(readBackup(JSON.stringify(backup))).toEqual({
+      exportedAt: T3,
+      visits: [],
+      edits: [remove, move, add],
+    });
+  });
+
+  it('come out as the app stores them', () => {
+    const read = readBackup(
+      file([], {
+        edits: [
+          // A trimmed name, features sorted without repeats, and 6 decimals.
+          {
+            ...move,
+            patch: {
+              geometry: { type: 'Point', coordinates: [24.91234567, 60.1] },
+              name: '  Puisto ',
+              features: ['swings', 'slide', 'swings'],
+            },
+          },
+          // A delete keeps no fields, and an add no empty ones.
+          { ...remove, patch: { name: 'x' } },
+          { ...add, patch: { ...add.patch, name: ' ', supervised: null, features: [] } },
+          // Only fields this version doesn't know: nothing to change.
+          { playgroundId: 4, op: 'update', baseRev: 1, patch: { colour: 'red' }, updatedAt: T1 },
+          // The same playground twice: the newer stays.
+          { ...remove, updatedAt: T1 },
+        ],
+      }),
+    );
+    expect(read).toEqual({
+      exportedAt: T3,
+      visits: [],
+      edits: [
+        {
+          ...move,
+          patch: {
+            geometry: { type: 'Point', coordinates: [24.912346, 60.1] },
+            name: 'Puisto',
+            features: ['slide', 'swings'],
+          },
+        },
+        remove,
+        { ...add, patch: { geometry: add.patch.geometry } },
+      ],
+    });
+  });
+
+  it.each([
+    ['an op it does not know', { ...move, op: 'move' }],
+    ['an add with a published id', { ...add, playgroundId: 5 }],
+    ['an add without a place', { ...add, patch: { name: 'A' } }],
+    ['a negative baseRev', { ...move, baseRev: -1 }],
+    [
+      'a place off the globe',
+      { ...move, patch: { geometry: { type: 'Point', coordinates: [200, 60] } } },
+    ],
+    ['a place that is not a point', { ...move, patch: { geometry: { type: 'Polygon' } } }],
+    ['a name that is not text', { ...move, patch: { name: 5 } }],
+    ['features that are not text', { ...move, patch: { features: [1] } }],
+    ['no time', { ...move, updatedAt: undefined }],
+  ])('reject a file with %s', (_, edit) => {
+    expect(readBackup(file([], { edits: [edit] }))).toBe('invalid');
+  });
+
+  it('must be in the file', () => {
+    expect(readBackup(file([], { edits: undefined }))).toBe('invalid');
+  });
+
+  it('count for an import when new or newer', () => {
+    const own = new Map([move, remove].map((e) => [e.playgroundId, e]));
+    const incoming = [{ ...move, updatedAt: T2 }, { ...remove, updatedAt: T1 }, add];
+    expect(summarizeImport(new Map(), own, { visits: [], edits: incoming }).edits).toBe(2);
+  });
+
+  it('count as changes for the reminder', () => {
+    const now = new Date('2026-02-02T09:00:00.000Z');
+    expect(backupState([visit(1, T2)], [move, remove], undefined, now)).toEqual({
+      unsaved: 3,
+      due: true,
+    });
+    expect(backupState([visit(1, T2)], [move, remove], T1, now)).toEqual({
+      unsaved: 2,
+      due: false,
+    });
   });
 });
 

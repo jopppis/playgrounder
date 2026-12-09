@@ -105,6 +105,23 @@ main {
   font-weight: 600;
 }
 
+/* The pin that places a playground. Its tip, at 22 of the icon's 24 units, is at the map's
+   centre. Filled, so that it shows on the aerial imagery too. */
+.pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% calc(-22 / 24 * 100%);
+  color: CanvasText;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%));
+}
+
+.pin svg {
+  display: block;
+  fill: Canvas;
+}
+
 /* Top right: the attribution spans the bottom of a phone screen until the map moves. */
 .base-switcher {
   position: absolute;
@@ -306,6 +323,56 @@ main {
   margin-top: 1.5rem;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* Changing the playground: below its details, or in place of them. */
+
+.edit,
+.playground-form,
+.edit-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.edit {
+  margin-top: 1rem;
+}
+
+.details .edit-actions {
+  margin-top: 1.5rem;
+}
+
+.playground-form {
+  align-self: stretch;
+}
+
+.playground-form input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  font-weight: normal;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: normal;
+}
+
+.edit .actions,
+.edit-actions .actions,
+.edits .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 /* Gaps rather than margins, which would also move the dialog off the centre. */
@@ -713,6 +780,40 @@ main {
 
 .years tbody th {
   font-weight: normal;
+}
+
+/* The user's changes to the map. */
+
+.panel .edits > * + * {
+  margin-top: 0.75rem;
+}
+
+.panel .edit-list {
+  margin-right: -0.5rem;
+  margin-left: -0.5rem;
+}
+
+.edit-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.edit-list .icon-button {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+}
+
+.edit-list p.result {
+  cursor: default;
+}
+
+/* Taller than the text, for fingers, and level with the button beside it. */
+.edits .actions a {
+  align-self: center;
+  padding: 0.375rem 0;
 }
 
 /* The user's own data, and the reminder to back it up. */

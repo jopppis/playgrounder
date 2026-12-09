@@ -32,8 +32,8 @@ One row per playground, including deleted ones.
 
 ### IDs
 
-- `pg` assigns new IDs in sequence, from 1 up.
-- Playgrounds added in the browser get a random ID of 1,000,000,000 or more. Merging them keeps that ID, so visits to them survive.
+- `pg` assigns new IDs in sequence, from 1 up, below 1,000,000,000.
+- Playgrounds added in the browser get a random ID from 1,000,000,000 to 9,999,999,999. Merging them keeps that ID, so visits to them survive.
 - An ID is never reused. Deleting a playground sets `status` to `deleted` and keeps the row.
 
 ### Tombstones
@@ -199,17 +199,17 @@ The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and i
 - `dates` are the days of the visits in Finnish time, sorted, without repeats. A visit has at least one: the app removes the last day only with the visit.
 - `rating` (1–5) and `note` are left out when not set. The app trims the note and keeps it to 1,000 characters.
 - A removed visit stays as a tombstone, `{ "playgroundId": 9, "dates": [], "updatedAt": "…", "deleted": true }`, so a merge removes it from the other copy too.
-- `edits` is empty until plan step 23 defines them.
+- `edits` holds the user's changes to the playgrounds, sorted by `playgroundId`, as described in [Edits](#edits). Files from before plan step 23 have it empty.
 - `settings` is empty. The filters, the base map and the map view belong to the browser, and import leaves them as they are.
 - `version` goes up only for a change that older versions of the app can't read. The app refuses a file with a newer version and asks the user to reload the page.
 
 Import (`web/src/store/backup.ts`):
 
-- Checks the whole file first. Anything wrong, such as a day that doesn't exist or a rating of 6, refuses all of it, so an import never takes part of a damaged file. Members it doesn't know are ignored.
+- Checks the whole file first. Anything wrong, such as a day that doesn't exist, a rating of 6 or an edit with an unknown `op`, refuses all of it, so an import never takes part of a damaged file. Members it doesn't know are ignored, also in a patch.
 - Stores the visits as the app writes them: times in the format above, dates sorted without repeats, notes trimmed and cut. A file that lists a playground twice keeps the newer record.
 - Shows what would change before it does: new visits, updated ones, removed ones, the ones this browser has newer, and the ones this browser removed later, which stay removed.
 - Writes only the records that change, so importing the same file again writes nothing.
-- Merges record by record and keeps the one with the newer `updatedAt`. It compares with the stored record, which another tab may have changed.
+- Merges record by record and keeps the one with the newer `updatedAt`. It compares with the stored record, which another tab may have changed. Edits work the same way, except that edits the published playgrounds have caught up with are left out.
 - Into a browser with no visits of its own, it sets `lastBackupAt` to the file's `exportedAt` (or to now, if that is later), because the file then holds everything the browser does.
 
 ## Browser storage
@@ -219,10 +219,75 @@ The app keeps the user's own data in the browser's IndexedDB, in a database call
 | store      | key              | records |
 | ---------- | ---------------- | ------- |
 | `visits`   | `playgroundId`   | One per playground, as in the backup file, tombstones included. |
-| `edits`    | `id`             | Changes to the playground data made in the browser, with an index on `playgroundId`. Plan step 23 defines them. |
+| `edits`    | `playgroundId`   | One per playground: the user's changes to it, as in [Edits](#edits). Version 1 of the database keyed them by an `id` of their own. Nothing stored edits before version 2 replaced the store. |
 | `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view), `filters` (the map's filters, see `web/src/sidebar/filters.ts`) and `lastBackupAt` (when the user last exported a backup). |
 
 - Every change to the schema is a migration added to the end of `MIGRATIONS`, which takes the database up one version. A migration that has shipped is never changed, because browsers that ran it don't run it again.
 - When a newer version of the app needs to migrate, tabs running an older one close the database and reload.
 - A change to a visit reads the stored record and writes it back in one transaction, so a tab that hasn't loaded the record, or loaded it before another tab changed it, doesn't overwrite it. Each change also goes to the app's other open tabs.
+- A change to a playground replaces its whole edit, made from what the tab shows. Edits go to the other tabs over a channel of their own.
 - "Poista tiedot" in the sidebar deletes the visits, tombstones included, the edits and `lastBackupAt`. The other settings stay. Other open tabs forget them too, over a channel of their own, so that none stores a visit again with its next change.
+
+## Edits
+
+The user can add, move, change and delete playgrounds in the app (plan step 23). The changes show only in that browser, which keeps them in the `edits` store and in backups, until the user exports them as a [changes file](#changes-file) and the maintainer merges it. `web/src/store/edits.ts` defines them.
+
+A playground has at most one edit, which holds all of the user's changes to it:
+
+```json
+{
+  "playgroundId": 42,
+  "op": "update",
+  "baseRev": 3,
+  "patch": {
+    "geometry": { "type": "Point", "coordinates": [24.930512, 60.170204] },
+    "name": "Leikkipuisto Tähti"
+  },
+  "updatedAt": "2026-12-09T09:00:00.000Z"
+}
+```
+
+| key            | notes |
+| -------------- | ----- |
+| `playgroundId` | The playground's ID. An added playground has a new ID of 1,000,000,000 or more. |
+| `op`           | `add`, `update` or `delete`. A move is an update of `geometry`. |
+| `baseRev`      | The playground's `rev` when the edit was made, or 0 for an added one. A later change to the edit takes the `rev` the browser has then. |
+| `patch`        | The fields the edit sets, named as the columns: `geometry` (a GeoJSON Point with 6 decimals), `name`, `supervised` and `features` (sorted). An update holds only the fields that differ from the published playground, and null removes a name or the supervised state. An add holds `geometry` and any of the others that are set. A delete holds none. |
+| `updatedAt`    | When the edit last changed. |
+
+- Changing a playground back to how it is published discards its edit. Deleting an added playground discards its add.
+- An edit is settled once the published playgrounds have caught up with it: an added playground is in them, and a changed or deleted one is gone from them or has a `rev` above the edit's `baseRev`. The app then deletes the edit. A higher `rev` means that the edit was merged, or that another change got there first, which `pg apply-changes` would report as a conflict. Either way the edit is done, so an edit nobody exported is lost when its playground changes.
+- Until `pg build` places an added playground, the app gives it the municipality of the nearest playground.
+
+## Changes file
+
+The app exports the pending edits as `playgrounder-changes-YYYY-MM-DD.json`, the input of `pg apply-changes` (plan step 28). It is a GeoJSON FeatureCollection, so it opens in QGIS or geojson.io. The extension is `.json` because GitHub issues take `.json` attachments but not `.geojson` ones.
+
+Users send the file by attaching it to a new issue in the [GitHub repository](https://github.com/jopppis/playgrounder/issues). The app links to a new issue with its title and instructions filled in.
+
+```json
+{
+  "type": "FeatureCollection",
+  "format": "playgrounder-changes",
+  "version": 1,
+  "exportedAt": "2026-12-09T10:00:00.000Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": 42,
+      "geometry": { "type": "Point", "coordinates": [24.930512, 60.170204] },
+      "properties": {
+        "op": "update",
+        "baseRev": 3,
+        "patch": { "geometry": { "type": "Point", "coordinates": [24.930512, 60.170204] } },
+        "updatedAt": "2026-12-09T09:00:00.000Z"
+      }
+    }
+  ]
+}
+```
+
+- One feature per edit, sorted by `id`, the playground's ID. Its `properties` are the [edit](#edits) without `playgroundId`.
+- `geometry` is where the playground is after the change: the patch's for an add or a move, and the published one otherwise.
+- `version` goes up only for a change that older versions of `pg apply-changes` can't read.
+- `fixtures/changes/` holds cases that both the app and `pg apply-changes` run, so both apply a file the same way. Its README describes them.

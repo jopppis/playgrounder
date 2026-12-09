@@ -2,6 +2,8 @@
 // in this browser or another one. An import keeps, for each playground, the newer of the two
 // copies, so a merge never loses the latest change.
 
+import type { Point } from '../data';
+import { cleanName, type Edit, FIRST_ADDED_ID, type Op, type Patch, toPoint } from './edits';
 import { cleanNote, isVisited, newer, sameVisit, today, tombstone, type Visit } from './visits';
 
 export const FORMAT = 'playgrounder-backup';
@@ -24,8 +26,7 @@ export interface Backup {
   version: number;
   exportedAt: string;
   visits: Visit[];
-  /** Plan step 23 adds the edits. */
-  edits: never[];
+  edits: Edit[];
   /** Empty: the filters, the base map and the map view belong to the browser. */
   settings: Record<string, never>;
 }
@@ -34,16 +35,23 @@ export interface Backup {
 export interface Imported {
   exportedAt: string;
   visits: Visit[];
+  edits: Edit[];
 }
 
-/** The backup of these visits, tombstones included, sorted by playground. */
-export function makeBackup(visits: Iterable<Visit>, exportedAt: string): Backup {
+/** The backup of these visits, tombstones included, and edits, sorted by playground. */
+export function makeBackup(
+  visits: Iterable<Visit>,
+  edits: Iterable<Edit>,
+  exportedAt: string,
+): Backup {
+  const byPlayground = (a: { playgroundId: number }, b: { playgroundId: number }) =>
+    a.playgroundId - b.playgroundId;
   return {
     format: FORMAT,
     version: VERSION,
     exportedAt,
-    visits: [...visits].sort((a, b) => a.playgroundId - b.playgroundId),
-    edits: [],
+    visits: [...visits].sort(byPlayground),
+    edits: [...edits].sort(byPlayground),
     settings: {},
   };
 }
@@ -55,9 +63,9 @@ export function backupName(day: string): string {
 
 /**
  * Reads a backup file, or says why it can't: 'newer' when a newer version of the app made it.
- * The visits come out as the app stores them: times in one format, dates sorted without
- * repeats, and notes trimmed. Anything wrong in the file rejects all of it, so an import never
- * takes part of a damaged file.
+ * The visits and edits come out as the app stores them: times in one format, dates sorted
+ * without repeats, and notes and names trimmed. Anything wrong in the file rejects all of it,
+ * so an import never takes part of a damaged file.
  */
 export async function readBackupFile(file: Blob): Promise<Imported | 'invalid' | 'newer'> {
   if (file.size > MAX_BYTES) return 'invalid';
@@ -80,7 +88,17 @@ export function readBackup(text: string): Imported | 'invalid' | 'newer' {
       const visit = readVisit(record);
       visits.set(visit.playgroundId, newer(visits.get(visit.playgroundId), visit));
     }
-    return { exportedAt: time(file.exportedAt), visits: [...visits.values()] };
+    check(Array.isArray(file.edits));
+    const edits = new Map<number, Edit>();
+    for (const record of file.edits) {
+      const edit = readEdit(record);
+      if (edit) edits.set(edit.playgroundId, newer(edits.get(edit.playgroundId), edit));
+    }
+    return {
+      exportedAt: time(file.exportedAt),
+      visits: [...visits.values()],
+      edits: [...edits.values()],
+    };
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof Invalid) return 'invalid';
     throw error;
@@ -107,6 +125,68 @@ function readVisit(value: unknown): Visit {
     ...(cleaned && { note: cleaned }),
     updatedAt: time(updatedAt),
   };
+}
+
+/** An edit, or undefined for an update that changes nothing this version knows of. */
+function readEdit(value: unknown): Edit | undefined {
+  check(typeof value === 'object' && value !== null);
+  const { playgroundId, op, baseRev, patch, updatedAt } = value as Record<string, unknown>;
+  check(Number.isSafeInteger(playgroundId) && Number(playgroundId) > 0);
+  check(op === 'add' || op === 'update' || op === 'delete');
+  check(Number.isSafeInteger(baseRev) && Number(baseRev) >= 0);
+  const id = playgroundId as number;
+  const edit = {
+    playgroundId: id,
+    op: op as Op,
+    baseRev: baseRev as number,
+    updatedAt: time(updatedAt),
+  };
+  if (op === 'delete') return { ...edit, patch: {} };
+  const read = readPatch(patch);
+  if (op === 'update') return Object.keys(read).length > 0 ? { ...edit, patch: read } : undefined;
+  // An add sets fields rather than removing them, and its id is one the browser chose.
+  check(id >= FIRST_ADDED_ID && read.geometry !== undefined);
+  const { name, supervised, features } = read;
+  return {
+    ...edit,
+    patch: {
+      geometry: read.geometry,
+      ...(typeof name === 'string' && { name }),
+      ...(typeof supervised === 'boolean' && { supervised }),
+      ...(features && features.length > 0 && { features }),
+    },
+  };
+}
+
+/** The fields of a patch, in the order the app writes them. Fields it doesn't know are left out. */
+function readPatch(value: unknown): Patch {
+  check(typeof value === 'object' && value !== null);
+  const { geometry, name, supervised, features } = value as Record<string, unknown>;
+  const patch: Patch = {};
+  if (geometry !== undefined) patch.geometry = readPoint(geometry);
+  if (name !== undefined) {
+    check(name === null || typeof name === 'string');
+    patch.name = name === null ? null : (cleanName(name) ?? null);
+  }
+  if (supervised !== undefined) {
+    check(supervised === null || typeof supervised === 'boolean');
+    patch.supervised = supervised;
+  }
+  if (features !== undefined) {
+    check(Array.isArray(features) && features.every((f) => typeof f === 'string' && f));
+    patch.features = [...new Set(features as string[])].sort();
+  }
+  return patch;
+}
+
+function readPoint(value: unknown): Point {
+  check(typeof value === 'object' && value !== null);
+  const { type, coordinates } = value as Record<string, unknown>;
+  check(type === 'Point' && Array.isArray(coordinates) && coordinates.length === 2);
+  const [lon, lat] = coordinates as unknown[];
+  check(typeof lon === 'number' && Math.abs(lon) <= 180);
+  check(typeof lat === 'number' && Math.abs(lat) <= 90);
+  return toPoint([lon, lat]);
 }
 
 class Invalid extends Error {}
@@ -136,14 +216,21 @@ export interface ImportSummary {
   kept: number;
   /** Visits in the backup that this browser removed later, so they don't come back. */
   stayRemoved: number;
+  /** Edits to playgrounds that are new to this browser or newer than its own. */
+  edits: number;
 }
 
 export function summarizeImport(
   current: ReadonlyMap<number, Visit>,
-  incoming: readonly Visit[],
+  currentEdits: ReadonlyMap<number, Edit>,
+  incoming: Pick<Imported, 'visits' | 'edits'>,
 ): ImportSummary {
-  const summary = { added: 0, updated: 0, removed: 0, kept: 0, stayRemoved: 0 };
-  for (const visit of incoming) {
+  const summary = { added: 0, updated: 0, removed: 0, kept: 0, stayRemoved: 0, edits: 0 };
+  for (const edit of incoming.edits) {
+    const own = currentEdits.get(edit.playgroundId);
+    if (own === undefined || edit.updatedAt > own.updatedAt) summary.edits += 1;
+  }
+  for (const visit of incoming.visits) {
     const own = current.get(visit.playgroundId);
     if (own && sameVisit(own, visit)) continue;
     if (newer(own, visit) !== visit) {
@@ -157,20 +244,22 @@ export function summarizeImport(
 }
 
 /**
- * How many playgrounds' records changed since the last backup, and whether to remind the user
- * to make one. Before the first backup, a removed visit isn't counted: there's nothing to lose.
+ * How many visits and edits changed since the last backup, and whether to remind the user to
+ * make one. Before the first backup, a removed visit isn't counted: there's nothing to lose.
  */
 export function backupState(
   visits: Iterable<Visit>,
+  edits: Iterable<Edit>,
   lastBackupAt: string | undefined,
   now: Date,
 ): { unsaved: number; due: boolean } {
   let unsaved = 0;
   let oldest: string | undefined;
-  for (const visit of visits) {
-    if (lastBackupAt === undefined ? visit.deleted : visit.updatedAt <= lastBackupAt) continue;
+  for (const record of [...visits, ...edits]) {
+    const removed = 'deleted' in record && record.deleted;
+    if (lastBackupAt === undefined ? removed : record.updatedAt <= lastBackupAt) continue;
     unsaved += 1;
-    if (oldest === undefined || visit.updatedAt < oldest) oldest = visit.updatedAt;
+    if (oldest === undefined || record.updatedAt < oldest) oldest = record.updatedAt;
   }
   const due =
     unsaved >= REMIND_CHANGES ||

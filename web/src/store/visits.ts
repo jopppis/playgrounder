@@ -117,9 +117,9 @@ export function sameVisit(a: Visit, b: Visit): boolean {
 }
 
 /**
- * Which of two copies of a playground's record to keep: the newer by updatedAt, and the
- * incoming one on a tie.
+ * Which of two copies of a playground's record, a visit or an edit, to keep: the newer by
+ * updatedAt, and the incoming one on a tie.
  */
-export function newer(current: Visit | undefined, incoming: Visit): Visit {
+export function newer<T extends { updatedAt: string }>(current: T | undefined, incoming: T): T {
   return current !== undefined && current.updatedAt > incoming.updatedAt ? current : incoming;
 }

@@ -1,12 +1,21 @@
 // The user's own data in the browser: loads it into the app state and saves changes.
 //
-// A change shows at once and is written in the background. The write makes the change again
-// to the stored record, so it keeps what this tab hasn't loaded yet or another tab changed.
-// Other tabs of the app get each change too.
+// A change shows at once and is written in the background. The write makes a change to a
+// visit again to the stored record, so it keeps what this tab hasn't loaded yet or another tab
+// changed. Other tabs of the app get each change too.
 
 import { signal } from '@preact/signals';
-import { lastBackupAt, visits } from '../state';
+import { edits, lastBackupAt, master, masterById, playgroundsById, visits } from '../state';
 import { type Database, openDatabase, type Settings } from './db';
+import {
+  addEdit,
+  deleteEdit,
+  type Edit,
+  type Fields,
+  isSettled,
+  newPlaygroundId,
+  updateEdit,
+} from './edits';
 import {
   newer,
   sameVisit,
@@ -33,14 +42,30 @@ const clearChannel =
   typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-cleared') : undefined;
 clearChannel?.addEventListener('message', forgetAll);
 
+/** A playground's edit, or none when it was discarded. */
+interface EditChange {
+  playgroundId: number;
+  edit?: Edit;
+}
+const editChannel =
+  typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-edits') : undefined;
+editChannel?.addEventListener('message', (event: MessageEvent<EditChange>) =>
+  takeEdits([event.data]),
+);
+
 /**
- * Loads the visits and the time of the last backup into the app state, and returns the saved
- * settings.
+ * Loads the visits, the edits and the time of the last backup into the app state, and returns
+ * the saved settings.
  */
 export async function loadLocal(): Promise<Settings> {
   try {
-    const [saved, keys, values] = await withDatabase((db) =>
-      Promise.all([db.getAll('visits'), db.getAllKeys('settings'), db.getAll('settings')]),
+    const [saved, savedEdits, keys, values] = await withDatabase((db) =>
+      Promise.all([
+        db.getAll('visits'),
+        db.getAll('edits'),
+        db.getAllKeys('settings'),
+        db.getAll('settings'),
+      ]),
     );
     // Changes made or received while loading may be newer than what was read.
     const loaded = new Map(visits.peek());
@@ -48,6 +73,7 @@ export async function loadLocal(): Promise<Settings> {
       loaded.set(visit.playgroundId, newer(loaded.get(visit.playgroundId), visit));
     }
     visits.value = loaded;
+    takeEdits(savedEdits.map((edit) => ({ playgroundId: edit.playgroundId, edit })));
     const settings = Object.fromEntries(keys.map((key, i) => [key, values[i]])) as Settings;
     const backedUp = settings.lastBackupAt;
     if (typeof backedUp === 'string' && backedUp > (lastBackupAt.peek() ?? '')) {
@@ -89,23 +115,32 @@ export function setNote(playgroundId: number, note: string): Promise<void> {
 }
 
 /**
- * Imports visits from a backup. For each playground, the newer of the two copies stays. The
- * write compares with the stored records, which another tab may have changed since this one
- * loaded them.
+ * Imports the visits and edits of a backup. For each playground, the newer of the two copies
+ * stays. The write compares with the stored records, which another tab may have changed since
+ * this one loaded them.
  */
-export async function importVisits(incoming: readonly Visit[]): Promise<void> {
+export async function importBackup(incoming: {
+  visits: readonly Visit[];
+  edits: readonly Edit[];
+}): Promise<void> {
   // A browser restored from a backup may not record a visit for a long time.
   void persist();
   const own = visits.peek();
-  takeVisits(incoming);
+  const ownEdits = edits.peek();
+  takeVisits(incoming.visits);
+  takeEdits(incoming.edits.map((edit) => ({ playgroundId: edit.playgroundId, edit })));
   try {
-    const [kept, written] = await withDatabase(async (db) => {
-      const transaction = db.transaction('visits', 'readwrite');
+    const [kept, written, keptEdits, writtenEdits] = await withDatabase(async (db) => {
+      const transaction = db.transaction(['visits', 'edits'], 'readwrite');
+      const visitStore = transaction.objectStore('visits');
+      const editStore = transaction.objectStore('edits');
       const kept: Visit[] = [];
       const written: Visit[] = [];
+      const keptEdits: Edit[] = [];
+      const writtenEdits: Edit[] = [];
       await Promise.all([
-        ...incoming.map(async (visit) => {
-          const stored = await transaction.store.get(visit.playgroundId);
+        ...incoming.visits.map(async (visit) => {
+          const stored = await visitStore.get(visit.playgroundId);
           // With nothing stored, this tab's copy is one an earlier write failed to store.
           const newest = newer(stored ?? own.get(visit.playgroundId), visit);
           kept.push(newest);
@@ -114,20 +149,76 @@ export async function importVisits(incoming: readonly Visit[]): Promise<void> {
             return;
           }
           written.push(newest);
-          await transaction.store.put(newest);
+          await visitStore.put(newest);
+        }),
+        ...incoming.edits.map(async (edit) => {
+          const stored = await editStore.get(edit.playgroundId);
+          const newest = newer(stored ?? ownEdits.get(edit.playgroundId), edit);
+          keptEdits.push(newest);
+          if (stored && stored.updatedAt === newest.updatedAt) return;
+          writtenEdits.push(newest);
+          await editStore.put(newest);
         }),
         transaction.done,
       ]);
-      return [kept, written];
+      return [kept, written, keptEdits, writtenEdits];
     });
     // A stored copy newer than the backup's, such as one another tab wrote, shows instead.
     takeVisits(kept);
+    takeEdits(keptEdits.map((edit) => ({ playgroundId: edit.playgroundId, edit })));
     for (const visit of written) channel?.postMessage(visit);
+    for (const edit of writtenEdits) {
+      editChannel?.postMessage({ playgroundId: edit.playgroundId, edit });
+    }
     if (storage.peek() === 'failed') await loadLocal();
   } catch (error) {
     console.error(error);
     storage.value = 'failed';
   }
+}
+
+/**
+ * Changes a playground's name, supervised state, features or place. A published playground
+ * gets an edit with the fields that differ from it, or none when nothing does. An added one
+ * gets a new add.
+ */
+export function changePlayground(playgroundId: number, wanted: Fields): Promise<void> {
+  const published = masterById.peek().get(playgroundId);
+  const edit = published
+    ? updateEdit(published, wanted, now())
+    : addEdit(playgroundId, wanted, now());
+  return writeEdits([{ playgroundId, edit }]);
+}
+
+/** Adds a playground and returns its id. */
+export function addPlayground(wanted: Fields): number {
+  const id = newPlaygroundId((id) => playgroundsById.peek().has(id) || edits.peek().has(id));
+  void writeEdits([{ playgroundId: id, edit: addEdit(id, wanted, now()) }]);
+  return id;
+}
+
+/** Deletes a published playground, which leaves a delete edit, or an added one, which goes. */
+export function deletePlayground(playgroundId: number): Promise<void> {
+  const published = masterById.peek().get(playgroundId);
+  return writeEdits([{ playgroundId, edit: published && deleteEdit(published, now()) }]);
+}
+
+/** Discards the edits of these playgrounds, which then show as published. */
+export function discardEdits(playgroundIds: readonly number[]): Promise<void> {
+  return writeEdits(playgroundIds.map((playgroundId) => ({ playgroundId })));
+}
+
+/**
+ * Deletes the edits the published playgrounds have caught up with (isSettled in
+ * src/store/edits.ts). Does nothing until they have loaded.
+ */
+export function dropSettledEdits(): Promise<void> | undefined {
+  if (!master.peek()) return undefined;
+  const published = masterById.peek();
+  const settled = [...edits.peek().values()]
+    .filter((edit) => isSettled(edit, published.get(edit.playgroundId)))
+    .map((edit) => edit.playgroundId);
+  return settled.length > 0 ? discardEdits(settled) : undefined;
 }
 
 /**
@@ -157,6 +248,7 @@ export async function clearLocal(): Promise<void> {
 
 function forgetAll(): void {
   visits.value = new Map();
+  edits.value = new Map();
   lastBackupAt.value = undefined;
 }
 
@@ -228,6 +320,42 @@ function takeVisits(list: readonly Visit[]): void {
   if (next) visits.value = next;
 }
 
+/**
+ * Stores edits, or deletes them where an EditChange has none. The change shows at once. Each
+ * write replaces the playground's whole edit, which this tab made from what it shows.
+ */
+async function writeEdits(changes: readonly EditChange[]): Promise<void> {
+  if (changes.some((change) => change.edit)) void persist();
+  takeEdits(changes);
+  try {
+    await withDatabase(async (db) => {
+      const transaction = db.transaction('edits', 'readwrite');
+      await Promise.all([
+        ...changes.map(({ playgroundId, edit }) =>
+          edit ? transaction.store.put(edit) : transaction.store.delete(playgroundId),
+        ),
+        transaction.done,
+      ]);
+    });
+    for (const change of changes) editChannel?.postMessage(change);
+    if (storage.peek() === 'failed') await loadLocal();
+  } catch (error) {
+    console.error(error);
+    storage.value = 'failed';
+  }
+}
+
+/** Puts edits into the app state, except where the state has a newer copy, or removes them. */
+function takeEdits(changes: readonly EditChange[]): void {
+  if (changes.length === 0) return;
+  const next = new Map(edits.peek());
+  for (const { playgroundId, edit } of changes) {
+    if (edit) next.set(playgroundId, newer(next.get(playgroundId), edit));
+    else next.delete(playgroundId);
+  }
+  edits.value = next;
+}
+
 /** Runs fn with the database. After a failure, the next call opens the database again. */
 async function withDatabase<T>(fn: (db: Database) => Promise<T>): Promise<T> {
   const connection = connect();
@@ -264,7 +392,8 @@ function forget(connection: Promise<Database>): void {
 
 /**
  * Asks the browser to keep the data when it runs short of space (plan decision 5). Asked with
- * the first visit or import, because browsers grant it to sites the user has done something on.
+ * the first visit, edit or import, because browsers grant it to sites the user has done
+ * something on.
  */
 async function persist(): Promise<void> {
   if (persistAsked || !navigator.storage?.persist) return;

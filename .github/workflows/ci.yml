@@ -32,10 +32,12 @@ jobs:
           filters: |
             web:
               - 'web/**'
+              - 'fixtures/**'
               - '.github/workflows/ci.yml'
             tools:
               - 'tools/**'
               - 'data/**'
+              - 'fixtures/**'
               - 'pyproject.toml'
               - 'uv.lock'
               - '.python-version'

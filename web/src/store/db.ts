@@ -13,20 +13,10 @@ import {
 import type { View } from '../hash';
 import type { Base } from '../map/style';
 import type { Filters } from '../sidebar/filters';
+import type { Edit } from './edits';
 import type { Visit } from './visits';
 
 export const DB_NAME = 'playgrounder';
-
-/** A change to the playground data made in the browser. Plan step 23 fills in the details. */
-export interface Edit {
-  id: string;
-  playgroundId: number;
-  op: 'add' | 'update' | 'move' | 'delete';
-  /** The master rev the edit started from. */
-  baseRev: number;
-  patch: Record<string, unknown>;
-  updatedAt: string;
-}
 
 /** The settings store holds one record per key. */
 export interface Settings {
@@ -41,7 +31,7 @@ export interface Settings {
 
 export interface Schema extends DBSchema {
   visits: { key: number; value: Visit };
-  edits: { key: string; value: Edit; indexes: { playgroundId: number } };
+  edits: { key: number; value: Edit };
   settings: { key: keyof Settings; value: Settings[keyof Settings] };
 }
 
@@ -56,8 +46,14 @@ export const MIGRATIONS: Migration[] = [
   // Version 1.
   (db) => {
     db.createObjectStore('visits', { keyPath: 'playgroundId' });
+    // @ts-expect-error The types describe the newest version, where version 2 replaced this store.
     db.createObjectStore('edits', { keyPath: 'id' }).createIndex('playgroundId', 'playgroundId');
     db.createObjectStore('settings');
+  },
+  // Version 2: one edit per playground (plan step 23). Nothing stored edits in version 1.
+  (db) => {
+    db.deleteObjectStore('edits');
+    db.createObjectStore('edits', { keyPath: 'playgroundId' });
   },
 ];
 

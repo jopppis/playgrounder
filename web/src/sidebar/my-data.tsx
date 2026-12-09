@@ -5,8 +5,9 @@
 import { computed, signal } from '@preact/signals';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { downloadJson } from '../download';
 import { t } from '../i18n';
-import { lastBackupAt, visits } from '../state';
+import { edits, lastBackupAt, master, masterById, visits } from '../state';
 import {
   backupName,
   backupState,
@@ -17,10 +18,13 @@ import {
   readBackupFile,
   summarizeImport,
 } from '../store/backup';
-import { clearLocal, importVisits, setLastBackup, storage } from '../store/local';
+import { isSettled } from '../store/edits';
+import { clearLocal, importBackup, setLastBackup, storage } from '../store/local';
 import { isVisited, today } from '../store/visits';
 
-const backup = computed(() => backupState(visits.value.values(), lastBackupAt.value, new Date()));
+const backup = computed(() =>
+  backupState(visits.value.values(), edits.value.values(), lastBackupAt.value, new Date()),
+);
 
 /** The outcome of the last import, as its string. */
 const NOTICES = {
@@ -50,7 +54,7 @@ export function MyDataSection() {
   const { unsaved } = backup.value;
   // Until the visits load, a backup would miss them.
   const loading = storage.value === 'loading';
-  const any = visits.value.size > 0;
+  const any = visits.value.size > 0 || edits.value.size > 0;
   return (
     <section class="my-data" aria-labelledby="my-data-title">
       <h2 id="my-data-title">{t('myData')}</h2>
@@ -80,20 +84,17 @@ export function MyDataSection() {
   );
 }
 
-/** Downloads a backup of the visits, removed ones included, and records it as the last one. */
+/**
+ * Downloads a backup of the visits, removed ones included, and the edits, and records it as
+ * the last one.
+ */
 function exportBackup(): void {
   notice.value = undefined;
   const exportedAt = new Date().toISOString();
-  const file = makeBackup(visits.peek().values(), exportedAt);
-  const url = URL.createObjectURL(
-    new Blob([`${JSON.stringify(file, null, 2)}\n`], { type: 'application/json' }),
+  downloadJson(
+    makeBackup(visits.peek().values(), edits.peek().values(), exportedAt),
+    backupName(today()),
   );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = backupName(today());
-  link.click();
-  // Some browsers start reading the file only after the click returns.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
   void setLastBackup(exportedAt);
 }
 
@@ -117,10 +118,15 @@ function ImportButton({ disabled }: { disabled: boolean }) {
     // So that choosing the same file again is a change too.
     event.currentTarget.value = '';
     if (!chosen) return;
-    const file = await readBackupFile(chosen);
-    notice.value = typeof file === 'string' ? file : undefined;
-    if (typeof file === 'string') return;
-    setPending({ file, summary: summarizeImport(visits.peek(), file.visits) });
+    const read = await readBackupFile(chosen);
+    notice.value = typeof read === 'string' ? read : undefined;
+    if (typeof read === 'string') return;
+    // Edits the published playgrounds have caught up with since the backup would only go again.
+    const published = masterById.peek();
+    const file = master.peek()
+      ? { ...read, edits: read.edits.filter((e) => !isSettled(e, published.get(e.playgroundId))) }
+      : read;
+    setPending({ file, summary: summarizeImport(visits.peek(), edits.peek(), file) });
   };
 
   const onClose = async (event: TargetedEvent<HTMLDialogElement>) => {
@@ -129,11 +135,11 @@ function ImportButton({ disabled }: { disabled: boolean }) {
     if (!confirmed || !pending) return;
     // A browser with nothing of its own now holds just what the file does: the file is its
     // backup. Not later than now, or this browser's next changes would count as in the file.
-    const restored = visits.peek().size === 0;
+    const restored = visits.peek().size === 0 && edits.peek().size === 0;
     const at = new Date(Math.min(Date.parse(pending.file.exportedAt), Date.now())).toISOString();
     // Before the visits show, so that the reminder doesn't count them while they are stored.
     if (restored) lastBackupAt.value = at;
-    await importVisits(pending.file.visits);
+    await importBackup(pending.file);
     if (storage.peek() === 'failed') return;
     notice.value = 'imported';
     if (restored) void setLastBackup(at);
@@ -184,6 +190,7 @@ function Summary({ file, summary }: { file: Imported; summary: ImportSummary }) 
     summary.added && t('importAdded')(summary.added),
     summary.updated && t('importUpdated')(summary.updated),
     summary.removed && t('importRemoved')(summary.removed),
+    summary.edits && t('importEdits')(summary.edits),
   ].filter((change) => typeof change === 'string');
   return (
     <>
