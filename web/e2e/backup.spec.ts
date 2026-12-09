@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { details, expect, sidebar, storedVisit, test, today } from './fixtures.ts';
 
-test('a backup brings visits and ratings back', async ({ page }) => {
+test('a backup brings visits and ratings back, and deleting the data removes them', async ({
+  page,
+}) => {
   await page.goto('/#p=3');
   const panel = details(page);
   await panel.getByRole('checkbox', { name: 'Vierailtu' }).check();
@@ -52,4 +54,17 @@ test('a backup brings visits and ratings back', async ({ page }) => {
   await page.reload();
   await expect(panel.getByRole('checkbox', { name: 'Vierailtu' })).toBeChecked();
   await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
+
+  // Deleting the data asks first, and then it is gone after a reload too.
+  await panel.getByRole('button', { name: 'Sulje' }).click();
+  await myData.getByRole('button', { name: 'Poista tiedot' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Poistetaanko tiedot?' });
+  await confirm.getByRole('button', { name: 'Poista' }).click();
+  await expect(myData.getByText('Tiedot poistettiin.')).toBeVisible();
+  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await expect.poll(() => storedVisit(page, 3)).toBeNull();
+  await expect(page).not.toHaveURL(/p=3/);
+  await page.reload();
+  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeHidden();
 });

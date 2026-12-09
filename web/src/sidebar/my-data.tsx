@@ -17,13 +17,18 @@ import {
   readBackupFile,
   summarizeImport,
 } from '../store/backup';
-import { importVisits, setLastBackup, storage } from '../store/local';
+import { clearLocal, importVisits, setLastBackup, storage } from '../store/local';
 import { isVisited, today } from '../store/visits';
 
 const backup = computed(() => backupState(visits.value.values(), lastBackupAt.value, new Date()));
 
 /** The outcome of the last import, as its string. */
-const NOTICES = { imported: 'imported', invalid: 'importInvalid', newer: 'importNewer' } as const;
+const NOTICES = {
+  imported: 'imported',
+  invalid: 'importInvalid',
+  newer: 'importNewer',
+  cleared: 'dataCleared',
+} as const;
 const notice = signal<keyof typeof NOTICES | undefined>(undefined);
 
 /** At the top of the sidebar, when a backup is due. */
@@ -63,9 +68,12 @@ export function MyDataSection() {
           </button>
         )}
         <ImportButton disabled={loading} />
+        {any && <ClearButton disabled={loading} />}
       </div>
       {notice.value && (
-        <p role={notice.value === 'imported' ? 'status' : 'alert'}>{t(NOTICES[notice.value])}</p>
+        <p role={notice.value === 'invalid' || notice.value === 'newer' ? 'alert' : 'status'}>
+          {t(NOTICES[notice.value])}
+        </p>
       )}
       {storage.value === 'failed' && <p role="alert">{t('storageFailed')}</p>}
     </section>
@@ -192,6 +200,53 @@ function Summary({ file, summary }: { file: Imported; summary: ImportSummary }) 
         <p>{t('importNothing')}</p>
       )}
       {summary.kept > 0 && <p>{t('importKept')(summary.kept)}</p>}
+    </>
+  );
+}
+
+/**
+ * Deletes the user's data from this browser, after asking. Removed visits go too, so that a
+ * backup imported next is taken as it is.
+ */
+function ClearButton({ disabled }: { disabled: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { unsaved } = backup.value;
+  const open = () => {
+    if (!dialog.current) return;
+    dialog.current.returnValue = '';
+    dialog.current.showModal();
+  };
+  const onClose = async (event: TargetedEvent<HTMLDialogElement>) => {
+    if (event.currentTarget.returnValue !== 'clear') return;
+    notice.value = undefined;
+    await clearLocal();
+    if (storage.peek() !== 'failed') notice.value = 'cleared';
+  };
+  return (
+    <>
+      <button type="button" class="button" disabled={disabled} onClick={open}>
+        {t('clearData')}
+      </button>
+      <dialog
+        ref={dialog}
+        class="confirm"
+        aria-labelledby="clear-title"
+        onClose={(event) => void onClose(event)}
+      >
+        <form method="dialog">
+          <h2 id="clear-title">{t('clearTitle')}</h2>
+          <p>{t('clearText')}</p>
+          {unsaved > 0 && <p>{t('unsaved')(unsaved)}</p>}
+          <div class="actions">
+            <button type="submit" class="button" value="cancel">
+              {t('cancel')}
+            </button>
+            <button type="submit" class="button primary" value="clear">
+              {t('remove')}
+            </button>
+          </div>
+        </form>
+      </dialog>
     </>
   );
 }

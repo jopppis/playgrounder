@@ -307,4 +307,47 @@ describe('the local store', () => {
     await local.loadLocal();
     expect(state.lastBackupAt.value).toBe('2027-01-01T00:00:00.000Z');
   });
+
+  it('deletes the visits, edits and time of the last backup, and keeps the other settings', async () => {
+    await store({ playgroundId: 1, dates: ['2026-01-01'], updatedAt: T1 }, tombstone(2, T2));
+    const db = await openDatabase();
+    await db.put('edits', {
+      id: 'e1',
+      playgroundId: 1,
+      op: 'move',
+      baseRev: 1,
+      patch: {},
+      updatedAt: T1,
+    });
+    await db.put('settings', T2, 'lastBackupAt');
+    await db.put('settings', 'aerial', 'base');
+    db.close();
+    await local.loadLocal();
+    const otherTab = new BroadcastChannel('playgrounder-cleared');
+    const heard = vi.fn();
+    otherTab.addEventListener('message', heard);
+
+    await local.clearLocal();
+
+    expect(state.visits.value.size).toBe(0);
+    expect(state.lastBackupAt.value).toBeUndefined();
+    expect(await stored(1)).toBeUndefined();
+    expect(await stored(2)).toBeUndefined();
+    await start();
+    expect(await local.loadLocal()).toEqual({ base: 'aerial' });
+    const reopened = await openDatabase();
+    expect(await reopened.count('edits')).toBe(0);
+    reopened.close();
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
+  });
+
+  it('forgets everything when another tab deletes it', async () => {
+    await local.recordVisit(1, '2026-06-01');
+    state.lastBackupAt.value = T1;
+
+    new BroadcastChannel('playgrounder-cleared').postMessage(null);
+
+    await vi.waitFor(() => expect(state.visits.value.size).toBe(0));
+    expect(state.lastBackupAt.value).toBeUndefined();
+  });
 });

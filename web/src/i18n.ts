@@ -139,6 +139,10 @@ const fi = {
   importInvalid: 'Tiedosto ei ole Leikkipuistokartan varmuuskopio, tai se on vioittunut.',
   importNewer:
     'Varmuuskopio on tehty Leikkipuistokartan uudemmalla versiolla. Lataa sivu uudelleen ja tuo se sitten.',
+  clearData: 'Poista tiedot',
+  clearTitle: 'Poistetaanko tiedot?',
+  clearText: 'Tämä poistaa tästä selaimesta kaikki vierailusi, arviosi ja muistiinpanosi.',
+  dataCleared: 'Tiedot poistettiin.',
 };
 
 type Strings = typeof fi;
@@ -258,6 +262,10 @@ const en: Strings = {
   importInvalid: 'The file is not a Leikkipuistokartta backup, or it is damaged.',
   importNewer:
     'The backup was made with a newer version of Leikkipuistokartta. Reload the page, then import it.',
+  clearData: 'Delete data',
+  clearTitle: 'Delete your data?',
+  clearText: 'This deletes all your visits, ratings and notes from this browser.',
+  dataCleared: 'Your data was deleted.',
 };
 
 // MapLibre's own controls. It falls back to its English strings for keys left out.

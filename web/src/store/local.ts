@@ -26,6 +26,11 @@ let persistAsked = false;
 const channel =
   typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-visits') : undefined;
 channel?.addEventListener('message', (event: MessageEvent<Visit>) => takeVisits([event.data]));
+// A channel of its own, because tabs of older versions take every message on the first one as
+// a visit.
+const clearChannel =
+  typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-cleared') : undefined;
+clearChannel?.addEventListener('message', forgetAll);
 
 /**
  * Loads the visits and the time of the last backup into the app state, and returns the saved
@@ -117,6 +122,36 @@ export async function importVisits(incoming: readonly Visit[]): Promise<void> {
     console.error(error);
     storage.value = 'failed';
   }
+}
+
+/**
+ * Deletes the user's data from this browser: the visits with their tombstones, the edits and
+ * the time of the last backup. The other settings stay. Other tabs forget it too, so they
+ * don't store a visit again with its next change.
+ */
+export async function clearLocal(): Promise<void> {
+  forgetAll();
+  try {
+    await withDatabase(async (db) => {
+      const transaction = db.transaction(['visits', 'edits', 'settings'], 'readwrite');
+      await Promise.all([
+        transaction.objectStore('visits').clear(),
+        transaction.objectStore('edits').clear(),
+        transaction.objectStore('settings').delete('lastBackupAt'),
+        transaction.done,
+      ]);
+    });
+    clearChannel?.postMessage(null);
+    if (storage.peek() === 'failed') await loadLocal();
+  } catch (error) {
+    console.error(error);
+    storage.value = 'failed';
+  }
+}
+
+function forgetAll(): void {
+  visits.value = new Map();
+  lastBackupAt.value = undefined;
 }
 
 /** Records that the user's data is in a backup made at this time. */

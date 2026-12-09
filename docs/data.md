@@ -224,3 +224,4 @@ The app keeps the user's own data in the browser's IndexedDB, in a database call
 - Every change to the schema is a migration added to the end of `MIGRATIONS`, which takes the database up one version. A migration that has shipped is never changed, because browsers that ran it don't run it again.
 - When a newer version of the app needs to migrate, tabs running an older one close the database and reload.
 - A change to a visit reads the stored record and writes it back in one transaction, so a tab that hasn't loaded the record, or loaded it before another tab changed it, doesn't overwrite it. Each change also goes to the app's other open tabs.
+- "Poista tiedot" in the sidebar deletes the visits, tombstones included, the edits and `lastBackupAt`. The other settings stay. Other open tabs forget them too, over a channel of their own, so that none stores a visit again with its next change.
