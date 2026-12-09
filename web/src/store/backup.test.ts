@@ -169,8 +169,9 @@ describe('summarizeImport', () => {
       visit(1, T2, { rating: 5 }),
       // Removed.
       tombstone(2, T2),
-      // This browser's copies are newer.
+      // This browser's copy is newer.
       visit(3, T1, { rating: 1 }),
+      // This browser removed the visit later.
       visit(4, T1),
       // The same as this browser's, whenever written.
       visit(5, T3),
@@ -178,7 +179,13 @@ describe('summarizeImport', () => {
       // Removed, and not here.
       tombstone(9, T2),
     ];
-    expect(summarizeImport(own, incoming)).toEqual({ added: 2, updated: 1, removed: 1, kept: 2 });
+    expect(summarizeImport(own, incoming)).toEqual({
+      added: 2,
+      updated: 1,
+      removed: 1,
+      kept: 1,
+      stayRemoved: 1,
+    });
   });
 });
 

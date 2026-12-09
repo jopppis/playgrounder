@@ -106,6 +106,16 @@ export function tombstone(playgroundId: number, updatedAt: string): Visit {
   return { playgroundId, dates: [], updatedAt, deleted: true };
 }
 
+/** Whether two copies of a playground's record say the same, whenever they were written. */
+export function sameVisit(a: Visit, b: Visit): boolean {
+  return (
+    a.deleted === b.deleted &&
+    a.rating === b.rating &&
+    a.note === b.note &&
+    a.dates.join() === b.dates.join()
+  );
+}
+
 /**
  * Which of two copies of a playground's record to keep: the newer by updatedAt, and the
  * incoming one on a tie.

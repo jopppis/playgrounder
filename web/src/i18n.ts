@@ -133,6 +133,10 @@ const fi = {
     n === 1
       ? '1 vierailu on tässä selaimessa uudempi, ja se säilyy.'
       : `${formatNumber(n)} vierailua on tässä selaimessa uudempia, ja ne säilyvät.`,
+  importStayRemoved: (n: number) =>
+    n === 1
+      ? '1 vierailu on poistettu tässä selaimessa myöhemmin, ja se pysyy poistettuna.'
+      : `${formatNumber(n)} vierailua on poistettu tässä selaimessa myöhemmin, ja ne pysyvät poistettuina.`,
   importNothing: 'Tuonti ei muuta tämän selaimen tietoja.',
   import: 'Tuo',
   imported: 'Varmuuskopio tuotiin.',
@@ -256,6 +260,10 @@ const en: Strings = {
     n === 1
       ? '1 visit is newer in this browser and is kept.'
       : `${formatNumber(n)} visits are newer in this browser and are kept.`,
+  importStayRemoved: (n) =>
+    n === 1
+      ? '1 visit was removed later in this browser and stays removed.'
+      : `${formatNumber(n)} visits were removed later in this browser and stay removed.`,
   importNothing: 'Importing changes nothing in this browser.',
   import: 'Import',
   imported: 'The backup was imported.',

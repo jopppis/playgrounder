@@ -82,6 +82,7 @@ export function MyDataSection() {
 
 /** Downloads a backup of the visits, removed ones included, and records it as the last one. */
 function exportBackup(): void {
+  notice.value = undefined;
   const exportedAt = new Date().toISOString();
   const file = makeBackup(visits.peek().values(), exportedAt);
   const url = URL.createObjectURL(
@@ -127,16 +128,15 @@ function ImportButton({ disabled }: { disabled: boolean }) {
     setPending(undefined);
     if (!confirmed || !pending) return;
     // A browser with nothing of its own now holds just what the file does: the file is its
-    // backup.
+    // backup. Not later than now, or this browser's next changes would count as in the file.
     const restored = visits.peek().size === 0;
+    const at = new Date(Math.min(Date.parse(pending.file.exportedAt), Date.now())).toISOString();
+    // Before the visits show, so that the reminder doesn't count them while they are stored.
+    if (restored) lastBackupAt.value = at;
     await importVisits(pending.file.visits);
     if (storage.peek() === 'failed') return;
     notice.value = 'imported';
-    if (restored) {
-      // Not later than now, or this browser's next changes would count as in the file.
-      const at = Math.min(Date.parse(pending.file.exportedAt), Date.now());
-      void setLastBackup(new Date(at).toISOString());
-    }
+    if (restored) void setLastBackup(at);
   };
 
   return (
@@ -200,6 +200,7 @@ function Summary({ file, summary }: { file: Imported; summary: ImportSummary }) 
         <p>{t('importNothing')}</p>
       )}
       {summary.kept > 0 && <p>{t('importKept')(summary.kept)}</p>}
+      {summary.stayRemoved > 0 && <p>{t('importStayRemoved')(summary.stayRemoved)}</p>}
     </>
   );
 }

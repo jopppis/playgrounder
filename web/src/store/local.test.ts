@@ -290,6 +290,26 @@ describe('the local store', () => {
     await vi.waitFor(() => expect(heard.map((v) => v.playgroundId)).toEqual([3]));
   });
 
+  it('writes nothing when the same backup is imported again', async () => {
+    const file = [
+      { playgroundId: 1, dates: ['2026-01-01'], rating: 3, updatedAt: T1 },
+      tombstone(2, T2),
+    ];
+    await local.loadLocal();
+    await local.importVisits(file);
+    const otherTab = new BroadcastChannel('playgrounder-visits');
+    const heard = vi.fn();
+    otherTab.addEventListener('message', heard);
+
+    await local.importVisits(file.map((visit) => ({ ...visit })));
+    // A message sent by the second import would arrive by now.
+    await local.recordVisit(3, '2026-06-01');
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+
+    expect(heard.mock.calls.map(([event]) => event.data.playgroundId)).toEqual([3]);
+    expect(await stored(1)).toEqual(file[0]);
+  });
+
   it('loads the time of the last backup and keeps the newest', async () => {
     const db = await openDatabase();
     await db.put('settings', T2, 'lastBackupAt');

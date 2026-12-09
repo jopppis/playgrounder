@@ -9,6 +9,7 @@ import { lastBackupAt, visits } from '../state';
 import { type Database, openDatabase, type Settings } from './db';
 import {
   newer,
+  sameVisit,
   today,
   tombstone,
   type Visit,
@@ -106,7 +107,10 @@ export async function importVisits(incoming: readonly Visit[]): Promise<void> {
           // With nothing stored, this tab's copy is one an earlier write failed to store.
           const newest = newer(stored ?? own.get(visit.playgroundId), visit);
           kept.push(newest);
-          if (newest === stored) return;
+          // Also unchanged when the same file is imported again.
+          if (stored && stored.updatedAt === newest.updatedAt && sameVisit(stored, newest)) {
+            return;
+          }
           written.push(newest);
           await transaction.store.put(newest);
         }),

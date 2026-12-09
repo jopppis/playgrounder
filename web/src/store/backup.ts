@@ -2,7 +2,7 @@
 // in this browser or another one. An import keeps, for each playground, the newer of the two
 // copies, so a merge never loses the latest change.
 
-import { cleanNote, isVisited, newer, today, tombstone, type Visit } from './visits';
+import { cleanNote, isVisited, newer, sameVisit, today, tombstone, type Visit } from './visits';
 
 export const FORMAT = 'playgrounder-backup';
 /** Goes up only for a change that older versions of the app can't read. */
@@ -134,32 +134,26 @@ export interface ImportSummary {
   removed: number;
   /** Visits that differ in the backup, but this browser's copy is newer, so it stays. */
   kept: number;
+  /** Visits in the backup that this browser removed later, so they don't come back. */
+  stayRemoved: number;
 }
 
 export function summarizeImport(
   current: ReadonlyMap<number, Visit>,
   incoming: readonly Visit[],
 ): ImportSummary {
-  const summary = { added: 0, updated: 0, removed: 0, kept: 0 };
+  const summary = { added: 0, updated: 0, removed: 0, kept: 0, stayRemoved: 0 };
   for (const visit of incoming) {
     const own = current.get(visit.playgroundId);
-    if (own && same(own, visit)) continue;
-    if (newer(own, visit) !== visit) summary.kept += 1;
-    else if (!isVisited(visit)) summary.removed += isVisited(own) ? 1 : 0;
+    if (own && sameVisit(own, visit)) continue;
+    if (newer(own, visit) !== visit) {
+      if (isVisited(own)) summary.kept += 1;
+      else summary.stayRemoved += 1;
+    } else if (!isVisited(visit)) summary.removed += isVisited(own) ? 1 : 0;
     else if (isVisited(own)) summary.updated += 1;
     else summary.added += 1;
   }
   return summary;
-}
-
-/** Whether two copies of a record say the same, whenever they were written. */
-function same(a: Visit, b: Visit): boolean {
-  return (
-    a.deleted === b.deleted &&
-    a.rating === b.rating &&
-    a.note === b.note &&
-    a.dates.join() === b.dates.join()
-  );
 }
 
 /**

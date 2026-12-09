@@ -207,7 +207,8 @@ Import (`web/src/store/backup.ts`):
 
 - Checks the whole file first. Anything wrong, such as a day that doesn't exist or a rating of 6, refuses all of it, so an import never takes part of a damaged file. Members it doesn't know are ignored.
 - Stores the visits as the app writes them: times in the format above, dates sorted without repeats, notes trimmed and cut. A file that lists a playground twice keeps the newer record.
-- Shows what would change before it does: new visits, updated ones, removed ones, and the ones this browser has newer.
+- Shows what would change before it does: new visits, updated ones, removed ones, the ones this browser has newer, and the ones this browser removed later, which stay removed.
+- Writes only the records that change, so importing the same file again writes nothing.
 - Merges record by record and keeps the one with the newer `updatedAt`. It compares with the stored record, which another tab may have changed.
 - Into a browser with no visits of its own, it sets `lastBackupAt` to the file's `exportedAt` (or to now, if that is later), because the file then holds everything the browser does.
 
