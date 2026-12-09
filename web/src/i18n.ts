@@ -162,8 +162,7 @@ const fi = {
   addTitle: 'Uusi leikkipaikka',
   add: 'Lisää',
   editsTitle: 'Muutoksesi karttaan',
-  editsText:
-    'Voit lisätä puuttuvia leikkipaikkoja ja korjata leikkipaikkojen tietoja. Muutoksesi näkyvät vain tässä selaimessa.',
+  editsText: 'Muutoksesi näkyvät vain tässä selaimessa.',
   addPlayground: 'Lisää leikkipaikka',
   sendChanges:
     'Jotta muutokset päivittyvät kartalle kaikille, vie ne tiedostoon ja liitä tiedosto uuteen ilmoitukseen (issue) Leikkipuistokartan GitHub-sivulla. Siihen tarvitset GitHub-tunnuksen.',
@@ -351,8 +350,7 @@ const en: Strings = {
   addTitle: 'New playground',
   add: 'Add',
   editsTitle: 'Your changes to the map',
-  editsText:
-    'You can add missing playgrounds and correct playgrounds’ details. Your changes show only in this browser.',
+  editsText: 'Your changes show only in this browser.',
   addPlayground: 'Add playground',
   sendChanges:
     'To update the map for everyone, export your changes to a file and attach the file to a new issue on Leikkipuistokartta’s GitHub page. You need a GitHub account for that.',

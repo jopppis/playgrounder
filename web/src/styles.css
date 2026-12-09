@@ -4,7 +4,11 @@
   /* Until the palette (plan step 26): the blue of 0.x. Used for controls and icons, not text. */
   --accent: #4a90e2;
   --muted: color-mix(in srgb, CanvasText 70%, Canvas);
+  /* Dividers between parts of the page. */
   --rule: rgb(128 128 128 / 40%);
+  /* The edge of a field or button: at least 3:1 against the page, as WCAG asks of the parts
+     of a control that show where it is. */
+  --control-edge: color-mix(in srgb, CanvasText 45%, Canvas);
   --hover: rgb(128 128 128 / 15%);
   --focus-ring: 0 0 2px 2px #0096ff;
 }
@@ -51,18 +55,35 @@ main {
   background: Canvas;
 }
 
-/* Top left: the button that opens the sidebar, and a failure to load. */
-.map-corner {
+/* Along the top of the map: the button that opens the sidebar and a failure to load at the
+   left, and the base map switcher at the right. The attribution spans the bottom of a phone
+   screen until the map moves. Where they don't fit side by side, as on a narrow phone with a
+   filter on or with large text, the switcher goes below. */
+.map-top {
   position: absolute;
   top: 10px;
+  right: 10px;
   left: 10px;
   /* Above the map, which comes before it in the page. */
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  /* The map between them still takes the pointer. */
+  pointer-events: none;
+}
+
+.map-top > * {
+  pointer-events: auto;
+}
+
+.map-corner {
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  max-width: min(20rem, calc(100% - 20px));
+  max-width: 20rem;
 }
 
 .sidebar-button,
@@ -79,8 +100,9 @@ main {
   display: flex;
   align-items: center;
   gap: 0.375rem;
+  /* The size of MapLibre's buttons, or taller with large text. */
   min-width: 29px;
-  height: 29px;
+  min-height: 29px;
   padding: 0 0.25rem;
   border: 0;
   cursor: pointer;
@@ -122,13 +144,9 @@ main {
   fill: Canvas;
 }
 
-/* Top right: the attribution spans the bottom of a phone screen until the map moves. */
 .base-switcher {
-  position: absolute;
-  top: 10px;
-  right: 10px;
   display: flex;
-  margin: 0;
+  margin: 0 0 0 auto;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -359,7 +377,7 @@ main {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.375rem 0.5rem;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--control-edge);
   border-radius: 4px;
   background: Canvas;
   color: CanvasText;
@@ -485,7 +503,7 @@ main {
   width: 100%;
   margin-top: 0.25rem;
   padding: 0.5rem;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--control-edge);
   border-radius: 4px;
   background: Canvas;
   color: CanvasText;
@@ -525,7 +543,7 @@ main {
 .add-visit input {
   min-height: 2.25rem;
   padding: 0.375rem 0.75rem;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--control-edge);
   border-radius: 4px;
   background: Canvas;
   color: CanvasText;
@@ -562,7 +580,8 @@ main {
   max-width: min(22rem, calc(100% - 2rem));
   box-sizing: border-box;
   padding: 1.25rem;
-  border: 0;
+  /* The shadow doesn't show in dark mode, where the edge does. */
+  border: 1px solid var(--rule);
   border-radius: 6px;
   background: Canvas;
   color: CanvasText;
@@ -589,10 +608,6 @@ main {
   .button.primary {
     border-color: ButtonText;
   }
-
-  .confirm {
-    border: 1px solid CanvasText;
-  }
 }
 
 /* The sidebar's contents. */
@@ -617,7 +632,7 @@ main {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.375rem 0.5rem;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--control-edge);
   border-radius: 4px;
   background: Canvas;
   color: CanvasText;

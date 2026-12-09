@@ -83,11 +83,13 @@ export function App() {
             <Icon icon={MapPin} size={40} />
           </div>
         )}
-        <div class="map-corner">
-          <SidebarButton />
-          {failed && <p role="alert">{t('loadFailed')}</p>}
+        <div class="map-top">
+          <div class="map-corner">
+            <SidebarButton />
+            {failed && <p role="alert">{t('loadFailed')}</p>}
+          </div>
+          {start && <BaseSwitcher />}
         </div>
-        {start && <BaseSwitcher />}
       </div>
       <Details failed={failed} />
     </main>
