@@ -44,7 +44,20 @@ If nothing changed, the file comes out byte for byte the same and there is nothi
 
 ## Apply edits made in the browser
 
-Step 28 adds `pg apply-changes`.
+Users export their edits as `playgrounder-changes-YYYY-MM-DD.json` and attach it to a GitHub issue (`docs/data.md` describes the file). Download the attachment, then on a new branch:
+
+```sh
+uv run pg apply-changes ~/Downloads/playgrounder-changes-2026-12-10.json --dry-run
+uv run pg apply-changes ~/Downloads/playgrounder-changes-2026-12-10.json
+git diff data/
+```
+
+- The dry run lists each change field by field. Check them before applying: a new name against the issue, a move or an added playground on the aerial view, and a deletion with whatever the issue says. Anyone can send a file.
+- **Not applied:** an update or a delete whose playground changed after the user's edit is a conflict. Nothing is written for it, and the command exits with status 1. If the change still makes sense, set its `baseRev` in the file to the playground's current `rev` and run the command again. Running a file twice refuses everything the first run applied, because the revs went up.
+- **Invalid result:** if the result wouldn't pass `pg validate`, for example a playground within 5 m of another, nothing is written. Remove the features that cause it from the file and run it again.
+- To leave a change out, delete its feature from the file.
+
+Open a PR with the change to `data/` and close the issue from it. Once the data is published, the users' browsers drop the edits it includes.
 
 ## Refresh the base map
 

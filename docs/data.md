@@ -293,3 +293,12 @@ Users send the file by attaching it to a new issue in the [GitHub repository](ht
 - `geometry` is where the playground is after the change: the patch's for an add or a move, and the published one otherwise.
 - `version` goes up only for a change that older versions of `pg apply-changes` can't read.
 - `fixtures/changes/` holds cases that both the app and `pg apply-changes` run, so both apply a file the same way. Its README describes them.
+
+`pg apply-changes FILE` merges the file into `data/playgrounds.parquet` (the RUNBOOK has the procedure):
+
+- An update or a delete applies only while the playground's `rev` is still the feature's `baseRev`. Otherwise the playground changed after the user's edit, and the change is listed as a conflict and not applied. A change to a missing or deleted playground isn't applied either.
+- An update sets the fields in its patch. A delete sets `status` to `deleted`.
+- An add becomes a `manual` playground with `rev` 1. It keeps its ID, which must be 1,000,000,000 or more. A feature without an `id` takes the next ID after the highest below 1,000,000,000, so a file written by hand can add a playground. An ID already in the data isn't applied: the file was probably applied before.
+- Each applied change raises `rev` by one and sets `updated_at`. The fields its patch sets are added to `manual_fields`.
+- It refuses the whole file if any feature is malformed, such as a patch `geometry` that isn't the feature's, a field it doesn't know, or two changes to one playground.
+- It writes nothing if the result wouldn't pass `pg validate`.

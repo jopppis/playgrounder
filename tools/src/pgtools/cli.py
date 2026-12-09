@@ -13,6 +13,7 @@ from pgtools import (
     build,
     bunny,
     cdn,
+    changes,
     deploy,
     dump,
     legacy,
@@ -32,6 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     basemap.register(subparsers)
     deploy.register(subparsers)
     validate.register(subparsers)
+    changes.register(subparsers)
     legacy.register(subparsers)
     municipalities.register(subparsers)
     dump.register(subparsers)

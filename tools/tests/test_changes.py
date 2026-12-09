@@ -1,0 +1,312 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from conftest import WHEN, playground
+
+from pgtools import changes, schema
+from pgtools.schema import Playground
+
+NOW = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
+CASES = sorted((schema.REPO / "fixtures" / "changes").glob("*.json"))
+
+
+def changes_file(*features: dict) -> str:
+    return json.dumps(
+        {
+            "type": "FeatureCollection",
+            "format": "playgrounder-changes",
+            "version": 1,
+            "exportedAt": "2026-12-09T10:00:00.000Z",
+            "features": list(features),
+        }
+    )
+
+
+def feature(id, op, base_rev, patch=None, at=(24.94, 60.17)) -> dict:
+    if patch and "geometry" in patch:
+        at = patch["geometry"]
+        patch = {**patch, "geometry": point(*at)}
+    result = {
+        "type": "Feature",
+        "geometry": point(*at),
+        "properties": {
+            "op": op,
+            "baseRev": base_rev,
+            "patch": patch or {},
+            "updatedAt": "2026-12-09T09:00:00.000Z",
+        },
+    }
+    if id is not None:
+        result["id"] = id
+    return result
+
+
+def point(lon, lat) -> dict:
+    return {"type": "Point", "coordinates": [lon, lat]}
+
+
+def apply(rows, *features):
+    return changes.apply(rows, changes.read_changes(changes_file(*features)), NOW)
+
+
+# The cases the app's overlay runs too (web/src/store/edits.test.ts).
+
+
+def master_rows(collection: dict) -> list[Playground]:
+    return [
+        Playground(
+            id=f["id"],
+            lon=f["geometry"]["coordinates"][0],
+            lat=f["geometry"]["coordinates"][1],
+            name=f["properties"].get("name"),
+            source=f["properties"]["source"],
+            source_ref=f["properties"].get("source_ref"),
+            supervised=f["properties"].get("supervised"),
+            features=f["properties"].get("features", []),
+            rev=f["properties"]["rev"],
+            updated_at=WHEN,
+        )
+        for f in collection["features"]
+    ]
+
+
+def as_expected(row: Playground) -> dict:
+    properties = {
+        "name": row.name,
+        "source": row.source,
+        "supervised": row.supervised,
+        "features": row.features,
+    }
+    return {
+        "type": "Feature",
+        "id": row.id,
+        "geometry": point(row.lon, row.lat),
+        "properties": {k: v for k, v in properties.items() if v is not None and v != []},
+    }
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda path: path.stem)
+def test_shared_case(case: Path):
+    data = json.loads(case.read_text(encoding="utf-8"))
+
+    outcome = changes.apply(
+        master_rows(data["master"]), changes.read_changes(json.dumps(data["changes"])), NOW
+    )
+
+    assert outcome.refused == []
+    assert [as_expected(r) for r in outcome.rows if r.active] == data["expected"]["features"]
+
+
+def test_the_shared_cases_are_found():
+    assert {path.stem for path in CASES} >= {"add", "delete", "update"}
+
+
+# What only pg apply-changes does.
+
+
+def test_an_update_raises_the_rev_and_adds_its_fields_to_manual_fields():
+    rows = [playground(1, rev=3, manual_fields=["name"])]
+
+    outcome = apply(rows, feature(1, "update", 3, {"geometry": (24.95, 60.18), "supervised": True}))
+
+    [row] = outcome.rows
+    assert (row.lon, row.lat, row.supervised) == (24.95, 60.18, True)
+    assert row.manual_fields == ["geometry", "name", "supervised"]
+    assert (row.rev, row.updated_at, row.status) == (4, NOW, "active")
+    assert rows[0].rev == 3, "the input rows are left as they were"
+
+
+def test_a_delete_leaves_a_tombstone():
+    outcome = apply([playground(1, rev=2)], feature(1, "delete", 2))
+
+    [row] = outcome.rows
+    assert (row.status, row.rev, row.updated_at, row.manual_fields) == ("deleted", 3, NOW, [])
+    assert row.name == "Leikkipuisto 1"
+
+
+def test_an_add_is_manual_with_every_field_it_sets_in_manual_fields():
+    outcome = apply(
+        [playground(1)],
+        feature(1234567890, "add", 0, {"geometry": (24.95, 60.18), "name": "Uusi"}),
+    )
+
+    added = outcome.rows[1]
+    assert (added.id, added.source, added.source_ref, added.rev) == (1234567890, "manual", None, 1)
+    assert added.manual_fields == ["geometry", "name"]
+    assert added.updated_at == NOW
+
+
+def test_an_add_without_an_id_takes_the_next_one_below_the_browser_ids():
+    rows = [playground(1), playground(5, lat=60.18), playground(1234567890, lat=60.19)]
+
+    outcome = apply(
+        rows,
+        feature(None, "add", 0, {"geometry": (24.95, 60.20)}),
+        feature(None, "add", 0, {"geometry": (24.96, 60.20)}),
+    )
+
+    assert [r.id for r in outcome.rows] == [1, 5, 6, 7, 1234567890]
+
+
+def test_conflicts_are_listed_and_the_other_changes_apply():
+    rows = [
+        playground(1, rev=2),
+        playground(2, lat=60.18, status="deleted", rev=2),
+        playground(1234567890, lat=60.19),
+        playground(4, lat=60.20, rev=1),
+    ]
+
+    outcome = apply(
+        rows,
+        feature(1, "update", 1, {"name": "Myöhässä"}),
+        feature(2, "update", 2, {"name": "Poistettu"}),
+        feature(3, "delete", 1),
+        feature(1234567890, "add", 0, {"geometry": (24.97, 60.21)}),
+        feature(4, "update", 1, {"name": "Uusi nimi"}),
+    )
+
+    assert outcome.refused == [
+        "update 1: the edit started from rev 1, but the playground is at rev 2",
+        "update 2: the playground has been deleted",
+        "delete 3: there is no playground with this id",
+        "add 1234567890: the id is already in the data. Was the file applied before?",
+    ]
+    assert outcome.counts == {"update": 1}
+    assert [r.name for r in outcome.rows] == [
+        "Leikkipuisto 1",
+        "Leikkipuisto 2",
+        "Uusi nimi",
+        "Leikkipuisto 1234567890",
+    ]
+
+
+def test_the_changes_are_described_field_by_field():
+    outcome = apply(
+        [playground(1, rev=3, features=["slide"])],
+        feature(1, "update", 3, {"name": None, "supervised": False, "features": []}),
+        feature(1234567890, "add", 0, {"geometry": (24.95, 60.18), "features": ["swings"]}),
+    )
+
+    assert outcome.applied == [
+        "update 1: rev 3 -> 4\n"
+        + '    name: "Leikkipuisto 1" -> none\n'
+        + "    supervised: unknown -> no\n"
+        + "    features: slide -> none",
+        "add 1234567890\n    geometry: 24.95, 60.18\n    features: swings",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("[]", "not a Leikkipuistokartta changes file"),
+        ("{", "not JSON"),
+        (changes_file().replace('"version": 1', '"version": 2'), "update pg"),
+        (changes_file(feature(1, "move", 1)), "unknown op 'move'"),
+        (changes_file(feature(1, "update", -1, {"name": "A"})), "baseRev must be"),
+        (changes_file(feature(1, "update", 1)), "the update changes nothing"),
+        (changes_file(feature(1, "delete", 1, {"name": "A"})), "a delete sets no fields"),
+        (changes_file(feature(None, "update", 1, {"name": "A"})), "needs the playground's id"),
+        (changes_file(feature(5, "add", 0, {"geometry": (24.9, 60.1)})), "1,000,000,000 or more"),
+        (changes_file(feature(None, "add", 0, {"name": "A"})), "an add sets the geometry"),
+        (changes_file(feature(1, "update", 1, {"rev": 9})), "unknown field 'rev'"),
+        (changes_file(feature(1, "update", 1, {"name": 7})), "name can't be 7"),
+        (changes_file(feature(1, "update", 1, {"features": "slide"})), "features can't be"),
+        (
+            changes_file(
+                {**feature(1, "update", 1, {"geometry": (24.9, 60.1)}), "geometry": point(25, 61)}
+            ),
+            "the patch's geometry is not the feature's",
+        ),
+        (
+            changes_file(feature(1, "update", 1, {"name": "A"}), feature(1, "delete", 1)),
+            "playground 1 has 2 changes",
+        ),
+    ],
+)
+def test_a_file_that_cant_be_applied_is_refused(text, message):
+    with pytest.raises(changes.ChangesError, match=message):
+        changes.read_changes(text)
+
+
+# The command.
+
+
+@pytest.fixture
+def data(tmp_path, municipalities):
+    schema.write_municipalities(municipalities, 2026, "test", tmp_path / schema.MUNICIPALITIES)
+    schema.write_playgrounds(
+        [playground(1, rev=2), playground(2, lat=60.18, rev=1)], tmp_path / schema.PLAYGROUNDS
+    )
+    return tmp_path
+
+
+def run(data: Path, *features: dict, dry_run: bool = False) -> int:
+    path = data / "playgrounder-changes-2026-12-10.json"
+    path.write_text(changes_file(*features), encoding="utf-8")
+    args = type("Args", (), {"file": path, "data": data, "dry_run": dry_run})
+    return changes.run(args)
+
+
+def test_run_writes_the_changes(data, capsys):
+    status = run(data, feature(2, "update", 1, {"name": "Uusi nimi"}))
+
+    assert status == 0
+    assert "1 of 1 changes apply: 0 added, 1 updated, 0 deleted." in capsys.readouterr().out
+    rows = schema.read_playgrounds(data / schema.PLAYGROUNDS)
+    assert [(r.name, r.rev) for r in rows] == [("Leikkipuisto 1", 2), ("Uusi nimi", 2)]
+
+
+def test_a_dry_run_writes_nothing(data, capsys):
+    before = (data / schema.PLAYGROUNDS).read_bytes()
+
+    status = run(data, feature(2, "update", 1, {"name": "Uusi nimi"}), dry_run=True)
+
+    out = capsys.readouterr().out
+    assert status == 0
+    assert 'name: "Leikkipuisto 2" -> "Uusi nimi"' in out
+    assert "Dry run: nothing was written." in out
+    assert (data / schema.PLAYGROUNDS).read_bytes() == before
+
+
+def test_run_applies_the_rest_and_fails_when_a_change_conflicts(data, capsys):
+    status = run(
+        data,
+        feature(1, "update", 1, {"name": "Myöhässä"}),
+        feature(2, "delete", 1),
+    )
+
+    assert status == 1
+    assert "Not applied (1):\n  update 1: the edit started from rev 1" in capsys.readouterr().out
+    rows = schema.read_playgrounds(data / schema.PLAYGROUNDS)
+    assert [r.status for r in rows] == ["active", "deleted"]
+
+
+def test_run_writes_nothing_when_the_result_is_invalid(data, capsys):
+    before = (data / schema.PLAYGROUNDS).read_bytes()
+
+    # Moved into Sweden, and a name with a space at the end.
+    status = run(
+        data,
+        feature(1, "update", 2, {"geometry": (18.07, 59.33)}),
+        feature(2, "update", 1, {"name": "B "}),
+    )
+
+    out = capsys.readouterr().out
+    assert status == 1
+    assert "would not pass pg validate, so nothing was written" in out
+    assert "outside Finland's bounding box" in out
+    assert "blank or has surrounding spaces" in out
+    assert (data / schema.PLAYGROUNDS).read_bytes() == before
+
+
+def test_run_refuses_a_file_it_cant_read(data, capsys):
+    path = data / "changes.json"
+    path.write_text("not json", encoding="utf-8")
+
+    status = changes.run(type("Args", (), {"file": path, "data": data, "dry_run": False}))
+
+    assert status == 1
+    assert capsys.readouterr().out.startswith("pg apply-changes: the file is not JSON")
