@@ -259,4 +259,52 @@ describe('the local store', () => {
     expect(await stored(1)).toMatchObject({ dates: ['2026-06-01'], rating: 4 });
     expect(await stored(2)).toMatchObject({ dates: ['2026-06-01', '2026-06-08'] });
   });
+
+  it('imports a backup, keeping the newer copy of each visit', async () => {
+    await store(
+      { playgroundId: 1, dates: ['2026-01-01'], updatedAt: T1 },
+      { playgroundId: 2, dates: ['2026-01-01'], rating: 5, updatedAt: T3 },
+    );
+    await local.loadLocal();
+    // Another tab removes visit 1 after this one loaded it, and this tab hasn't heard yet.
+    await store(tombstone(1, T3));
+    const otherTab = new BroadcastChannel('playgrounder-visits');
+    const heard: Visit[] = [];
+    otherTab.addEventListener('message', (event: MessageEvent<Visit>) => heard.push(event.data));
+
+    await local.importVisits([
+      { playgroundId: 1, dates: ['2026-01-01', '2026-01-08'], updatedAt: T2 },
+      { playgroundId: 2, dates: ['2026-01-01'], rating: 1, updatedAt: T2 },
+      { playgroundId: 3, dates: ['2026-02-01'], updatedAt: T2 },
+    ]);
+
+    // The stored removal is newer than the backup's visit, and so is this browser's rating.
+    expect(await stored(1)).toEqual(tombstone(1, T3));
+    expect(await stored(2)).toMatchObject({ rating: 5 });
+    expect(await stored(3)).toMatchObject({ dates: ['2026-02-01'] });
+    // The tab shows the same.
+    expect(state.visits.value.get(1)).toEqual(tombstone(1, T3));
+    expect(state.visits.value.get(2)).toMatchObject({ rating: 5 });
+    expect(state.visits.value.get(3)).toMatchObject({ dates: ['2026-02-01'] });
+    // Other tabs hear of what was stored.
+    await vi.waitFor(() => expect(heard.map((v) => v.playgroundId)).toEqual([3]));
+  });
+
+  it('loads the time of the last backup and keeps the newest', async () => {
+    const db = await openDatabase();
+    await db.put('settings', T2, 'lastBackupAt');
+    db.close();
+
+    await local.loadLocal();
+    expect(state.lastBackupAt.value).toBe(T2);
+
+    await local.setLastBackup(T3);
+    await local.loadLocal();
+    expect(state.lastBackupAt.value).toBe(T3);
+
+    await start();
+    state.lastBackupAt.value = '2027-01-01T00:00:00.000Z';
+    await local.loadLocal();
+    expect(state.lastBackupAt.value).toBe('2027-01-01T00:00:00.000Z');
+  });
 });

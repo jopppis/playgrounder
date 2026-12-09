@@ -13,6 +13,8 @@ const countFi = (n: number) => `${formatNumber(n)} ${n === 1 ? 'leikkipaikka' : 
 const starsFi = (n: number) => (n === 1 ? '1 tähti' : `${n} tähteä`);
 const countEn = (n: number) => `${formatNumber(n)} ${n === 1 ? 'playground' : 'playgrounds'}`;
 const starsEn = (n: number) => (n === 1 ? '1 star' : `${n} stars`);
+const visitsFi = (n: number) => (n === 1 ? '1 vierailu' : `${formatNumber(n)} vierailua`);
+const visitsEn = (n: number) => (n === 1 ? '1 visit' : `${formatNumber(n)} visits`);
 
 const fi = {
   loadFailed: 'Kartan tietoja ei saatu ladattua. Yritä myöhemmin uudelleen.',
@@ -108,6 +110,35 @@ const fi = {
   'map.google': 'Näytä Google Mapsissa',
   'map.search': 'Hae Google Mapsista',
   'map.osm': 'Näytä OpenStreetMapissa',
+
+  myData: 'Omat tiedot',
+  savedHere:
+    'Vierailusi, arviosi ja muistiinpanosi ovat tallessa vain tässä selaimessa. Varmuuskopiolla voit siirtää ne toiseen selaimeen tai palauttaa ne, jos selaimen tiedot poistetaan.',
+  // Viimeisin varmuuskopio tehtiin eilen.
+  lastBackup: (days: number) => `Viimeisin varmuuskopio tehtiin ${daysAgo(days)}.`,
+  noBackup: 'Et ole vielä tehnyt varmuuskopiota.',
+  unsaved: (n: number) =>
+    n === 1
+      ? '1 muutos ei ole varmuuskopiossa.'
+      : `${formatNumber(n)} muutosta ei ole varmuuskopiossa.`,
+  exportBackup: 'Vie varmuuskopio',
+  importBackup: 'Tuo varmuuskopio',
+  importTitle: 'Tuodaanko varmuuskopio?',
+  backupMade: (day: string, n: number) =>
+    `Varmuuskopio on tehty ${formatDate(day)}, ja siinä on ${visitsFi(n)}.`,
+  importAdded: (n: number) => (n === 1 ? '1 uusi vierailu' : `${formatNumber(n)} uutta vierailua`),
+  importUpdated: (n: number) => `${visitsFi(n)} päivittyy`,
+  importRemoved: (n: number) => `${visitsFi(n)} poistuu`,
+  importKept: (n: number) =>
+    n === 1
+      ? '1 vierailu on tässä selaimessa uudempi, ja se säilyy.'
+      : `${formatNumber(n)} vierailua on tässä selaimessa uudempia, ja ne säilyvät.`,
+  importNothing: 'Tuonti ei muuta tämän selaimen tietoja.',
+  import: 'Tuo',
+  imported: 'Varmuuskopio tuotiin.',
+  importInvalid: 'Tiedosto ei ole Leikkipuistokartan varmuuskopio, tai se on vioittunut.',
+  importNewer:
+    'Varmuuskopio on tehty Leikkipuistokartan uudemmalla versiolla. Lataa sivu uudelleen ja tuo se sitten.',
 };
 
 type Strings = typeof fi;
@@ -202,6 +233,31 @@ const en: Strings = {
   'map.google': 'Show in Google Maps',
   'map.search': 'Search Google Maps',
   'map.osm': 'Show in OpenStreetMap',
+
+  myData: 'Your data',
+  savedHere:
+    'Your visits, ratings and notes are saved in this browser only. With a backup you can move them to another browser, or get them back if the browser’s data is deleted.',
+  lastBackup: (days) => `Your last backup was ${daysAgo(days)}.`,
+  noBackup: 'You haven’t made a backup yet.',
+  unsaved: (n) =>
+    n === 1 ? '1 change is not in a backup.' : `${formatNumber(n)} changes are not in a backup.`,
+  exportBackup: 'Export backup',
+  importBackup: 'Import backup',
+  importTitle: 'Import the backup?',
+  backupMade: (day, n) => `The backup was made on ${formatDate(day)} and has ${visitsEn(n)}.`,
+  importAdded: (n) => (n === 1 ? '1 new visit' : `${formatNumber(n)} new visits`),
+  importUpdated: (n) => `${visitsEn(n)} ${n === 1 ? 'is' : 'are'} updated`,
+  importRemoved: (n) => `${visitsEn(n)} ${n === 1 ? 'is' : 'are'} removed`,
+  importKept: (n) =>
+    n === 1
+      ? '1 visit is newer in this browser and is kept.'
+      : `${formatNumber(n)} visits are newer in this browser and are kept.`,
+  importNothing: 'Importing changes nothing in this browser.',
+  import: 'Import',
+  imported: 'The backup was imported.',
+  importInvalid: 'The file is not a Leikkipuistokartta backup, or it is damaged.',
+  importNewer:
+    'The backup was made with a newer version of Leikkipuistokartta. Reload the page, then import it.',
 };
 
 // MapLibre's own controls. It falls back to its English strings for keys left out.
@@ -232,6 +288,11 @@ export function formatDate(day: string): string {
     dateStyle: 'medium',
     timeZone: 'UTC',
   });
+}
+
+/** 0 as today, 1 as yesterday and 41 as 41 days ago. */
+function daysAgo(days: number): string {
+  return new Intl.RelativeTimeFormat(LOCALES[lang], { numeric: 'auto' }).format(-days, 'day');
 }
 
 function formatNumber(n: number): string {

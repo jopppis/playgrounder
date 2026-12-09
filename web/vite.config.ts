@@ -18,13 +18,20 @@ const stagingProxy = Object.fromEntries(
 export default defineConfig({
   plugins: [preact()],
   build: {
-    // MapLibre is one chunk of about 1 MB. scripts/check-size.ts budgets the app's own code.
+    // The map libraries are one chunk of about 1 MB. scripts/check-size.ts budgets the rest.
     chunkSizeWarningLimit: 1200,
     rolldownOptions: {
       output: {
-        // scripts/check-size.ts leaves out chunks whose names start with "maplibre".
+        // scripts/check-size.ts leaves out chunks whose names start with "maplibre". This one
+        // holds MapLibre and the base map's libraries: pmtiles, its fallback gzip decoder
+        // fflate, and @protomaps/basemaps.
         codeSplitting: {
-          groups: [{ name: 'maplibre', test: /[\\/]node_modules[\\/]maplibre-gl[\\/]/ }],
+          groups: [
+            {
+              name: 'maplibre',
+              test: /[\\/]node_modules[\\/](maplibre-gl|pmtiles|fflate|@protomaps[\\/]basemaps)[\\/]/,
+            },
+          ],
         },
       },
     },

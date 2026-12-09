@@ -1,6 +1,7 @@
 // Fails when the app's own JavaScript in dist/assets exceeds the gzipped budget.
-// MapLibre is excluded: it is one large, unavoidable dependency, so the build must
-// put it in its own chunk whose file name starts with "maplibre".
+// The map libraries are excluded: MapLibre, pmtiles and @protomaps/basemaps. They are
+// large and unavoidable, so the build puts them in one chunk whose file name starts with
+// "maplibre" (vite.config.ts).
 import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
@@ -14,7 +15,7 @@ for (const file of files) {
   total += size;
   console.log(`${kb(size)}  ${file}`);
 }
-console.log(`${kb(total)}  total (gzip, MapLibre excluded), budget ${budgetKb} KB`);
+console.log(`${kb(total)}  total (gzip, map libraries excluded), budget ${budgetKb} KB`);
 
 if (total > budgetKb * 1024) {
   console.error(`App JS is over the ${budgetKb} KB budget.`);

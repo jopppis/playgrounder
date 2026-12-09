@@ -20,6 +20,9 @@ export const playgroundsById = computed(
 /** The user's visits by playground id, tombstones included. src/store/local.ts fills it. */
 export const visits = signal<ReadonlyMap<number, Visit>>(new Map());
 
+/** When the user last exported a backup, or undefined before the first one. */
+export const lastBackupAt = signal<string | undefined>(undefined);
+
 /** The ids of the playgrounds the user has visited. */
 export const visitedIds = computed<ReadonlySet<number>>(
   () => new Set([...visits.value.values()].filter(isVisited).map((v) => v.playgroundId)),

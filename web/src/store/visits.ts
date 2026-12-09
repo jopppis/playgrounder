@@ -69,13 +69,18 @@ export function withRating(
 /** The longest note, counted as the note field's maxlength counts it. */
 export const NOTE_MAX_LENGTH = 1000;
 
+/** A note as the app stores it: trimmed and cut to NOTE_MAX_LENGTH. Blank means none. */
+export function cleanNote(note: string): string {
+  return note.trim().slice(0, NOTE_MAX_LENGTH).trimEnd();
+}
+
 /** The visit with a note, cut to NOTE_MAX_LENGTH, or without one when the note is blank. */
 export function withNote(
   visit: Visit | undefined,
   note: string,
   updatedAt: string,
 ): Visit | undefined {
-  const trimmed = note.trim().slice(0, NOTE_MAX_LENGTH).trimEnd();
+  const trimmed = cleanNote(note);
   if (!isVisited(visit) || (visit?.note ?? '') === trimmed) return undefined;
   const { note: _, ...rest } = visit as Visit;
   return trimmed ? { ...rest, note: trimmed, updatedAt } : { ...rest, updatedAt };

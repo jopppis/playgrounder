@@ -195,11 +195,21 @@ The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and i
 ```
 
 - Times are ISO 8601 in UTC with milliseconds.
+- `visits` are sorted by `playgroundId`.
 - `dates` are the days of the visits in Finnish time, sorted, without repeats. A visit has at least one: the app removes the last day only with the visit.
 - `rating` (1–5) and `note` are left out when not set. The app trims the note and keeps it to 1,000 characters.
 - A removed visit stays as a tombstone, `{ "playgroundId": 9, "dates": [], "updatedAt": "…", "deleted": true }`, so a merge removes it from the other copy too.
-- Import merges record by record and keeps the one with the newer `updatedAt`.
-- Step 22 defines `edits` and `settings`.
+- `edits` is empty until plan step 23 defines them.
+- `settings` is empty. The filters, the base map and the map view belong to the browser, and import leaves them as they are.
+- `version` goes up only for a change that older versions of the app can't read. The app refuses a file with a newer version and asks the user to reload the page.
+
+Import (`web/src/store/backup.ts`):
+
+- Checks the whole file first. Anything wrong, such as a day that doesn't exist or a rating of 6, refuses all of it, so an import never takes part of a damaged file. Members it doesn't know are ignored.
+- Stores the visits as the app writes them: times in the format above, dates sorted without repeats, notes trimmed and cut. A file that lists a playground twice keeps the newer record.
+- Shows what would change before it does: new visits, updated ones, removed ones, and the ones this browser has newer.
+- Merges record by record and keeps the one with the newer `updatedAt`. It compares with the stored record, which another tab may have changed.
+- Into a browser with no visits of its own, it sets `lastBackupAt` to the file's `exportedAt` (or to now, if that is later), because the file then holds everything the browser does.
 
 ## Browser storage
 
@@ -209,7 +219,7 @@ The app keeps the user's own data in the browser's IndexedDB, in a database call
 | ---------- | ---------------- | ------- |
 | `visits`   | `playgroundId`   | One per playground, as in the backup file, tombstones included. |
 | `edits`    | `id`             | Changes to the playground data made in the browser, with an index on `playgroundId`. Plan step 23 defines them. |
-| `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view), `filters` (the map's filters, see `web/src/sidebar/filters.ts`) and `lastBackupAt`. |
+| `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view), `filters` (the map's filters, see `web/src/sidebar/filters.ts`) and `lastBackupAt` (when the user last exported a backup). |
 
 - Every change to the schema is a migration added to the end of `MIGRATIONS`, which takes the database up one version. A migration that has shipped is never changed, because browsers that ran it don't run it again.
 - When a newer version of the app needs to migrate, tabs running an older one close the database and reload.

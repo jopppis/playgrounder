@@ -5,7 +5,7 @@
 // Other tabs of the app get each change too.
 
 import { signal } from '@preact/signals';
-import { visits } from '../state';
+import { lastBackupAt, visits } from '../state';
 import { type Database, openDatabase, type Settings } from './db';
 import {
   newer,
@@ -25,9 +25,12 @@ let database: Promise<Database> | undefined;
 let persistAsked = false;
 const channel =
   typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-visits') : undefined;
-channel?.addEventListener('message', (event: MessageEvent<Visit>) => takeVisit(event.data));
+channel?.addEventListener('message', (event: MessageEvent<Visit>) => takeVisits([event.data]));
 
-/** Loads the visits into the app state and returns the saved settings. */
+/**
+ * Loads the visits and the time of the last backup into the app state, and returns the saved
+ * settings.
+ */
 export async function loadLocal(): Promise<Settings> {
   try {
     const [saved, keys, values] = await withDatabase((db) =>
@@ -39,8 +42,13 @@ export async function loadLocal(): Promise<Settings> {
       loaded.set(visit.playgroundId, newer(loaded.get(visit.playgroundId), visit));
     }
     visits.value = loaded;
+    const settings = Object.fromEntries(keys.map((key, i) => [key, values[i]])) as Settings;
+    const backedUp = settings.lastBackupAt;
+    if (typeof backedUp === 'string' && backedUp > (lastBackupAt.peek() ?? '')) {
+      lastBackupAt.value = backedUp;
+    }
     storage.value = 'ready';
-    return Object.fromEntries(keys.map((key, i) => [key, values[i]])) as Settings;
+    return settings;
   } catch (error) {
     console.error(error);
     storage.value = 'failed';
@@ -74,6 +82,49 @@ export function setNote(playgroundId: number, note: string): Promise<void> {
   return changeVisit(playgroundId, (visit) => withNote(visit, note, now()));
 }
 
+/**
+ * Imports visits from a backup. For each playground, the newer of the two copies stays. The
+ * write compares with the stored records, which another tab may have changed since this one
+ * loaded them.
+ */
+export async function importVisits(incoming: readonly Visit[]): Promise<void> {
+  const own = visits.peek();
+  takeVisits(incoming);
+  try {
+    const [kept, written] = await withDatabase(async (db) => {
+      const transaction = db.transaction('visits', 'readwrite');
+      const kept: Visit[] = [];
+      const written: Visit[] = [];
+      await Promise.all([
+        ...incoming.map(async (visit) => {
+          const stored = await transaction.store.get(visit.playgroundId);
+          // With nothing stored, this tab's copy is one an earlier write failed to store.
+          const newest = newer(stored ?? own.get(visit.playgroundId), visit);
+          kept.push(newest);
+          if (newest === stored) return;
+          written.push(newest);
+          await transaction.store.put(newest);
+        }),
+        transaction.done,
+      ]);
+      return [kept, written];
+    });
+    // A stored copy newer than the backup's, such as one another tab wrote, shows instead.
+    takeVisits(kept);
+    for (const visit of written) channel?.postMessage(visit);
+    if (storage.peek() === 'failed') await loadLocal();
+  } catch (error) {
+    console.error(error);
+    storage.value = 'failed';
+  }
+}
+
+/** Records that the user's data is in a backup made at this time. */
+export function setLastBackup(at: string): Promise<void> {
+  lastBackupAt.value = at;
+  return saveSetting('lastBackupAt', at);
+}
+
 export async function saveSetting<K extends keyof Settings>(
   key: K,
   value: Settings[K],
@@ -98,7 +149,7 @@ async function changeVisit(
 ): Promise<void> {
   const own = visits.peek().get(playgroundId);
   const shown = change(own);
-  if (shown) takeVisit(shown);
+  if (shown) takeVisits([shown]);
   try {
     const [changed, stored] = await withDatabase(async (db) => {
       const transaction = db.transaction('visits', 'readwrite');
@@ -108,7 +159,7 @@ async function changeVisit(
       return [changed, stored] as const;
     });
     if (changed) {
-      takeVisit(changed);
+      takeVisits([changed]);
       channel?.postMessage(changed);
     } else if (shown && stored) {
       // The stored copy had nothing to change, such as a visit another tab removed: show it
@@ -123,12 +174,17 @@ async function changeVisit(
   }
 }
 
-/** Puts a visit into the app state, unless the state has a newer copy. */
-function takeVisit(visit: Visit): void {
-  const current = visits.peek().get(visit.playgroundId);
-  if (newer(current, visit) === visit) {
-    visits.value = new Map(visits.peek()).set(visit.playgroundId, visit);
+/** Puts visits into the app state, except where the state has a newer copy. */
+function takeVisits(list: readonly Visit[]): void {
+  let next: Map<number, Visit> | undefined;
+  for (const visit of list) {
+    const current = (next ?? visits.peek()).get(visit.playgroundId);
+    if (newer(current, visit) === visit) {
+      next ??= new Map(visits.peek());
+      next.set(visit.playgroundId, visit);
+    }
   }
+  if (next) visits.value = next;
 }
 
 /** Runs fn with the database. After a failure, the next call opens the database again. */

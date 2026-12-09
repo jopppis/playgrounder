@@ -1,0 +1,55 @@
+import { readFile } from 'node:fs/promises';
+import { details, expect, sidebar, storedVisit, test, today } from './fixtures.ts';
+
+test('a backup brings visits and ratings back', async ({ page }) => {
+  await page.goto('/#p=3');
+  const panel = details(page);
+  await panel.getByRole('checkbox', { name: 'Vierailtu' }).check();
+  await panel.getByRole('radio', { name: '4 tähteä' }).check();
+  await expect.poll(() => storedVisit(page, 3)).toMatchObject({ rating: 4 });
+  await panel.getByRole('button', { name: 'Sulje' }).click();
+
+  const myData = sidebar(page).getByRole('region', { name: 'Omat tiedot' });
+  await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeVisible();
+  const downloading = page.waitForEvent('download');
+  await myData.getByRole('button', { name: 'Vie varmuuskopio' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(`playgrounder-backup-${today()}.json`);
+  const path = await download.path();
+  expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({
+    format: 'playgrounder-backup',
+    version: 1,
+    visits: [{ playgroundId: 3, dates: [today()], rating: 4 }],
+  });
+  await expect(myData.getByText('Viimeisin varmuuskopio tehtiin tänään.')).toBeVisible();
+
+  // The browser clears the site's data.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Storage.clearDataForOrigin', {
+    origin: new URL(page.url()).origin,
+    storageTypes: 'indexeddb',
+  });
+  // The closed playground leaves the URL after a pause. Reloading before that would open it.
+  await expect(page).not.toHaveURL(/p=3/);
+  await page.reload();
+  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await expect(myData.getByRole('button', { name: 'Vie varmuuskopio' })).toBeHidden();
+
+  const choosing = page.waitForEvent('filechooser');
+  await myData.getByRole('button', { name: 'Tuo varmuuskopio' }).click();
+  await (await choosing).setFiles(path);
+  const dialog = page.getByRole('dialog', { name: 'Tuodaanko varmuuskopio?' });
+  await expect(dialog.getByText('1 uusi vierailu')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Tuo', exact: true }).click();
+
+  await expect(myData.getByText('Varmuuskopio tuotiin.')).toBeVisible();
+  await expect(sidebar(page).getByText('1 / 3')).toBeVisible();
+  // The browser held nothing else, so the file counts as its backup.
+  await expect(myData.getByText('Viimeisin varmuuskopio tehtiin tänään.')).toBeVisible();
+  await expect.poll(() => storedVisit(page, 3)).toMatchObject({ rating: 4 });
+
+  await page.goto('/#p=3');
+  await page.reload();
+  await expect(panel.getByRole('checkbox', { name: 'Vierailtu' })).toBeChecked();
+  await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
+});

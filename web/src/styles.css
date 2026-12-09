@@ -715,6 +715,26 @@ main {
   font-weight: normal;
 }
 
+/* The user's own data, and the reminder to back it up. */
+
+.panel :is(.my-data, .reminder) > :not(h2) + * {
+  margin-top: 0.75rem;
+}
+
+.reminder p {
+  font-weight: 600;
+}
+
+.my-data .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.confirm :is(p, ul) + :is(p, ul) {
+  margin-top: 0.75rem;
+}
+
 @media (forced-colors: active) {
   .progress progress {
     border: 1px solid CanvasText;

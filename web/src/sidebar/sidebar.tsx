@@ -12,6 +12,7 @@ import { Icon } from '../icon';
 import { filters, goTo, playgrounds, selectedId, shown, sidebarOpen, wide } from '../state';
 import { FilterSection } from './filter-section';
 import { isFiltered } from './filters';
+import { BackupReminder, MyDataSection } from './my-data';
 import { firstResult, query, SearchResults } from './search-results';
 import { MunicipalitySection, VisitedSection, YearSection } from './stats-sections';
 
@@ -27,9 +28,11 @@ export function Sidebar({ failed }: { failed: boolean }) {
     wasOpen.current = open;
   }, [open]);
 
-  // Escape clears the search, or closes the sidebar where it covers the map.
+  // Escape clears the search, or closes the sidebar where it covers the map. In a dialog, it
+  // closes only the dialog.
   const onKeyDown = (event: TargetedKeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const inDialog = event.target instanceof Element && event.target.closest('dialog');
+    if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
     if (query.value) query.value = '';
     else if (!wide.value) closeSidebar();
     else return;
@@ -53,16 +56,23 @@ export function Sidebar({ failed }: { failed: boolean }) {
         </button>
       </div>
       <SearchField />
-      {!data ? (
-        !failed && <p role="status">{t('loading')}</p>
-      ) : query.value.trim() ? (
+      {data && query.value.trim() ? (
         <SearchResults data={data} />
       ) : (
         <>
-          <VisitedSection data={data} />
-          <FilterSection data={data} />
-          <MunicipalitySection data={data} />
-          <YearSection />
+          <BackupReminder />
+          {data ? (
+            <>
+              <VisitedSection data={data} />
+              <FilterSection data={data} />
+              <MunicipalitySection data={data} />
+              <YearSection />
+            </>
+          ) : (
+            !failed && <p role="status">{t('loading')}</p>
+          )}
+          {/* Also when the playgrounds failed to load: the user's data is still here. */}
+          <MyDataSection />
         </>
       )}
     </aside>

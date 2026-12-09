@@ -35,7 +35,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and
 
 ## Rules
 
-- Keep dependencies few. The plan lists the intended ones (decision 4). App JS has a 40 KB gzip budget, not counting MapLibre.
+- Keep dependencies few. The plan lists the intended ones (decision 4). App JS has a 40 KB gzip budget, not counting the map libraries (MapLibre, pmtiles and `@protomaps/basemaps`).
 - Prefer European providers.
 - Never overwrite a published PMTiles file in place. Upload it under a new dated name.
 - Pin every GitHub Action to a full commit SHA, with its exact version in a comment, such as `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. Renovate updates both.
