@@ -11,6 +11,7 @@ import {
   type StoreNames,
 } from 'idb';
 import type { View } from '../hash';
+import type { Lang } from '../i18n';
 import type { Base } from '../map/style';
 import type { Filters } from '../sidebar/filters';
 import type { Edit } from './edits';
@@ -27,6 +28,10 @@ export interface Settings {
   filters?: Filters;
   /** When the user last exported a backup (plan step 22). */
   lastBackupAt?: string;
+  /** The UI language the user chose. Without it, the browser's language. */
+  language?: Lang;
+  /** Whether the user hid the hint to add the app to the Home Screen of an iPhone or iPad. */
+  installHintHidden?: boolean;
 }
 
 export interface Schema extends DBSchema {

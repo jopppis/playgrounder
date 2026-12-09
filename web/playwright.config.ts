@@ -10,6 +10,11 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'retain-on-failure',
+    // The app starts in the browser's language. The tests read the Finnish strings.
+    locale: 'fi-FI',
+    // Routes don't see what a service worker fetches, so the tests that serve their own data
+    // block it. offline.spec.ts allows it.
+    serviceWorkers: 'block',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

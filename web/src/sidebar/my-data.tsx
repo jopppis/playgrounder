@@ -21,6 +21,7 @@ import {
 import { isSettled } from '../store/edits';
 import { clearLocal, importBackup, setLastBackup, storage } from '../store/local';
 import { isVisited, today } from '../store/visits';
+import { InstallNote } from './install-hint';
 
 const backup = computed(() =>
   backupState(visits.value.values(), edits.value.values(), lastBackupAt.value, new Date()),
@@ -59,6 +60,7 @@ export function MyDataSection() {
     <section class="my-data" aria-labelledby="my-data-title">
       <h2 id="my-data-title">{t('myData')}</h2>
       <p>{t('savedHere')}</p>
+      <InstallNote />
       {any && (
         <p>
           {last === undefined ? t('noBackup') : t('lastBackup')(daysSince(last, new Date()))}

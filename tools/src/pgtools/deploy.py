@@ -2,8 +2,9 @@
 
 1. Uploads the files in assets/ that storage doesn't hold yet. Their names carry a hash of
    their content, so a stored file with the same name is the same file.
-2. Uploads the other files, such as icons, and index.html last. A visitor never gets an
-   index.html that names assets which aren't there yet.
+2. Uploads the other files, such as icons and the service worker, and index.html last. A
+   visitor never gets an index.html or a service worker that names assets which aren't
+   there yet.
 3. Deletes files in /assets/ that are older than 7 days and not in this build. A visitor
    with an older index.html still open keeps working for a week.
 

@@ -4,13 +4,14 @@ import { useEffect, useState } from 'preact/hooks';
 import { loadPlaygrounds } from './data';
 import { Details } from './details/details';
 import type { View } from './hash';
-import { t } from './i18n';
+import { isLang, lang, t } from './i18n';
 import { Icon } from './icon';
 import { loadManifest, type Manifest } from './manifest';
 import { BaseSwitcher } from './map/base-switcher';
 import { MapView } from './map/map-view';
 import { setFilters } from './sidebar/filter-section';
 import { dropEmptyMunicipality, readFilters } from './sidebar/filters';
+import { installHintHidden } from './sidebar/install-hint';
 import { Sidebar, SidebarButton } from './sidebar/sidebar';
 import { base, edits, filters, master, placing, sidebarCovers } from './state';
 import type { Settings } from './store/db';
@@ -20,6 +21,8 @@ import { dropSettledEdits, loadLocal, storage } from './store/local';
 const SETTINGS_WAIT_MS = 1000;
 
 export function App() {
+  // The UI shows once the settings are known, so that it starts in the chosen language.
+  const [ready, setReady] = useState(false);
   const [start, setStart] = useState<{ manifest: Manifest; view?: View }>();
   const [failed, setFailed] = useState(false);
 
@@ -28,7 +31,12 @@ export function App() {
     const settings = Promise.race([
       loadLocal(),
       new Promise<Settings>((resolve) => setTimeout(() => resolve({}), SETTINGS_WAIT_MS)),
-    ]);
+    ]).then((saved) => {
+      if (isLang(saved.language)) lang.value = saved.language;
+      if (saved.installHintHidden === true) installHintHidden.value = true;
+      setReady(true);
+      return saved;
+    });
     Promise.all([loadManifest(), settings])
       .then(async ([manifest, saved]) => {
         if (saved.base) base.value = saved.base;
@@ -57,6 +65,8 @@ export function App() {
     }
   });
 
+  if (!ready) return null;
+
   // The sidebar and the details panel take their space from the map: beside it on a wide
   // screen, where the details take the sidebar's place. On a phone the details go below the
   // map and the sidebar covers it.
@@ -64,7 +74,9 @@ export function App() {
     <main>
       <Sidebar failed={failed} />
       <div class="map-area" inert={sidebarCovers.value}>
-        {start && <MapView manifest={start.manifest} savedView={start.view} />}
+        {/* A new map for another language: its labels and controls take the language as the
+            map starts. It starts where the URL says the map is. */}
+        {start && <MapView key={lang.value} manifest={start.manifest} savedView={start.view} />}
         {/* Its tip is at the map's centre, where a playground being placed goes. */}
         {placing.value && (
           <div class="pin">

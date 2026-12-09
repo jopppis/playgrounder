@@ -1,5 +1,7 @@
 import { Agent } from 'node:https';
+import { fileURLToPath } from 'node:url';
 import preact from '@preact/preset-vite';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 // The dev server takes the data and base map from staging, so the app runs on real files.
@@ -15,8 +17,35 @@ const stagingProxy = Object.fromEntries(
   ]),
 );
 
+/**
+ * Builds the service worker, sw/sw.ts, as /sw.js, with the paths of the build's assets in place
+ * of __ASSETS__. Its name has no hash: the browser looks for a new version at that address.
+ */
+function serviceWorker(): Plugin {
+  const fileName = 'sw.js';
+  return {
+    name: 'playgrounder-service-worker',
+    apply: 'build',
+    buildStart() {
+      const id = fileURLToPath(new URL('sw/sw.ts', import.meta.url));
+      this.emitFile({ type: 'chunk', id, fileName });
+    },
+    generateBundle(_options, bundle) {
+      const sw = bundle[fileName];
+      if (sw?.type !== 'chunk' || sw.code.split('__ASSETS__').length !== 2) {
+        this.error(`${fileName} must be one chunk that names __ASSETS__ once`);
+      }
+      const assets = Object.keys(bundle)
+        .filter((name) => name.startsWith('assets/'))
+        .map((name) => `/${name}`)
+        .sort();
+      sw.code = sw.code.replace('__ASSETS__', JSON.stringify(assets));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [preact()],
+  plugins: [preact(), serviceWorker()],
   build: {
     // The map libraries are one chunk of about 1 MB. scripts/check-size.ts budgets the rest.
     chunkSizeWarningLimit: 1200,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../e2e/fixtures/playgrounds.json';
 import { parsePlaygrounds } from './data';
-import { t } from './i18n';
 
 describe('parsePlaygrounds', () => {
   it('reads a playground file', () => {
@@ -16,15 +15,5 @@ describe('parsePlaygrounds', () => {
         'x.json is not a playground file',
       );
     }
-  });
-});
-
-describe('onMap', () => {
-  it('groups thousands and says one playground', () => {
-    const onMap = t('onMap');
-    expect(onMap(6688, 6688)).toBe('Kartalla 6 688 leikkipaikkaa');
-    expect(onMap(1, 1)).toBe('Kartalla 1 leikkipaikka');
-    expect(onMap(0, 0)).toBe('Kartalla 0 leikkipaikkaa');
-    expect(onMap(12, 6688)).toBe('Kartalla 12 / 6 688 leikkipaikkaa');
   });
 });

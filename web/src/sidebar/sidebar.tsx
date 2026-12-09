@@ -7,7 +7,7 @@
 import { Menu, Search, X } from 'lucide';
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { t } from '../i18n';
+import { type Lang, lang, t } from '../i18n';
 import { Icon } from '../icon';
 import {
   filters,
@@ -19,9 +19,11 @@ import {
   sidebarOpen,
   wide,
 } from '../state';
+import { saveSetting } from '../store/local';
 import { EditsSection } from './edits-section';
 import { FilterSection } from './filter-section';
 import { isFiltered } from './filters';
+import { InstallReminder } from './install-hint';
 import { BackupReminder, MyDataSection } from './my-data';
 import { firstResult, query, SearchResults } from './search-results';
 import { MunicipalitySection, VisitedSection, YearSection } from './stats-sections';
@@ -55,6 +57,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
         <h1 ref={heading} tabIndex={-1}>
           Leikkipuistokartta
         </h1>
+        <LanguageButton />
         <button
           type="button"
           class="icon-button"
@@ -70,6 +73,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
         <SearchResults data={data} />
       ) : (
         <>
+          <InstallReminder />
           <BackupReminder />
           {data ? (
             <>
@@ -87,6 +91,24 @@ export function Sidebar({ failed }: { failed: boolean }) {
         </>
       )}
     </aside>
+  );
+}
+
+/** Changes the language to the other one, and names it in that language. */
+function LanguageButton() {
+  const other: Lang = lang.value === 'fi' ? 'en' : 'fi';
+  return (
+    <button
+      type="button"
+      class="link-button language"
+      lang={other}
+      onClick={() => {
+        lang.value = other;
+        void saveSetting('language', other);
+      }}
+    >
+      {t('otherLanguage')}
+    </button>
   );
 }
 

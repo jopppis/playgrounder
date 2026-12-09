@@ -1,10 +1,33 @@
 // The UI's strings in Finnish and English. TypeScript checks that both have the same keys.
 // A string that depends on a number or a date is a function.
+//
+// t() reads the language signal, so a component that shows a string renders again when the
+// language changes.
+
+import { signal } from '@preact/signals';
 
 export type Lang = 'fi' | 'en';
 
-/** The UI language. Finnish until the language setting (plan step 24). */
-export const lang: Lang = 'fi';
+/**
+ * The language the browser prefers: the first of Finnish and English in its list, and English
+ * for a browser that lists neither.
+ */
+export function browserLang(languages: readonly string[]): Lang {
+  for (const tag of languages) {
+    const primary = tag.toLowerCase().split('-')[0];
+    if (primary === 'fi' || primary === 'en') return primary;
+  }
+  return 'en';
+}
+
+export function isLang(value: unknown): value is Lang {
+  return value === 'fi' || value === 'en';
+}
+
+/** The UI language. The user's choice is saved as the `language` setting. */
+export const lang = signal<Lang>(
+  browserLang(typeof navigator === 'object' ? navigator.languages : []),
+);
 
 /** The locale for numbers, dates and lists. British English writes dates day first. */
 const LOCALES: Record<Lang, string> = { fi: 'fi-FI', en: 'en-GB' };
@@ -23,6 +46,8 @@ const fi = {
   'base.aerial': 'Ilmakuva',
 
   sidebar: 'Haku, suodattimet ja tilastot',
+  // The button that changes the language, in the other language.
+  otherLanguage: 'In English',
   // Shown on the sidebar's button while filters hide playgrounds.
   showing: (shown: number, total: number) =>
     `Näkyvissä ${formatNumber(shown)} / ${formatNumber(total)}`,
@@ -197,6 +222,13 @@ const fi = {
   clearText:
     'Tämä poistaa tästä selaimesta kaikki vierailusi, arviosi, muistiinpanosi ja muutoksesi karttaan.',
   dataCleared: 'Tiedot poistettiin.',
+  // On an iPhone or iPad, until the user adds the app to the Home Screen.
+  installHint:
+    'Selain voi poistaa tietosi, jos et käytä Leikkipuistokarttaa viikkoon. Kun lisäät sen Koti-valikkoon, tiedot säilyvät.',
+  installHow: 'Valitse selaimen Jaa-valikosta Lisää Koti-valikkoon.',
+  installMove:
+    'Koti-valikosta avattu Leikkipuistokartta ei näe tämän selaimen tietoja. Siirrä ne varmuuskopiolla: vie se täällä ja tuo se siellä.',
+  hide: 'Piilota',
 };
 
 type Strings = typeof fi;
@@ -208,6 +240,7 @@ const en: Strings = {
   'base.aerial': 'Aerial',
 
   sidebar: 'Search, filters and statistics',
+  otherLanguage: 'Suomeksi',
   showing: (shown, total) => `Showing ${formatNumber(shown)} of ${formatNumber(total)}`,
   search: 'Search for a playground',
   searchPlaceholder: 'Search by name or municipality',
@@ -372,6 +405,12 @@ const en: Strings = {
   clearText:
     'This deletes all your visits, ratings, notes and changes to the map from this browser.',
   dataCleared: 'Your data was deleted.',
+  installHint:
+    'Your browser may delete your data if you don’t use Leikkipuistokartta for a week. Add it to your Home Screen to keep your data.',
+  installHow: 'In the browser’s Share menu, choose Add to Home Screen.',
+  installMove:
+    'Opened from the Home Screen, Leikkipuistokartta doesn’t see this browser’s data. Move it with a backup: export it here and import it there.',
+  hide: 'Hide',
 };
 
 // MapLibre's own controls. It falls back to its English strings for keys left out.
@@ -388,17 +427,17 @@ const STRINGS: Record<Lang, Strings> = { fi, en };
 const MAPLIBRE: Record<Lang, Record<string, string>> = { fi: maplibreFi, en: {} };
 
 export function t<K extends keyof Strings>(key: K): Strings[K] {
-  return STRINGS[lang][key];
+  return STRINGS[lang.value][key];
 }
 
 /** The `locale` option for MapLibre. */
 export function maplibreLocale(): Record<string, string> {
-  return MAPLIBRE[lang];
+  return MAPLIBRE[lang.value];
 }
 
 /** A day as YYYY-MM-DD, written as 3.6.2026 in Finnish and 3 Jun 2026 in English. */
 export function formatDate(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString(LOCALES[lang], {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(LOCALES[lang.value], {
     dateStyle: 'medium',
     timeZone: 'UTC',
   });
@@ -406,11 +445,11 @@ export function formatDate(day: string): string {
 
 /** 0 as today, 1 as yesterday and 41 as 41 days ago. */
 function daysAgo(days: number): string {
-  return new Intl.RelativeTimeFormat(LOCALES[lang], { numeric: 'auto' }).format(-days, 'day');
+  return new Intl.RelativeTimeFormat(LOCALES[lang.value], { numeric: 'auto' }).format(-days, 'day');
 }
 
 function formatNumber(n: number): string {
-  return n.toLocaleString(LOCALES[lang]);
+  return n.toLocaleString(LOCALES[lang.value]);
 }
 
 /** 23 / 6 688 */
@@ -419,5 +458,5 @@ function fraction(part: number, whole: number): string {
 }
 
 function formatList(items: string[]): string {
-  return new Intl.ListFormat(LOCALES[lang], { type: 'conjunction' }).format(items);
+  return new Intl.ListFormat(LOCALES[lang.value], { type: 'conjunction' }).format(items);
 }

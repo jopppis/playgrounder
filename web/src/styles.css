@@ -254,6 +254,12 @@ main {
   margin-top: 0.6rem;
 }
 
+/* Beside the close button, level with its middle. */
+.panel-head .language {
+  margin: 0.5rem 0 0 auto;
+  white-space: nowrap;
+}
+
 /* On a phone the sidebar covers the map, and the details panel is a sheet below it. */
 
 .sidebar {
@@ -822,7 +828,7 @@ main {
   margin-top: 0.75rem;
 }
 
-.reminder p {
+.reminder p:first-child {
   font-weight: 600;
 }
 

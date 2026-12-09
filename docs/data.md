@@ -200,7 +200,7 @@ The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and i
 - `rating` (1–5) and `note` are left out when not set. The app trims the note and keeps it to 1,000 characters.
 - A removed visit stays as a tombstone, `{ "playgroundId": 9, "dates": [], "updatedAt": "…", "deleted": true }`, so a merge removes it from the other copy too.
 - `edits` holds the user's changes to the playgrounds, sorted by `playgroundId`, as described in [Edits](#edits). Files from before plan step 23 have it empty.
-- `settings` is empty. The filters, the base map and the map view belong to the browser, and import leaves them as they are.
+- `settings` is empty. The filters, the base map, the map view and the language belong to the browser, and import leaves them as they are.
 - `version` goes up only for a change that older versions of the app can't read. The app refuses a file with a newer version and asks the user to reload the page.
 
 Import (`web/src/store/backup.ts`):
@@ -220,13 +220,15 @@ The app keeps the user's own data in the browser's IndexedDB, in a database call
 | ---------- | ---------------- | ------- |
 | `visits`   | `playgroundId`   | One per playground, as in the backup file, tombstones included. |
 | `edits`    | `playgroundId`   | One per playground: the user's changes to it, as in [Edits](#edits). Version 1 of the database keyed them by an `id` of their own. Nothing stored edits before version 2 replaced the store. |
-| `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view), `filters` (the map's filters, see `web/src/sidebar/filters.ts`) and `lastBackupAt` (when the user last exported a backup). |
+| `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view), `filters` (the map's filters, see `web/src/sidebar/filters.ts`), `lastBackupAt` (when the user last exported a backup), `language` (`fi` or `en`, once the user has chosen one; until then the app follows the browser) and `installHintHidden` (`true` once the user has hidden the hint to add the app to the Home Screen of an iPhone or iPad). |
 
 - Every change to the schema is a migration added to the end of `MIGRATIONS`, which takes the database up one version. A migration that has shipped is never changed, because browsers that ran it don't run it again.
 - When a newer version of the app needs to migrate, tabs running an older one close the database and reload.
 - A change to a visit reads the stored record and writes it back in one transaction, so a tab that hasn't loaded the record, or loaded it before another tab changed it, doesn't overwrite it. Each change also goes to the app's other open tabs.
 - A change to a playground replaces its whole edit, made from what the tab shows. Edits go to the other tabs over a channel of their own.
 - "Poista tiedot" in the sidebar deletes the visits, tombstones included, the edits and `lastBackupAt`. The other settings stay. Other open tabs forget them too, over a channel of their own, so that none stores a visit again with its next change.
+
+The service worker (`web/sw/sw.ts`) keeps copies of public files in the browser's Cache API, so the app opens offline. The `app` cache holds the page and the build's assets, and the `data` cache holds `manifest.json` and the playground file it names. They hold none of the user's data.
 
 ## Edits
 

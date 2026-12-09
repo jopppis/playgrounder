@@ -51,7 +51,7 @@ export function MapView({ manifest, savedView }: MapViewProps) {
       container: container.current,
       style: buildStyle(manifest.basemap, {
         theme,
-        lang,
+        lang: lang.peek(),
         origin: location.origin,
         base: base.peek(),
       }),
