@@ -40,7 +40,7 @@ const TAP_TOLERANCE = 12;
 /** How close to the map's edge, in pixels, the open playground may be before the map moves. */
 const EDGE = 40;
 
-// Until the palette (plan step 26): the blue and yellow of 0.x.
+// The blue and yellow of 0.x, kept at plan step 26.
 const ACCENT = '#4a90e2';
 const CLUSTER = '#fec601';
 const ON_CLUSTER = '#1a1a1a';

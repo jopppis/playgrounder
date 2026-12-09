@@ -1,7 +1,7 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
-  /* Until the palette (plan step 26): the blue of 0.x. Used for controls and icons, not text. */
+  /* The blue of 0.x, kept at plan step 26. Used for controls and icons, not text. */
   --accent: #4a90e2;
   --muted: color-mix(in srgb, CanvasText 70%, Canvas);
   /* Dividers between parts of the page. */
