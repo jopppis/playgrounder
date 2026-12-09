@@ -290,6 +290,16 @@ describe('the local store', () => {
     await vi.waitFor(() => expect(heard.map((v) => v.playgroundId)).toEqual([3]));
   });
 
+  it('asks for persistent storage when a backup is imported', async () => {
+    const persist = vi.fn(async () => true);
+    vi.stubGlobal('navigator', { storage: { persisted: async () => false, persist } });
+    await local.loadLocal();
+
+    await local.importVisits([{ playgroundId: 1, dates: ['2026-01-01'], updatedAt: T1 }]);
+
+    expect(persist).toHaveBeenCalledOnce();
+  });
+
   it('writes nothing when the same backup is imported again', async () => {
     const file = [
       { playgroundId: 1, dates: ['2026-01-01'], rating: 3, updatedAt: T1 },

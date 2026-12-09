@@ -94,6 +94,8 @@ export function setNote(playgroundId: number, note: string): Promise<void> {
  * loaded them.
  */
 export async function importVisits(incoming: readonly Visit[]): Promise<void> {
+  // A browser restored from a backup may not record a visit for a long time.
+  void persist();
   const own = visits.peek();
   takeVisits(incoming);
   try {
@@ -262,7 +264,7 @@ function forget(connection: Promise<Database>): void {
 
 /**
  * Asks the browser to keep the data when it runs short of space (plan decision 5). Asked with
- * the first visit, because browsers grant it to sites the user has done something on.
+ * the first visit or import, because browsers grant it to sites the user has done something on.
  */
 async function persist(): Promise<void> {
   if (persistAsked || !navigator.storage?.persist) return;
