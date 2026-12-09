@@ -2,7 +2,7 @@ import type { TargetedEvent } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { FEATURES, type PlaygroundData } from '../data';
 import { t } from '../i18n';
-import { filters, shown } from '../state';
+import { filters, mapTarget, shown } from '../state';
 import { saveSetting } from '../store/local';
 import { type Filters, isFiltered, readFilters, SOURCES } from './filters';
 
@@ -10,7 +10,7 @@ const RATINGS = [5, 4, 3, 2, 1];
 const VISITED = [undefined, false, true] as const;
 
 /** Sets the filters and saves them. */
-function setFilters(next: Filters): void {
+export function setFilters(next: Filters): void {
   filters.value = readFilters(next);
   void saveSetting('filters', filters.value);
 }
@@ -21,7 +21,8 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
   const set = (patch: Partial<Filters>) => setFilters({ ...current, ...patch });
   const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
 
-  // Only choices some playground has. A saved one shows too, so that it can be turned off.
+  // Only choices some playground has. A saved feature shows too, so that it can be turned off.
+  // A saved municipality without playgrounds was dropped as they loaded (src/app.tsx).
   const options = useMemo(() => {
     const codes = new Set(data.features.map((p) => p.properties.municipality));
     return {
@@ -34,11 +35,6 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
       supervised: data.features.some((p) => p.properties.supervised === true),
     };
   }, [data]);
-  const saved = current.municipality;
-  const municipalities =
-    saved && !options.municipalities.some((m) => m.code === saved)
-      ? [...options.municipalities, { code: saved, name: saved }]
-      : options.municipalities;
   const features = FEATURES.filter(
     (f) => options.features.includes(f) || current.features?.includes(f),
   );
@@ -126,10 +122,16 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         {t('municipality')}
         <select
           value={current.municipality ?? ''}
-          onChange={(event) => set({ municipality: event.currentTarget.value || undefined })}
+          onChange={(event) => {
+            const code = event.currentTarget.value || undefined;
+            set({ municipality: code });
+            // The map goes to its playgrounds. On a phone the sidebar stays open for more
+            // filters.
+            if (code) mapTarget.value = { municipality: code };
+          }}
         >
           <option value="">{t('filter.allMunicipalities')}</option>
-          {municipalities.map(({ code, name }) => (
+          {options.municipalities.map(({ code, name }) => (
             <option key={code} value={code}>
               {name}
             </option>

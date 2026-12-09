@@ -6,9 +6,10 @@ import { t } from './i18n';
 import { loadManifest, type Manifest } from './manifest';
 import { BaseSwitcher } from './map/base-switcher';
 import { MapView } from './map/map-view';
-import { readFilters } from './sidebar/filters';
+import { setFilters } from './sidebar/filter-section';
+import { dropEmptyMunicipality, readFilters } from './sidebar/filters';
 import { Sidebar, SidebarButton } from './sidebar/sidebar';
-import { base, filters, playgrounds } from './state';
+import { base, filters, playgrounds, sidebarCovers } from './state';
 import type { Settings } from './store/db';
 import { loadLocal } from './store/local';
 
@@ -32,7 +33,12 @@ export function App() {
         // The map starts while the playgrounds load.
         setStart({ manifest, view: saved.view });
         if (manifest.playgrounds) {
-          playgrounds.value = await loadPlaygrounds(manifest.playgrounds.url);
+          const data = await loadPlaygrounds(manifest.playgrounds.url);
+          // The filters list only municipalities with playgrounds, so a saved one whose
+          // playgrounds are gone couldn't be turned off.
+          const kept = dropEmptyMunicipality(filters.value, data.features);
+          if (kept !== filters.value) setFilters(kept);
+          playgrounds.value = data;
         }
       })
       .catch((error: unknown) => {
@@ -47,7 +53,7 @@ export function App() {
   return (
     <main>
       <Sidebar failed={failed} />
-      <div class="map-area">
+      <div class="map-area" inert={sidebarCovers.value}>
         {start && <MapView manifest={start.manifest} savedView={start.view} />}
         <div class="map-corner">
           <SidebarButton />

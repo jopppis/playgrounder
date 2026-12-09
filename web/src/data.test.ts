@@ -19,11 +19,12 @@ describe('parsePlaygrounds', () => {
   });
 });
 
-describe('playgroundCount', () => {
+describe('onMap', () => {
   it('groups thousands and says one playground', () => {
-    const count = t('playgroundCount');
-    expect(count(6688)).toBe('6 688 leikkipaikkaa');
-    expect(count(1)).toBe('1 leikkipaikka');
-    expect(count(0)).toBe('0 leikkipaikkaa');
+    const onMap = t('onMap');
+    expect(onMap(6688, 6688)).toBe('Kartalla 6 688 leikkipaikkaa');
+    expect(onMap(1, 1)).toBe('Kartalla 1 leikkipaikka');
+    expect(onMap(0, 0)).toBe('Kartalla 0 leikkipaikkaa');
+    expect(onMap(12, 6688)).toBe('Kartalla 12 / 6 688 leikkipaikkaa');
   });
 });

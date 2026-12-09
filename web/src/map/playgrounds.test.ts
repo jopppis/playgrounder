@@ -2,9 +2,19 @@ import type { LayerSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../e2e/fixtures/playgrounds.json';
 import { parsePlaygrounds } from '../data';
-import { playgroundLayers, toSourceData } from './playgrounds';
+import { playgroundBounds, playgroundLayers, toSourceData } from './playgrounds';
 
 const { features } = parsePlaygrounds(fixture, 'fixture');
+
+describe('playgroundBounds', () => {
+  it('boxes the playgrounds of one municipality', () => {
+    // 2 and 3 are in Helsinki.
+    expect(playgroundBounds(features, '091')).toEqual([24.930758, 60.254466, 24.987552, 60.267291]);
+    // A single playground is a point.
+    expect(playgroundBounds(features, '049')).toEqual([24.778303, 60.23195, 24.778303, 60.23195]);
+    expect(playgroundBounds(features, '092')).toBeUndefined();
+  });
+});
 
 describe('toSourceData', () => {
   it('marks the visited playgrounds and keeps only what the map draws', () => {

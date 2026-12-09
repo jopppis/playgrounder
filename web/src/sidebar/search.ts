@@ -21,10 +21,14 @@ export interface SearchIndex {
   municipalities: { code: string; names: string[] }[];
 }
 
-/** Folds every name once, so that each search only compares. */
+/**
+ * Folds every name once, so that each search only compares. It leaves out municipalities
+ * without playgrounds.
+ */
 export function buildIndex(data: PlaygroundData): SearchIndex {
   const entries = Object.entries(data.municipalities);
   const places = new Map(entries.map(([code, m]) => [code, fold(`${m.fi} ${m.sv}`)]));
+  const used = new Set(data.features.map((p) => p.properties.municipality));
   return {
     playgrounds: data.features.map((playground) => {
       const name = fold(playground.properties.name ?? '');
@@ -32,13 +36,17 @@ export function buildIndex(data: PlaygroundData): SearchIndex {
       return { playground, name, text: `${name} ${place}` };
     }),
     municipalities: entries
+      .filter(([code]) => used.has(code))
       .sort(([, a], [, b]) => a.fi.localeCompare(b.fi, 'fi'))
       .map(([code, m]) => ({ code, names: [fold(m.fi), fold(m.sv)] })),
   };
 }
 
 export interface SearchResults {
-  /** The codes of municipalities whose Finnish or Swedish name starts with the query. */
+  /**
+   * The codes of municipalities with playgrounds whose Finnish or Swedish name starts with the
+   * query.
+   */
   municipalities: string[];
   /** The best matching playgrounds, at most the limit. */
   playgrounds: Playground[];

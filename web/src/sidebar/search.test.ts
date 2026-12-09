@@ -24,6 +24,8 @@ const data: PlaygroundData = {
   municipalities: {
     '049': { fi: 'Espoo', sv: 'Esbo', bbox: [24.5, 60.06, 24.85, 60.36] },
     '091': { fi: 'Helsinki', sv: 'Helsingfors', bbox: [24.83, 60.1, 25.25, 60.3] },
+    // No playgrounds.
+    '092': { fi: 'Vantaa', sv: 'Vanda', bbox: [24.83, 60.24, 25.19, 60.37] },
   },
 };
 const index = buildIndex(data);
@@ -72,6 +74,10 @@ describe('search', () => {
     expect(search(index, 'hel', HELSINKI, 10).municipalities).toEqual(['091']);
     expect(search(index, 'esb', HELSINKI, 10).municipalities).toEqual(['049']);
     expect(search(index, 'sinki', HELSINKI, 10).municipalities).toEqual([]);
+  });
+
+  it('leaves out municipalities without playgrounds', () => {
+    expect(search(index, 'vantaa', HELSINKI, 10).municipalities).toEqual([]);
   });
 
   it('counts every match but returns at most the limit', () => {

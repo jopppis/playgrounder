@@ -14,7 +14,7 @@ import type {
   MapMouseEvent,
 } from 'maplibre-gl';
 import type { Playground } from '../data';
-import { playgroundsById, selected, selectedId, shown, visitedIds } from '../state';
+import { playgrounds, playgroundsById, selected, selectedId, shown, visitedIds } from '../state';
 import type { Theme } from './style';
 
 const SOURCE = 'playgrounds';
@@ -259,6 +259,41 @@ function reveal(map: MapLibreMap, playground: Playground): void {
   const { clientWidth: width, clientHeight: height } = map.getCanvas();
   if (x < EDGE || y < EDGE || x > width - EDGE || y > height - EDGE) {
     map.easeTo({ center: playground.geometry.coordinates });
+  }
+}
+
+/**
+ * The box around a municipality's playgrounds, [west, south, east, north], or undefined when it
+ * has none.
+ */
+export function playgroundBounds(
+  features: readonly Playground[],
+  municipality: string,
+): [number, number, number, number] | undefined {
+  let bounds: [number, number, number, number] | undefined;
+  for (const p of features) {
+    if (p.properties.municipality !== municipality) continue;
+    const [lon, lat] = p.geometry.coordinates;
+    bounds = bounds
+      ? [
+          Math.min(bounds[0], lon),
+          Math.min(bounds[1], lat),
+          Math.max(bounds[2], lon),
+          Math.max(bounds[3], lat),
+        ]
+      : [lon, lat, lon, lat];
+  }
+  return bounds;
+}
+
+/**
+ * Fits the map to a municipality's playgrounds, which may cover much less than the
+ * municipality. A single playground shows as close as an opened one.
+ */
+export function showMunicipality(map: MapLibreMap, municipality: string): void {
+  const bounds = playgroundBounds(playgrounds.peek()?.features ?? [], municipality);
+  if (bounds) {
+    map.fitBounds(bounds, { padding: EDGE, maxZoom: PLAYGROUND_ZOOM, animate: false });
   }
 }
 

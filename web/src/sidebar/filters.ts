@@ -56,6 +56,22 @@ export function filterPlaygrounds(
   );
 }
 
+/**
+ * The filters without a municipality that has no playgrounds, such as one whose playgrounds
+ * have all been removed since the filter was saved. They are the same object when it has some.
+ */
+export function dropEmptyMunicipality(
+  filters: Filters,
+  playgrounds: readonly Playground[],
+): Filters {
+  const code = filters.municipality;
+  if (code === undefined || playgrounds.some((p) => p.properties.municipality === code)) {
+    return filters;
+  }
+  const { municipality: _, ...rest } = filters;
+  return rest;
+}
+
 export function isFiltered(filters: Filters): boolean {
   return Object.keys(filters).length > 0;
 }

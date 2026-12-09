@@ -32,7 +32,7 @@ export function progress(
 
 export interface YearStats {
   year: string;
-  /** Days with a visit, to any playground. */
+  /** Visits: one per playground and day, so two playgrounds on one day are two. */
   visits: number;
   /** Playgrounds visited for the first time. */
   firsts: number;

@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { FEATURES, type Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { playgrounds, selected, selectedId } from '../state';
+import { playgrounds, selected, selectedId, sidebarCovers } from '../state';
 import { mapLinks } from './map-links';
 import { VisitSection } from './visit';
 
@@ -30,7 +30,7 @@ export function Details({ failed }: { failed: boolean }) {
   if (id === undefined || (failed && !data)) return null;
   const playground = selected.value;
   return (
-    <aside class="details panel" aria-label={t('details')}>
+    <aside class="details panel" aria-label={t('details')} inert={sidebarCovers.value}>
       {!data ? (
         <div class="panel-head">
           <p role="status">{t('loading')}</p>

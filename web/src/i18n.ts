@@ -19,7 +19,6 @@ const fi = {
   base: 'Taustakartta',
   'base.map': 'Kartta',
   'base.aerial': 'Ilmakuva',
-  playgroundCount: countFi,
 
   sidebar: 'Haku, suodattimet ja tilastot',
   // Shown on the sidebar's button while filters hide playgrounds.
@@ -118,7 +117,6 @@ const en: Strings = {
   base: 'Base map',
   'base.map': 'Map',
   'base.aerial': 'Aerial',
-  playgroundCount: countEn,
 
   sidebar: 'Search, filters and statistics',
   showing: (shown, total) => `Showing ${formatNumber(shown)} of ${formatNumber(total)}`,

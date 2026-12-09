@@ -44,7 +44,8 @@ export const shown = computed(() =>
 /** The map's centre and zoom, updated when the map stops moving. */
 export const mapView = signal<View | undefined>(undefined);
 
-export type MapTarget = { playground: number } | { bbox: [number, number, number, number] };
+/** A playground, which then opens, or a municipality, whose playgrounds the map fits. */
+export type MapTarget = { playground: number } | { municipality: string };
 
 /** Where the sidebar asks the map to go. src/map/map-view.tsx moves the map and clears it. */
 export const mapTarget = signal<MapTarget | undefined>(undefined);
@@ -62,10 +63,25 @@ WIDE?.addEventListener('change', (event) => {
 export const sidebarOpen = signal(wide.peek());
 
 /**
- * Moves the map to a playground, which opens, or to an area. On a phone, the sidebar closes to
- * show the map.
+ * Whether the sidebar covers the map and the details, as on a phone. They are then inert, so
+ * that Tab and screen readers stay in the sidebar.
+ */
+export const sidebarCovers = computed(() => sidebarOpen.value && !wide.value);
+
+/**
+ * Moves the map to a playground, which opens, or to a municipality. On a phone, the sidebar
+ * closes to show the map.
  */
 export function goTo(target: MapTarget): void {
+  // A playground's details take the focus as they open, unless it is open already.
+  const opens = 'playground' in target && target.playground !== selectedId.peek();
   mapTarget.value = target;
-  if (!wide.peek()) sidebarOpen.value = false;
+  if (wide.peek()) return;
+  sidebarOpen.value = false;
+  // The focus mustn't stay in the hidden sidebar. The map shows once it is no longer inert.
+  if (!opens) {
+    setTimeout(() =>
+      document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus({ preventScroll: true }),
+    );
+  }
 }

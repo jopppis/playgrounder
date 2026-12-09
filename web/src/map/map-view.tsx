@@ -17,7 +17,7 @@ import { lang, maplibreLocale } from '../i18n';
 import type { Manifest } from '../manifest';
 import { base, mapTarget, mapView, playgrounds, selectedId } from '../state';
 import { saveSetting } from '../store/local';
-import { bindPlaygrounds, showPlayground } from './playgrounds';
+import { bindPlaygrounds, showMunicipality, showPlayground } from './playgrounds';
 import { baseVisibility, buildStyle, type Theme } from './style';
 
 setWorkerUrl(workerUrl);
@@ -208,15 +208,18 @@ function followView(map: MapLibreMap): () => void {
   return () => map.off('moveend', update);
 }
 
-/** Moves the map where the sidebar asks: to a playground, which then opens, or to an area. */
+/**
+ * Moves the map where the sidebar asks: to a playground, which then opens, or to a
+ * municipality's playgrounds.
+ */
 function goToTargets(map: MapLibreMap): () => void {
   return effect(() => {
     const target = mapTarget.value;
     if (!target) return;
     untracked(() => {
       mapTarget.value = undefined;
-      if ('bbox' in target) {
-        map.fitBounds(target.bbox, { padding: 20, animate: false });
+      if ('municipality' in target) {
+        showMunicipality(map, target.municipality);
       } else {
         showPlayground(map, target.playground);
         selectedId.value = target.playground;

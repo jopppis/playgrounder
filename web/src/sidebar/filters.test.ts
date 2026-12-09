@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Playground } from '../data';
 import type { Visit } from '../store/visits';
-import { filterPlaygrounds, isFiltered, matchesOwn, matchesPlace, readFilters } from './filters';
+import {
+  dropEmptyMunicipality,
+  filterPlaygrounds,
+  isFiltered,
+  matchesOwn,
+  matchesPlace,
+  readFilters,
+} from './filters';
 
 function playground(id: number, properties: Partial<Playground['properties']> = {}): Playground {
   return {
@@ -86,6 +93,22 @@ describe('filterPlaygrounds', () => {
     expect(ids({ visited: false })).toEqual([1, 3]);
     expect(ids({ rating: 4, supervised: true })).toEqual([2]);
     expect(ids({ visited: false, supervised: true })).toEqual([]);
+  });
+});
+
+describe('dropEmptyMunicipality', () => {
+  const all = [playground(1), playground(2, { municipality: '049' })];
+
+  it('keeps a municipality with playgrounds, and the same object', () => {
+    const filters = { municipality: '049', hideUnnamed: true } as const;
+    expect(dropEmptyMunicipality(filters, all)).toBe(filters);
+    expect(dropEmptyMunicipality({}, all)).toEqual({});
+  });
+
+  it('drops a municipality without playgrounds and keeps the other filters', () => {
+    expect(dropEmptyMunicipality({ municipality: '092', hideUnnamed: true }, all)).toEqual({
+      hideUnnamed: true,
+    });
   });
 });
 

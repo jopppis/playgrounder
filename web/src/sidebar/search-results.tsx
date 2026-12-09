@@ -24,13 +24,11 @@ const results = computed(() => {
   return search(searchIndex, query.value, view ? [view.lon, view.lat] : [25, 64], LIMIT);
 });
 
-/** Where the first result is: a municipality, or else a playground. */
+/** The first result: a municipality, or else a playground. */
 export function firstResult(): MapTarget | undefined {
   const found = results.value;
-  const data = playgrounds.value;
   const code = found?.municipalities[0];
-  const municipality = code === undefined ? undefined : data?.municipalities[code];
-  if (municipality) return { bbox: municipality.bbox };
+  if (code !== undefined) return { municipality: code };
   const playground = found?.playgrounds[0];
   return playground && { playground: playground.id };
 }
@@ -61,11 +59,7 @@ export function SearchResults({ data }: { data: PlaygroundData }) {
           return (
             municipality && (
               <li key={`m${code}`}>
-                <button
-                  type="button"
-                  class="result"
-                  onClick={() => goTo({ bbox: municipality.bbox })}
-                >
+                <button type="button" class="result" onClick={() => goTo({ municipality: code })}>
                   <span class="result-name">{municipality.fi}</span>
                   <span class="result-meta">{t('municipalityMatch')(counts.get(code) ?? 0)}</span>
                 </button>
