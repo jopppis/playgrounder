@@ -231,8 +231,9 @@ function keepSelectedInView(map: MapLibreMap): () => void {
     before = after;
     const playground = selected.peek();
     if (!playground) return;
-    // Where the playground is on the screen. The map keeps its content still as it resizes
-    // (src/map/map-view.tsx), so this is where it was before.
+    // Where the playground is on the screen. Once the user has touched the map, it keeps its
+    // content still as it resizes (src/map/map-view.tsx), so this is where it was before.
+    // Until then the map keeps its centre, and this is close to it.
     const { x, y } = map.project(playground.geometry.coordinates);
     const [left, top] = [after.left + x, after.top + y];
     if (left >= was.left && left <= was.right && top >= was.top && top <= was.bottom) {
@@ -253,7 +254,9 @@ function keepSelectedInView(map: MapLibreMap): () => void {
 /** Centres the map on a playground that is off it or close to its edge. */
 function reveal(map: MapLibreMap, playground: Playground): void {
   const { x, y } = map.project(playground.geometry.coordinates);
-  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  // The canvas has the size the map works with. The container may already have a new size,
+  // which the map takes up a moment later, with a resize event.
+  const { clientWidth: width, clientHeight: height } = map.getCanvas();
   if (x < EDGE || y < EDGE || x > width - EDGE || y > height - EDGE) {
     map.easeTo({ center: playground.geometry.coordinates });
   }

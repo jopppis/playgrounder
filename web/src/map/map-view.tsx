@@ -158,10 +158,18 @@ function syncHash(map: MapLibreMap, start: HashState): () => void {
  * when the details panel opens beside or below it. MapLibre keeps the centre instead, which
  * would shift everything by half the panel. When both the width and the height change, such
  * as when a phone turns, the centre stays.
+ *
+ * Until the user first touches the map, the map keeps its centre on every resize. A link to a
+ * playground opens its panel as the map starts, before the user has seen the map, and the
+ * playground, or the view in the link, belongs in the centre of the space the panel leaves.
  */
 function keepContentOnResize(map: MapLibreMap): () => void {
   const container = map.getContainer();
   let before = container.getBoundingClientRect();
+  let touched = false;
+  const touch = () => {
+    touched = true;
+  };
   const onResize = () => {
     const after = container.getBoundingClientRect();
     const oneSide = (after.width === before.width) !== (after.height === before.height);
@@ -169,13 +177,19 @@ function keepContentOnResize(map: MapLibreMap): () => void {
     const dx = after.left + after.width / 2 - (before.left + before.width / 2);
     const dy = after.top + after.height / 2 - (before.top + before.height / 2);
     before = after;
-    if (oneSide && (dx || dy)) {
+    if (touched && oneSide && (dx || dy)) {
       map.jumpTo({ center: map.unproject([after.width / 2 + dx, after.height / 2 + dy]) });
     }
   };
   // Before the playground layer's listener, which relies on this one having run.
   map.on('resize', onResize);
-  return () => map.off('resize', onResize);
+  // A tap, drag, scroll or key on the map or its controls.
+  const inputs = ['pointerdown', 'wheel', 'keydown'] as const;
+  for (const type of inputs) container.addEventListener(type, touch, { passive: true });
+  return () => {
+    map.off('resize', onResize);
+    for (const type of inputs) container.removeEventListener(type, touch);
+  };
 }
 
 /** Shows the layers of the chosen base map. The style must have loaded. */

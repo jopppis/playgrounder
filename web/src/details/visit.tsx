@@ -15,11 +15,10 @@ import {
   setRating,
   storage,
 } from '../store/local';
-import { isVisited, removalLoss, today } from '../store/visits';
+import { isVisited, NOTE_MAX_LENGTH, removalLoss, today } from '../store/visits';
 
 /** How long the note waits for a pause in typing before it is saved. */
 const NOTE_SAVE_MS = 1000;
-const NOTE_MAX_LENGTH = 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function VisitSection({ playgroundId }: { playgroundId: number }) {

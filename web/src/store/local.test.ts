@@ -236,4 +236,27 @@ describe('the local store', () => {
     expect(await stored(1)).toBeUndefined();
     expect(await stored(2)).toMatchObject({ dates: ['2026-06-01'] });
   });
+
+  it('stores a visit whose write failed with its next change', async () => {
+    const connections = watchConnections();
+    await local.loadLocal();
+    // Closed without telling the app, so the next write fails.
+    const failNextWrite = () => connections.at(-1)?.close();
+
+    failNextWrite();
+    await local.recordVisit(1, '2026-06-01');
+    expect(local.storage.value).toBe('failed');
+    await local.setRating(1, 4);
+    expect(state.visits.value.get(1)).toMatchObject({ dates: ['2026-06-01'], rating: 4 });
+
+    failNextWrite();
+    await local.recordVisit(2, '2026-06-01');
+    expect(local.storage.value).toBe('failed');
+    await local.recordVisit(2, '2026-06-08');
+    expect(state.visits.value.get(2)).toMatchObject({ dates: ['2026-06-01', '2026-06-08'] });
+
+    expect(local.storage.value).toBe('ready');
+    expect(await stored(1)).toMatchObject({ dates: ['2026-06-01'], rating: 4 });
+    expect(await stored(2)).toMatchObject({ dates: ['2026-06-01', '2026-06-08'] });
+  });
 });

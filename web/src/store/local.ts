@@ -88,33 +88,32 @@ export async function saveSetting<K extends keyof Settings>(
 /**
  * Changes a playground's visit. The change shows at once, made to this tab's copy. The write
  * makes it to the stored record in one transaction, so it keeps dates, a rating or a note that
- * this tab hasn't loaded yet, or that another tab added. A change that returns undefined has
- * nothing to change in that copy.
+ * this tab hasn't loaded yet, or that another tab added. With nothing stored, it makes it to
+ * this tab's copy, which an earlier write failed to store, so the copy is stored now. A change
+ * that returns undefined has nothing to change in that copy.
  */
 async function changeVisit(
   playgroundId: number,
   change: (visit: Visit | undefined) => Visit | undefined,
 ): Promise<void> {
-  const shown = change(visits.peek().get(playgroundId));
+  const own = visits.peek().get(playgroundId);
+  const shown = change(own);
   if (shown) takeVisit(shown);
   try {
-    const [changed, current] = await withDatabase(async (db) => {
+    const [changed, stored] = await withDatabase(async (db) => {
       const transaction = db.transaction('visits', 'readwrite');
-      const current = await transaction.store.get(playgroundId);
-      const changed = change(current);
+      const stored = await transaction.store.get(playgroundId);
+      const changed = change(stored ?? own);
       await Promise.all([changed && transaction.store.put(changed), transaction.done]);
-      return [changed, current] as const;
+      return [changed, stored] as const;
     });
     if (changed) {
       takeVisit(changed);
       channel?.postMessage(changed);
-    } else if (shown) {
+    } else if (shown && stored) {
       // The stored copy had nothing to change, such as a visit another tab removed: show it
       // instead of the change.
-      const next = new Map(visits.peek());
-      if (current) next.set(playgroundId, current);
-      else next.delete(playgroundId);
-      visits.value = next;
+      visits.value = new Map(visits.peek()).set(playgroundId, stored);
     }
     // The database works again: load what this tab missed.
     if (storage.peek() === 'failed') await loadLocal();

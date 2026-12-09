@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isVisited,
+  NOTE_MAX_LENGTH,
   newer,
   removalLoss,
   today,
@@ -95,6 +96,11 @@ describe('withRating and withNote', () => {
     expect(withNote(VISIT, '  ', T2)).toEqual({ ...plain, updatedAt: T2 });
     expect(withNote(VISIT, 'Hyvä ', T2)).toBeUndefined();
     expect(withNote(plain, '', T2)).toBeUndefined();
+  });
+
+  it('cut a long note', () => {
+    const note = `${'a'.repeat(NOTE_MAX_LENGTH - 1)} b`;
+    expect(withNote(VISIT, note, T2)?.note).toBe('a'.repeat(NOTE_MAX_LENGTH - 1));
   });
 
   it('change nothing without a visit', () => {
