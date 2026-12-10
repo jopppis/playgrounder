@@ -10,8 +10,11 @@ test('app starts', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Leikkipuistokartta' })).toBeVisible();
   await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
   await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
-  // The legend of the map's symbols, at the bottom of the home page.
-  const legend = sidebar(page).getByRole('region', { name: 'Karttamerkit' });
+});
+
+test('the legend explains the symbols on the map', async ({ page }) => {
+  await page.goto('/');
+  const legend = await openPage(page, 'Karttamerkit');
   await expect(legend.getByRole('listitem')).toHaveCount(5);
   await expect(legend.getByText('5 leikkipaikkaa, osa vierailtuja')).toBeVisible();
 });

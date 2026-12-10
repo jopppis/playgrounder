@@ -73,7 +73,7 @@ const fi = {
   // The statistics page's checkbox, while filters are on.
   countOnlyFiltered: 'Käytä suodattimia',
   nearestUnvisited: 'Lähin vierailematon leikkipaikka',
-  // The legend of the map's symbols, on the sidebar's home page.
+  // The legend of the map's symbols, a page of the sidebar.
   legendTitle: 'Karttamerkit',
   legendUnvisited: 'Vierailematon leikkipaikka',
   legendVisited: 'Vierailtu leikkipaikka',

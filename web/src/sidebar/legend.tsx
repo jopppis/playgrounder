@@ -1,5 +1,5 @@
-// The legend of the map's symbols, on the sidebar's home page: a playground's marker and a
-// cluster in each state. It draws them as the map does (src/map/markers.ts), in the system's
+// The legend of the map's symbols, a page of the sidebar: a playground's marker and a cluster in
+// each state. It draws them as the map does (src/map/markers.ts), in the system's
 // theme, as the map takes it.
 
 import { useEffect, useRef } from 'preact/hooks';
@@ -48,19 +48,16 @@ const SYMBOLS: { key: string; draw: Draw; label: () => string }[] = [
   },
 ];
 
-export function LegendSection() {
+export function Legend() {
   return (
-    <section aria-labelledby="legend-title">
-      <h2 id="legend-title">{t('legendTitle')}</h2>
-      <ul class="legend">
-        {SYMBOLS.map(({ key, draw, label }) => (
-          <li key={key}>
-            <LegendSymbol draw={draw} />
-            {label()}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ul class="legend">
+      {SYMBOLS.map(({ key, draw, label }) => (
+        <li key={key}>
+          <LegendSymbol draw={draw} />
+          {label()}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -4,8 +4,8 @@
 // playground is open. On a phone it covers the map, and choosing a playground in it shows the
 // map again. A button on the map opens it.
 //
-// The home page has the search, the user's progress, a list of the other pages (filters,
-// statistics, the user's changes to the map and their data) and the legend of the map. A page opens in the sidebar, and
+// The home page has the search, the user's progress and a list of the other pages: filters,
+// statistics, the user's changes to the map, their data and the legend of the map's symbols. A page opens in the sidebar, and
 // the back button or Escape returns home.
 
 import {
@@ -14,6 +14,7 @@ import {
   ChevronRight,
   HardDrive,
   type IconNode,
+  Info,
   MapPinPen,
   Menu,
   Search,
@@ -47,7 +48,7 @@ import { EditsSection } from './edits-section';
 import { FilterSection } from './filter-section';
 import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
-import { LegendSection } from './legend';
+import { Legend } from './legend';
 import { BackupReminder, MyDataSection } from './my-data';
 import { goHome, openPage } from './navigation';
 import { chooseResult, firstResult, query, SearchResults } from './search-results';
@@ -65,6 +66,7 @@ const PAGES: Record<Exclude<SidebarPage, 'home'>, { icon: IconNode; title: () =>
   stats: { icon: ChartColumn, title: () => t('stats') },
   edits: { icon: MapPinPen, title: () => t('editsTitle') },
   data: { icon: HardDrive, title: () => t('myData') },
+  legend: { icon: Info, title: () => t('legendTitle') },
 };
 
 export function Sidebar({ failed }: { failed: boolean }) {
@@ -162,9 +164,9 @@ function Home({ failed }: { failed: boolean }) {
           {data && <NavRow page="stats" />}
           {data && <NavRow page="edits" value={editsValue()} />}
           <NavRow page="data" value={dataValue()} />
+          {data && <NavRow page="legend" />}
         </ul>
       </nav>
-      {data && <LegendSection />}
     </>
   );
 }
@@ -172,6 +174,7 @@ function Home({ failed }: { failed: boolean }) {
 function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: boolean }) {
   const data = playgrounds.value;
   if (page === 'data') return <MyDataSection />;
+  if (page === 'legend') return <Legend />;
   if (!data) return failed ? null : <p role="status">{t('loading')}</p>;
   if (page === 'filters') return <FilterSection data={data} />;
   if (page === 'edits') return <EditsSection />;
