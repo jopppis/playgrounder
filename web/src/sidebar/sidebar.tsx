@@ -5,8 +5,8 @@
 // map again. A button on the map opens it.
 //
 // The home page has the search, the user's progress, the main filters and a list of the other
-// pages: all filters, statistics, the user's changes to the map, their data, the legend of the
-// map's symbols and the page about the app. A page opens in the sidebar, and the back button or
+// pages: all filters, statistics, the user's changes to the map, their data, the page about the
+// app and the legend of the map's symbols. A page opens in the sidebar, and the back button or
 // Escape returns home.
 
 import {
@@ -69,8 +69,8 @@ const PAGES: Record<Exclude<SidebarPage, 'home'>, { icon: IconNode; title: () =>
   stats: { icon: ChartColumn, title: () => t('stats') },
   edits: { icon: MapPinPen, title: () => t('editsTitle') },
   data: { icon: HardDrive, title: () => t('myData') },
-  legend: { icon: Shapes, title: () => t('legendTitle') },
   about: { icon: Info, title: () => t('aboutTitle') },
+  legend: { icon: Shapes, title: () => t('legendTitle') },
 };
 
 export function Sidebar({ failed }: { failed: boolean }) {
@@ -178,8 +178,8 @@ function Home({ failed }: { failed: boolean }) {
           {data && <NavRow page="stats" />}
           {data && <NavRow page="edits" value={editsValue()} />}
           <NavRow page="data" value={dataValue()} />
-          {data && <NavRow page="legend" />}
           <NavRow page="about" />
+          {data && <NavRow page="legend" />}
         </ul>
       </nav>
     </>

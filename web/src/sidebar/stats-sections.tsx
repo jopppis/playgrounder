@@ -1,11 +1,9 @@
 import { computed, signal } from '@preact/signals';
-import { Navigation } from 'lucide';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
-import { Icon } from '../icon';
-import { filters, goTo, mapView, playgrounds, shown, visitedIds, visits } from '../state';
-import { isFiltered, matchesPlace } from './filters';
-import { byYear, municipalityAt, nearest, type Progress, progress } from './stats';
+import { filters, mapView, playgrounds, shown, visitedIds, visits } from '../state';
+import { isFiltered } from './filters';
+import { byYear, municipalityAt, type Progress, progress } from './stats';
 
 /** From this zoom in, the progress of the municipality at the map's centre shows. */
 const MUNICIPALITY_ZOOM = 9;
@@ -28,8 +26,7 @@ const statsVisits = computed(() => {
 
 /**
  * Visited out of the playgrounds on the map, which pass the filters, in Finland and in the
- * municipality at the map's centre, and the nearest unvisited playground to the centre. That
- * one passes the filters on the playground itself.
+ * municipality at the map's centre.
  */
 export function VisitedSection({ data }: { data: PlaygroundData }) {
   const { all, byMunicipality } = shownTotals.value;
@@ -39,28 +36,15 @@ export function VisitedSection({ data }: { data: PlaygroundData }) {
   const herePlace = here === undefined ? undefined : data.municipalities[here];
   // None of the municipality's playgrounds may pass the filters.
   const hereProgress = here === undefined ? undefined : byMunicipality.get(here);
-  const visited = visitedIds.value;
-  const current = filters.value;
-  const next =
-    centre && nearest(data.features, centre, (p) => !visited.has(p.id) && matchesPlace(p, current));
 
   return (
     <section aria-labelledby="visited-title">
       <h2 id="visited-title">{t('visitedTitle')}</h2>
-      {isFiltered(current) && <p class="hint">{t('onlyFiltered')}</p>}
+      {isFiltered(filters.value) && <p class="hint">{t('onlyFiltered')}</p>}
       <ul class="progress-list main">
         <ProgressItem label={t('finland')} progress={all} />
         {herePlace && hereProgress && <ProgressItem label={herePlace.fi} progress={hereProgress} />}
       </ul>
-      <button
-        type="button"
-        class="button primary large full-width"
-        disabled={!next}
-        onClick={() => next && goTo({ playground: next.id })}
-      >
-        <Icon icon={Navigation} size={18} />
-        {t('nearestUnvisited')}
-      </button>
     </section>
   );
 }

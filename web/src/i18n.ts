@@ -72,7 +72,6 @@ const fi = {
   onlyFiltered: 'Vain suodattimien mukaiset leikkipaikat.',
   // The statistics page's checkbox, while filters are on.
   countOnlyFiltered: 'Käytä suodattimia',
-  nearestUnvisited: 'Lähin vierailematon leikkipaikka',
   // The legend of the map's symbols, a page of the sidebar.
   legendTitle: 'Karttamerkit',
   legendUnvisited: 'Vierailematon leikkipaikka',
@@ -299,7 +298,6 @@ const en: Strings = {
   fraction,
   onlyFiltered: 'Only playgrounds that pass the filters.',
   countOnlyFiltered: 'Use the filters',
-  nearestUnvisited: 'Nearest unvisited playground',
   legendTitle: 'Map symbols',
   legendUnvisited: 'Unvisited playground',
   legendVisited: 'Visited playground',
