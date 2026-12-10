@@ -424,7 +424,6 @@ main {
 }
 
 .edit .actions,
-.edit-actions .actions,
 .edits .actions {
   display: flex;
   flex-wrap: wrap;
@@ -623,6 +622,18 @@ main {
   display: flex;
   justify-content: center;
   width: 100%;
+}
+
+/* Buttons one per row, all as wide as the widest, with their icons in line. Side by side they
+   wrapped differently at different widths. */
+.button-column {
+  display: grid;
+  justify-content: start;
+  gap: 0.5rem;
+}
+
+.button-column > .button {
+  justify-content: flex-start;
 }
 
 .link-button {
@@ -1034,12 +1045,6 @@ main {
 
 .reminder p:first-child {
   font-weight: 600;
-}
-
-.my-data .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .confirm :is(p, ul) + :is(p, ul) {

@@ -64,7 +64,7 @@ export function EditActions({
           </ConfirmDialog>
         </div>
       )}
-      <div class="actions">
+      <div class="button-column">
         <button type="button" class="button" onClick={onEdit}>
           <Icon icon={Pencil} size={18} />
           {t('edit')}
