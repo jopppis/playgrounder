@@ -70,6 +70,27 @@ describe('playgroundLayers', () => {
     });
   });
 
+  it('shrinks the open playground and its halo with the other markers as the map zooms out', () => {
+    const layer = (id: string) => playgroundLayers('light', true).find((l) => l.id === id);
+    const byZoom = (at12: number, at15: number) => [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      12,
+      at12,
+      15,
+      at15,
+    ];
+    expect(layer('playground-points')?.layout).toMatchObject({ 'icon-size': byZoom(0.8, 1) });
+    // 1.35 times the others, and the halo 3 px around it.
+    expect(layer('playground-selected')?.layout).toMatchObject({
+      'icon-size': byZoom(0.8 * 1.35, 1.35),
+    });
+    expect(layer('playground-selected-halo')?.paint).toMatchObject({
+      'circle-radius': byZoom(20 * 0.8 * 1.35 + 3, 20 * 1.35 + 3),
+    });
+  });
+
   it('matches the theme', () => {
     const halo = (theme: 'light' | 'dark') =>
       playgroundLayers(theme, true).find((l) => l.id === 'playground-selected-halo')?.paint;

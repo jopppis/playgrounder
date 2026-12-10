@@ -88,9 +88,14 @@ export function toSourceData(
 /** The open playground's halo: the colour that stands out most on a theme's map. */
 const HALO: Record<Theme, string> = { light: '#1a1a1a', dark: '#ffffff' };
 
-/** How big a marker is at a zoom: smaller where the map shows many. */
-const MARKER_SCALE: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 12, 0.8, 15, 1];
-/** The open playground's marker, larger. */
+/**
+ * A size that follows the markers' scale: 1 from zoom 15 in, and 0.8 from zoom 12 out, where the
+ * map shows many.
+ */
+function byMarkerScale(at: (scale: number) => number): ExpressionSpecification {
+  return ['interpolate', ['linear'], ['zoom'], 12, at(0.8), 15, at(1)];
+}
+/** The open playground's marker, larger than the others at every zoom. */
 const SELECTED_SCALE = 1.35;
 
 /**
@@ -180,18 +185,26 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       source: SOURCE,
       filter: ['!', ['has', 'point_count']],
       // Unvisited playgrounds on top, where markers overlap.
-      layout: { ...marker(MARKER_SCALE), 'symbol-sort-key': ['case', visited, 0, 1] },
+      layout: {
+        ...marker(byMarkerScale((scale) => scale)),
+        'symbol-sort-key': ['case', visited, 0, 1],
+      },
     },
     {
       id: SELECTED_HALO,
       type: 'circle',
       source: SELECTED_SOURCE,
       paint: {
-        'circle-radius': (MARKER_SIZE / 2) * SELECTED_SCALE + 3,
+        'circle-radius': byMarkerScale((scale) => (MARKER_SIZE / 2) * scale * SELECTED_SCALE + 3),
         'circle-color': HALO[theme],
       },
     },
-    { id: SELECTED, type: 'symbol', source: SELECTED_SOURCE, layout: marker(SELECTED_SCALE) },
+    {
+      id: SELECTED,
+      type: 'symbol',
+      source: SELECTED_SOURCE,
+      layout: marker(byMarkerScale((scale) => scale * SELECTED_SCALE)),
+    },
   );
   return layers;
 }
