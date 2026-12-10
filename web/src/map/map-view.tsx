@@ -17,7 +17,6 @@ import { lang, maplibreLocale } from '../i18n';
 import type { Manifest } from '../manifest';
 import { base, mapTarget, mapView, placing, playgrounds, selected, selectedId } from '../state';
 import { saveSetting } from '../store/local';
-import { drawControlIcons } from './controls';
 import { bindPlaygrounds, showMunicipality, showPlayground } from './playgrounds';
 import { baseVisibility, buildStyle, type Theme } from './style';
 
@@ -74,7 +73,6 @@ export function MapView({ manifest, savedView }: MapViewProps) {
       fitBoundsOptions: { maxZoom: LOCATE_ZOOM },
     });
     map.addControl(geolocate, 'bottom-right');
-    drawControlIcons(container.current);
 
     let removed = false;
     const stops = [
