@@ -113,17 +113,20 @@ export function Sidebar({ failed }: { failed: boolean }) {
         <h1 id="sidebar-title" ref={heading} tabIndex={-1}>
           {page === 'home' ? 'Leikkipuistokartta' : PAGES[page].title()}
         </h1>
-        {/* On home only: a long page title needs the room. */}
-        {page === 'home' && <LanguageButton />}
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t('close')}
-          title={t('close')}
-          onClick={closeSidebar}
-        >
-          <Icon icon={X} size={22} />
-        </button>
+        {/* Together, so that where they don't fit beside the title, they go below it as one. */}
+        <div class="panel-buttons">
+          {/* On home only: a long page title needs the room. */}
+          {page === 'home' && <LanguageButton />}
+          <button
+            type="button"
+            class="icon-button"
+            aria-label={t('close')}
+            title={t('close')}
+            onClick={closeSidebar}
+          >
+            <Icon icon={X} size={22} />
+          </button>
+        </div>
       </div>
       {page === 'home' ? (
         <Home failed={failed} />

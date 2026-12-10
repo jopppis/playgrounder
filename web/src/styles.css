@@ -99,7 +99,7 @@ main {
   top: 10px;
   right: 10px;
   left: 10px;
-  /* Above the map, which comes before it in the page. */
+  /* Above the map, which comes after it in the page. */
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
@@ -265,6 +265,8 @@ main {
   background: Canvas;
   color: CanvasText;
   line-height: 1.4;
+  /* With large text on a narrow phone, a word too long for the line breaks. */
+  overflow-wrap: break-word;
 }
 
 .panel p,
@@ -301,6 +303,7 @@ main {
   top: 0;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   min-height: 3.5rem;
@@ -314,7 +317,12 @@ main {
 /* The heading takes the focus only so that keyboard and screen reader users start there. It
    isn't a control, so it has no focus ring. */
 .panel-head :is(h1, h2, p) {
-  flex: 1;
+  flex: 1 1 0;
+  /* With large text on a narrow phone, the buttons after the title go to a row of their own,
+     and a word too long for the bar breaks. Otherwise they would go past its edge. */
+  min-width: min(7em, 100%);
+  overflow-wrap: break-word;
+  hyphens: auto;
   margin: 0;
   font-size: 1.25rem;
   line-height: 1.3;
@@ -335,8 +343,19 @@ main {
   white-space: nowrap;
 }
 
+.panel-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* In a row of their own, the buttons stay at the right. */
+.panel-head :is(h1, h2, p) + :is(.panel-buttons, .icon-button) {
+  margin-left: auto;
+}
+
 /* The bar's buttons fill it to its edges, so their focus ring is inside them. */
-.panel-head :focus-visible {
+.panel-head button:focus-visible {
   outline: 2px solid var(--on-brand);
   outline-offset: -3px;
 }
@@ -401,12 +420,14 @@ main {
   margin-top: 1.25rem;
 }
 
-/* Taller than the text, for fingers. The icon after the text says it leaves the app. */
+/* Taller than the text, for fingers. The icon after the text says it leaves the app. With
+   large text on a narrow phone, a long word breaks. */
 .details-links a {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   padding: 0.375rem 0;
+  overflow-wrap: anywhere;
 }
 
 .details .details-source {
@@ -500,6 +521,8 @@ main {
 
 .stars {
   display: flex;
+  /* With large text on a narrow phone, the last stars go to a second row. */
+  flex-wrap: wrap;
   margin-left: -0.5rem;
 }
 
@@ -856,6 +879,10 @@ main {
   display: flex;
   flex: 1;
   flex-direction: column;
+  /* A long word breaks with large text on a narrow phone. */
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .nav-title {
@@ -956,6 +983,10 @@ main {
 .segment {
   position: relative;
   flex: 1 1 auto;
+  /* With large text on a narrow phone, a long word breaks instead of going past the edge. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   padding: 0.625rem 0.5rem;
   font-weight: normal;
   text-align: center;
@@ -1052,8 +1083,9 @@ main {
   height: 1.125rem;
 }
 
-/* Checkboxes drawn by the app: accent-color can't give the yellow box its ink edge. A checked
-   box is yellow with an ink check, the same in both themes. */
+/* Checkboxes and radio buttons drawn by the app: accent-color can't give the yellow box its ink
+   edge. A checked box is yellow with an ink check, and a chosen radio button a yellow circle
+   with an ink dot, the same in both themes. */
 :is(.visited, .check) input {
   flex: none;
   box-sizing: border-box;
@@ -1071,6 +1103,17 @@ main {
     var(--accent)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f2a4d' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
     center / 85% no-repeat;
+}
+
+.check input[type="radio"] {
+  border-radius: 50%;
+}
+
+.check input[type="radio"]:checked {
+  background:
+    var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6' fill='%230f2a4d'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
 }
 
 :is(.visited, .check) input:focus-visible {

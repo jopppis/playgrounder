@@ -100,6 +100,19 @@ test('a reload keeps the sidebar page, and Back returns home without moving the 
   await expect.poll(() => storedSetting(page, 'sidebarOpen')).toBe(true);
 });
 
+test('Back returns home from a page opened after the user entered a new URL', async ({ page }) => {
+  await page.goto('/#12/60.2/24.9');
+  await openSidebar(page);
+  // As if typed in the address bar: a new history entry the app didn't make.
+  await page.evaluate(() => {
+    location.hash = '13/60.2/24.9';
+  });
+  const filters = await openPage(page, 'Kaikki suodattimet');
+  await goHome(page);
+  await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
+  await expect(filters).toBeHidden();
+});
+
 test('the language changes and stays', async ({ page }) => {
   await page.goto('/');
   await openSidebar(page);

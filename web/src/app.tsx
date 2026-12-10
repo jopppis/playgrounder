@@ -79,6 +79,14 @@ export function App() {
     <main>
       <Sidebar failed={failed} />
       <div class="map-area" inert={sidebarCovers.value}>
+        {/* Before the map, so that Tab reaches the sidebar's button first. It draws on top. */}
+        <div class="map-top">
+          <div class="map-corner">
+            <SidebarButton />
+            {failed && <p role="alert">{t('loadFailed')}</p>}
+          </div>
+          {start && <BaseSwitcher />}
+        </div>
         {/* A new map for another language: its labels and controls take the language as the
             map starts. It starts where the URL says the map is. */}
         {start && <MapView key={lang.value} manifest={start.manifest} savedView={start.view} />}
@@ -88,13 +96,6 @@ export function App() {
             <Icon icon={MapPin} size={40} />
           </div>
         )}
-        <div class="map-top">
-          <div class="map-corner">
-            <SidebarButton />
-            {failed && <p role="alert">{t('loadFailed')}</p>}
-          </div>
-          {start && <BaseSwitcher />}
-        </div>
       </div>
       <Details failed={failed} />
     </main>

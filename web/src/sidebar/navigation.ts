@@ -56,9 +56,15 @@ export function goHome(): void {
 
 /** Keeps the entries up to date, and follows Back and Forward. Call once. */
 export function trackSidebar(): void {
-  effect(() => {
+  const record = () => {
     const state = { ...entry(), sidebarPage: sidebarPage.value, sidebarOpen: sidebarOpen.value };
     history.replaceState(state, '');
+  };
+  effect(record);
+  // A hash the user enters makes an entry without the state, and Back to it wouldn't return
+  // to the page that was open there.
+  addEventListener('hashchange', () => {
+    if (entry().sidebarPage === undefined) record();
   });
   addEventListener('popstate', () => {
     // Otherwise the user changed the URL, which moves the map (src/map/map-view.tsx).
