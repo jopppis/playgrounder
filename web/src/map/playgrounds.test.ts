@@ -39,6 +39,7 @@ describe('playgroundLayers', () => {
   it('draws clusters, their counts, single playgrounds and the open one, bottom to top', () => {
     expect(ids(playgroundLayers('light', true))).toEqual([
       'playground-clusters',
+      'playground-cluster-badges',
       'playground-cluster-counts',
       'playground-points',
       'playground-selected-halo',
@@ -59,6 +60,16 @@ describe('playgroundLayers', () => {
     });
   });
 
+  it('badges the clusters whose playgrounds are all visited', () => {
+    const badges = playgroundLayers('light', true).find(
+      (l) => l.id === 'playground-cluster-badges',
+    );
+    expect(badges).toMatchObject({
+      filter: ['all', ['has', 'point_count'], expect.anything()],
+      layout: { 'icon-image': 'playground-visited-badge' },
+    });
+  });
+
   it('matches the theme', () => {
     const halo = (theme: 'light' | 'dark') =>
       playgroundLayers(theme, true).find((l) => l.id === 'playground-selected-halo')?.paint;
@@ -66,18 +77,11 @@ describe('playgroundLayers', () => {
     expect(halo('dark')).toMatchObject({ 'circle-color': '#ffffff' });
   });
 
-  it('draws clusters yellow, blue once partly visited or green once all, edged with ink on the light map', () => {
+  it('draws clusters yellow, or blue once visited, edged with ink on the light map', () => {
     const layer = (theme: 'light' | 'dark', id: string) =>
       playgroundLayers(theme, true).find((l) => l.id === id)?.paint;
     expect(layer('light', 'playground-clusters')).toMatchObject({
-      'circle-color': [
-        'case',
-        expect.anything(),
-        '#17823b',
-        expect.anything(),
-        '#fec601',
-        '#1468d7',
-      ],
+      'circle-color': ['case', expect.anything(), '#fec601', '#1468d7'],
       'circle-stroke-color': '#0f2a4d',
     });
     expect(layer('dark', 'playground-clusters')).toMatchObject({

@@ -24,7 +24,14 @@ import {
   shown,
   visitedIds,
 } from '../state';
-import { addMarkers, MARKER, MARKER_SIZE, VISITED_MARKER } from './markers';
+import {
+  addMarkers,
+  badgeOffset,
+  MARKER,
+  MARKER_SIZE,
+  VISITED_BADGE,
+  VISITED_MARKER,
+} from './markers';
 import type { Theme } from './style';
 
 const SOURCE = 'playgrounds';
@@ -44,9 +51,9 @@ const EDGE = 40;
 
 // The Taivas palette (src/styles.css): unvisited playgrounds are the accent's sun yellow with an
 // ink rider, and visited ones the brand's blue with a white rider and a green badge with a white
-// check. A cluster is yellow with an ink count while none of its playgrounds are visited, blue
-// with a white one once some are, and green once all are. The green is the hue between the blue
-// and the yellow, and white on it is 4.9:1.
+// check. A cluster is yellow with an ink count while none of its playgrounds are visited, and
+// blue with a white one once some are, with the green badge once all are. The green is the hue
+// between the blue and the yellow, and white on it is 4.9:1.
 const BRAND = '#1468d7';
 const ACCENT = '#fec601';
 const VISITED = '#17823b';
@@ -60,6 +67,7 @@ const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenSt
 const EMPTY: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 
 const CLUSTERS = 'playground-clusters';
+const CLUSTER_BADGES = 'playground-cluster-badges';
 const CLUSTER_COUNTS = 'playground-cluster-counts';
 const POINTS = 'playground-points';
 const SELECTED_HALO = 'playground-selected-halo';
@@ -101,8 +109,8 @@ const SELECTED_SCALE = 1.35;
 /**
  * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): a disc with
  * the spring rider, yellow, or blue with a green check badge once visited. A cluster is a disc
- * with its count: yellow, blue once some of its playgrounds are visited, or green once all are.
- * Counts need the base map's glyphs.
+ * with its count: yellow, or blue once some of its playgrounds are visited, with the green check
+ * badge once all are. Counts need the base map's glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
   const { edge, contrast } = themeColours(theme);
@@ -120,6 +128,17 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
     'icon-ignore-placement': true,
   });
 
+  // A cluster's radius by its number of playgrounds: larger from 10 and from 100. MapLibre draws
+  // the edge outside the radius.
+  const bySize = (small: unknown, medium: unknown, large: unknown) =>
+    ['step', ['get', 'point_count'], small, 10, medium, 100, large] as ExpressionSpecification;
+  const radii = [17, 20, 24] as const;
+  const clusterEdge = 2;
+  const [badgeSmall, badgeMedium, badgeLarge] = radii.map((radius) => [
+    'literal',
+    badgeOffset(radius + clusterEdge),
+  ]);
+
   const layers: LayerSpecification[] = [
     {
       id: CLUSTERS,
@@ -127,10 +146,22 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       source: SOURCE,
       filter: ['has', 'point_count'],
       paint: {
-        'circle-radius': ['step', ['get', 'point_count'], 17, 10, 20, 100, 24],
-        'circle-color': ['case', allVisited, VISITED, noneVisited, ACCENT, BRAND],
-        'circle-stroke-width': 2,
+        'circle-radius': bySize(...radii),
+        'circle-color': ['case', noneVisited, ACCENT, BRAND],
+        'circle-stroke-width': clusterEdge,
         'circle-stroke-color': edge,
+      },
+    },
+    {
+      id: CLUSTER_BADGES,
+      type: 'symbol',
+      source: SOURCE,
+      filter: ['all', ['has', 'point_count'], allVisited],
+      layout: {
+        'icon-image': VISITED_BADGE,
+        'icon-offset': bySize(badgeSmall, badgeMedium, badgeLarge),
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
       },
     },
   ];
