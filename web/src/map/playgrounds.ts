@@ -42,8 +42,10 @@ const TAP_TOLERANCE = 12;
 /** How close to the map's edge, in pixels, the open playground may be before the map moves. */
 const EDGE = 40;
 
-// Playgrounds are the accent's sun yellow, with an ink slide or count (the Taivas palette in
-// src/styles.css). Yellow is about 1.3:1 on the light map, so there their edge is ink too.
+// The Taivas palette (src/styles.css): playgrounds are the brand's sky blue with an ink slide,
+// and clusters the accent's sun yellow with an ink count. Both are light, so on the light map
+// their edge is ink. Green means visited.
+const BRAND = '#5c9cf0';
 const ACCENT = '#fec601';
 const INK = '#0f2a4d';
 
@@ -78,13 +80,25 @@ export function toSourceData(
 }
 
 /**
- * The map's ground, inside visited markers, the edge of unvisited ones, the ring and check of
- * visited ones, and the open playground's halo.
+ * The map's ground, the edge between the map and a marker or cluster, the green of visited
+ * playgrounds and the check on it, and the open playground's halo.
  */
 function themeColours(theme: Theme) {
   return theme === 'dark'
-    ? { ground: '#121212', edge: '#121212', visited: ACCENT, contrast: '#ffffff' }
-    : { ground: '#ffffff', edge: INK, visited: INK, contrast: '#1a1a1a' };
+    ? {
+        ground: '#121212',
+        edge: '#121212',
+        visited: '#40c057',
+        onVisited: INK,
+        contrast: '#ffffff',
+      }
+    : {
+        ground: '#ffffff',
+        edge: INK,
+        visited: '#2b8a3e',
+        onVisited: '#ffffff',
+        contrast: '#1a1a1a',
+      };
 }
 
 /** How big a marker is at a zoom: smaller where the map shows many. */
@@ -93,10 +107,10 @@ const MARKER_SCALE: ExpressionSpecification = ['interpolate', ['linear'], ['zoom
 const SELECTED_SCALE = 1.35;
 
 /**
- * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): unvisited
- * ones are filled discs with a slide, visited ones are rings with a check. A cluster is a disc
- * with its count, or a ring once all of its playgrounds are visited. Counts need the base
- * map's glyphs.
+ * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): a disc with
+ * a slide, with a yellow ring, or a green ring and a check badge once visited. A cluster is a
+ * disc with its count, or a green ring once all of its playgrounds are visited. Counts need the
+ * base map's glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
   const { ground, edge, visited: visitedColour, contrast } = themeColours(theme);
@@ -179,7 +193,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     attribution: ATTRIBUTION,
   });
   map.addSource(SELECTED_SOURCE, { type: 'geojson', data: EMPTY });
-  addMarkers(map, { fill: ACCENT, symbol: INK, ...themeColours(theme) });
+  addMarkers(map, { fill: BRAND, symbol: INK, ring: ACCENT, ...themeColours(theme) });
   for (const layer of playgroundLayers(theme, Boolean(map.getStyle().glyphs))) {
     map.addLayer(layer);
   }
