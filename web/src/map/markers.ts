@@ -5,6 +5,7 @@
 // and by symbol, not only by colour.
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { SLIDE } from '../glyph';
 
 export const MARKER = 'playground';
 export const VISITED_MARKER = 'playground-visited';
@@ -14,14 +15,6 @@ export const MARKER_SIZE = 30;
 /** How much of the marker the symbol takes. */
 const SYMBOL_SIZE = 18;
 
-/** A slide and its ladder, on Lucide's 24-unit grid. Lucide has no playground icon. */
-export const SLIDE = [
-  'M4 21V5',
-  'M9 21V7',
-  'M4 13h5',
-  'M4 7h5',
-  'M9 7c4.5 0 6 4 7.5 8.5S19 21 21 21',
-];
 /** Lucide's check. */
 const CHECK = ['M20 6 9 17l-5-5'];
 

@@ -61,6 +61,82 @@ main {
 
 .maplibregl-ctrl-group {
   background: Canvas;
+  color: CanvasText;
+}
+
+.maplibregl-ctrl-group button {
+  color: inherit;
+}
+
+/* MapLibre's buttons, with Lucide icons (map/controls.ts). */
+.map-icon {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+/* The location button: a crosshair until it finds the user, then with a dot in the middle,
+   filled while the map follows them. Crossed out when the location is lost or not allowed. */
+.locate-dot,
+.locate-off {
+  display: none;
+}
+
+.maplibregl-ctrl-geolocate:is(
+    .maplibregl-ctrl-geolocate-active,
+    .maplibregl-ctrl-geolocate-background
+  )
+  .map-icon {
+  color: var(--accent);
+}
+
+.maplibregl-ctrl-geolocate:is(
+    .maplibregl-ctrl-geolocate-active,
+    .maplibregl-ctrl-geolocate-background
+  )
+  .locate-dot {
+  display: inline;
+}
+
+.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-active .locate-dot {
+  fill: currentColor;
+}
+
+.maplibregl-ctrl-geolocate:is(
+    :disabled,
+    .maplibregl-ctrl-geolocate-active-error,
+    .maplibregl-ctrl-geolocate-background-error
+  )
+  .locate {
+  display: none;
+}
+
+.maplibregl-ctrl-geolocate:is(
+    :disabled,
+    .maplibregl-ctrl-geolocate-active-error,
+    .maplibregl-ctrl-geolocate-background-error
+  )
+  .locate-off {
+  display: inline;
+}
+
+.maplibregl-ctrl button:disabled .map-icon {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .maplibregl-ctrl-geolocate-waiting .map-icon {
+    animation: maplibregl-spin 2s linear infinite;
+  }
+}
+
+.maplibregl-ctrl-attrib-button {
+  background: none;
+}
+
+.maplibregl-ctrl-attrib-button svg {
+  display: block;
+  margin: 2px;
 }
 
 /* Along the top of the map: the button that opens the sidebar and a failure to load at the
@@ -198,12 +274,6 @@ main {
 @media (prefers-color-scheme: dark) {
   .maplibregl-ctrl-group button + button {
     border-top-color: #444;
-  }
-
-  /* MapLibre's icons are dark images. This makes them light and keeps their hue. */
-  .maplibregl-ctrl .maplibregl-ctrl-icon,
-  .maplibregl-ctrl-attrib.maplibregl-compact::after {
-    filter: invert(1) hue-rotate(180deg);
   }
 
   .maplibregl-ctrl.maplibregl-ctrl-attrib {
