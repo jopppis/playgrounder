@@ -4,7 +4,7 @@ How to operate Playgrounder 1.0. Sections for procedures that don't exist yet na
 
 ## Publish playground data
 
-Step 31 will run this automatically when a change to `data/` is merged to `main`. By hand:
+Step 33 will run this automatically when a change to `data/` is merged to `main`. By hand:
 
 ```sh
 uv run pg build               # validates, then writes build/data/
@@ -16,7 +16,7 @@ uv run pg publish
 
 ## Deploy the web app
 
-Step 32 will run this automatically when a change to `web/` is merged to `main`. By hand:
+Step 34 will run this automatically when a change to `web/` is merged to `main`. By hand:
 
 ```sh
 uv run pg deploy-web --dry-run
@@ -60,7 +60,7 @@ Open a PR with the change to `data/` and close the issue from it. Once the data 
 
 ## Refresh the base map
 
-The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. GitHub runs scheduled and manual workflows only from `main`, so both start at cutover (plan step 36). Until then, and after it too, a push that changes the workflow or `pg basemap` runs a dry run.
+The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. GitHub runs scheduled and manual workflows only from `main`, so both start at cutover (plan step 38). Until then, and after it too, a push that changes the workflow or `pg basemap` runs a dry run.
 
 By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
 

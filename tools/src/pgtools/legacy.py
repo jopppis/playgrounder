@@ -410,7 +410,7 @@ def run(args: argparse.Namespace) -> int:
     try:
         rows, pending = read_export(args.export)
         if pending:
-            # 1.0 has no changes file format yet (plan step 28) to carry them over in.
+            # 1.0 has no changes file format yet (plan step 29) to carry them over in.
             raise LegacyError(
                 f"{len(pending)} 0.x proposals are pending. Approve or reject them in 0.x,"
                 " then export again."
