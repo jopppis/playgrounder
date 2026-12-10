@@ -70,7 +70,7 @@ export function VisitSection({ playgroundId }: { playgroundId: number }) {
             <button type="submit" class="button" value="cancel">
               {t('cancel')}
             </button>
-            <button type="submit" class="button primary" value="remove">
+            <button type="submit" class="button danger" value="remove">
               {t('remove')}
             </button>
           </div>

@@ -250,7 +250,7 @@ function ClearButton({ disabled }: { disabled: boolean }) {
             <button type="submit" class="button" value="cancel">
               {t('cancel')}
             </button>
-            <button type="submit" class="button primary" value="clear">
+            <button type="submit" class="button danger" value="clear">
               {t('remove')}
             </button>
           </div>

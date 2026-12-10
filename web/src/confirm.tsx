@@ -11,7 +11,10 @@ export function openDialog(dialog: HTMLDialogElement | null): void {
   dialog.showModal();
 }
 
-/** Asks with a title and text. onConfirm runs when the user chooses the action. */
+/**
+ * Asks with a title and text. onConfirm runs when the user chooses the action, which loses
+ * something, so its button is red.
+ */
 export function ConfirmDialog({
   dialog,
   title,
@@ -42,7 +45,7 @@ export function ConfirmDialog({
           <button type="submit" class="button" value="cancel">
             {t('cancel')}
           </button>
-          <button type="submit" class="button primary" value="confirm">
+          <button type="submit" class="button danger" value="confirm">
             {action}
           </button>
         </div>
