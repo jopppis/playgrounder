@@ -41,8 +41,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
   const supervised = options.supervised || current.supervised;
 
   return (
-    <section class="filters" aria-labelledby="filters-title">
-      <h2 id="filters-title">{t('filters')}</h2>
+    <div class="filters">
       <div class="filter-count">
         <p>{t('onMap')(shown.value.length, data.features.length)}</p>
         {isFiltered(current) && (
@@ -54,17 +53,21 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
 
       <fieldset class="options">
         <legend>{t('filter.visits')}</legend>
-        {VISITED.map((value) => (
-          <label key={String(value)} class="check">
-            <input
-              type="radio"
-              name="filter-visited"
-              checked={current.visited === value}
-              onChange={() => set({ visited: value })}
-            />
-            {t(value === undefined ? 'filter.all' : value ? 'filter.visited' : 'filter.unvisited')}
-          </label>
-        ))}
+        <div class="segmented">
+          {VISITED.map((value) => (
+            <label key={String(value)} class="segment">
+              <input
+                type="radio"
+                name="filter-visited"
+                checked={current.visited === value}
+                onChange={() => set({ visited: value })}
+              />
+              {t(
+                value === undefined ? 'filter.all' : value ? 'filter.visited' : 'filter.unvisited',
+              )}
+            </label>
+          ))}
+        </div>
       </fieldset>
 
       <label class="field">
@@ -164,6 +167,6 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         />
         {t('filter.hideUnnamed')}
       </label>
-    </section>
+    </div>
   );
 }

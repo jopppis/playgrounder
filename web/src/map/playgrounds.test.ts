@@ -50,12 +50,12 @@ describe('playgroundLayers', () => {
     expect(ids(playgroundLayers('light', false))).not.toContain('playground-cluster-counts');
   });
 
-  it('sets visited playgrounds apart by fill, not only colour', () => {
+  it('sets visited playgrounds apart by their marker, with unvisited ones on top', () => {
     const points = playgroundLayers('light', true).find((l) => l.id === 'playground-points');
-    // Unvisited: filled with the accent. Visited: filled with the map's ground, an accent ring.
-    expect(points?.paint).toMatchObject({
-      'circle-color': ['case', expect.anything(), '#ffffff', '#4a90e2'],
-      'circle-stroke-color': ['case', expect.anything(), '#4a90e2', '#ffffff'],
+    // Unvisited: a filled disc with a slide. Visited: a ring with a check (src/map/markers.ts).
+    expect(points?.layout).toMatchObject({
+      'icon-image': ['case', expect.anything(), 'playground-visited', 'playground'],
+      'symbol-sort-key': ['case', expect.anything(), 0, 1],
     });
   });
 

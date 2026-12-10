@@ -36,8 +36,7 @@ export function EditsSection() {
   };
 
   return (
-    <section class="edits" aria-labelledby="edits-title">
-      <h2 id="edits-title">{t('editsTitle')}</h2>
+    <div class="edits">
       <p>{t('editsText')}</p>
       <div class="actions">
         <button type="button" class="button" onClick={startAdding}>
@@ -108,7 +107,7 @@ export function EditsSection() {
       >
         <p>{t(discarding?.op === 'add' ? 'discardAddText' : 'discardText')}</p>
       </ConfirmDialog>
-    </section>
+    </div>
   );
 }
 

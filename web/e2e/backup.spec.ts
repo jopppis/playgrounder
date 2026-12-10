@@ -1,5 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import { details, expect, sidebar, storedVisit, test, today } from './fixtures.ts';
+import {
+  details,
+  expect,
+  goHome,
+  openPage,
+  sidebar,
+  storedVisit,
+  test,
+  today,
+} from './fixtures.ts';
 
 test('a backup brings visits and ratings back, and deleting the data removes them', async ({
   page,
@@ -11,7 +20,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await expect.poll(() => storedVisit(page, 3)).toMatchObject({ rating: 4 });
   await panel.getByRole('button', { name: 'Sulje' }).click();
 
-  const myData = sidebar(page).getByRole('region', { name: 'Omat tiedot' });
+  const myData = await openPage(page, 'Omat tiedot');
   await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeVisible();
   const downloading = page.waitForEvent('download');
   await myData.getByRole('button', { name: 'Vie varmuuskopio' }).click();
@@ -35,6 +44,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await expect(page).not.toHaveURL(/p=3/);
   await page.reload();
   await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await openPage(page, 'Omat tiedot');
   await expect(myData.getByRole('button', { name: 'Vie varmuuskopio' })).toBeHidden();
 
   const choosing = page.waitForEvent('filechooser');
@@ -45,10 +55,11 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await dialog.getByRole('button', { name: 'Tuo', exact: true }).click();
 
   await expect(myData.getByText('Varmuuskopio tuotiin.')).toBeVisible();
-  await expect(sidebar(page).getByText('1 / 3')).toBeVisible();
   // The browser held nothing else, so the file counts as its backup.
   await expect(myData.getByText('Viimeisin varmuuskopio tehtiin tänään.')).toBeVisible();
   await expect.poll(() => storedVisit(page, 3)).toMatchObject({ rating: 4 });
+  await goHome(page);
+  await expect(sidebar(page).getByText('1 / 3')).toBeVisible();
 
   await page.goto('/#p=3');
   await page.reload();
@@ -57,14 +68,17 @@ test('a backup brings visits and ratings back, and deleting the data removes the
 
   // Deleting the data asks first, and then it is gone after a reload too.
   await panel.getByRole('button', { name: 'Sulje' }).click();
+  await openPage(page, 'Omat tiedot');
   await myData.getByRole('button', { name: 'Poista tiedot' }).click();
   const confirm = page.getByRole('dialog', { name: 'Poistetaanko tiedot?' });
   await confirm.getByRole('button', { name: 'Poista' }).click();
   await expect(myData.getByText('Tiedot poistettiin.')).toBeVisible();
-  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
   await expect.poll(() => storedVisit(page, 3)).toBeNull();
+  await goHome(page);
+  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
   await expect(page).not.toHaveURL(/p=3/);
   await page.reload();
   await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await openPage(page, 'Omat tiedot');
   await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeHidden();
 });

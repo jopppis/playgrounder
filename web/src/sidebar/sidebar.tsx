@@ -3,22 +3,46 @@
 // On a wide screen it is a column beside the map, which the details panel takes over while a
 // playground is open. On a phone it covers the map, and choosing a playground in it shows the
 // map again. A button on the map opens it.
+//
+// The home page has the search, the user's progress and a list of the other pages: filters,
+// statistics, the user's changes to the map and their data. A page opens in the sidebar, and
+// the back button or Escape returns home.
 
-import { Menu, Search, X } from 'lucide';
+import {
+  ArrowLeft,
+  ChartColumn,
+  ChevronRight,
+  HardDrive,
+  type IconNode,
+  MapPinPen,
+  Menu,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide';
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { type Lang, lang, t } from '../i18n';
 import { Icon } from '../icon';
 import {
+  edits,
   filters,
   goTo,
+  lastBackupAt,
+  masterById,
   placing,
   playgrounds,
+  type SidebarPage,
   selectedId,
   shown,
   sidebarOpen,
+  sidebarPage,
+  visitedIds,
+  visits,
   wide,
 } from '../state';
+import { daysSince } from '../store/backup';
+import { pendingEdits } from '../store/edits';
 import { saveSetting } from '../store/local';
 import { EditsSection } from './edits-section';
 import { FilterSection } from './filter-section';
@@ -28,24 +52,41 @@ import { BackupReminder, MyDataSection } from './my-data';
 import { firstResult, query, SearchResults } from './search-results';
 import { MunicipalitySection, VisitedSection, YearSection } from './stats-sections';
 
+/** The pages besides home: their icons and titles. */
+const PAGES: Record<Exclude<SidebarPage, 'home'>, { icon: IconNode; title: () => string }> = {
+  filters: { icon: SlidersHorizontal, title: () => t('filters') },
+  stats: { icon: ChartColumn, title: () => t('stats') },
+  edits: { icon: MapPinPen, title: () => t('editsTitle') },
+  data: { icon: HardDrive, title: () => t('myData') },
+};
+
 export function Sidebar({ failed }: { failed: boolean }) {
   const open = sidebarOpen.value;
-  const data = playgrounds.value;
+  const page = sidebarPage.value;
   const heading = useRef<HTMLHeadingElement>(null);
   const wasOpen = useRef(open);
+  const wasPage = useRef(page);
 
   useEffect(() => {
-    // Opened by the user: keyboard and screen reader users start at the top, as in the details.
-    if (open && !wasOpen.current) heading.current?.focus({ preventScroll: true });
+    // Opened by the user, or another page: keyboard and screen reader users start at the top.
+    // Back home, they return to the page's row.
+    const from = wasPage.current;
+    if (open && page === 'home' && from !== 'home') {
+      document.querySelector<HTMLElement>(`.nav-row[data-page="${from}"]`)?.focus();
+    } else if (open && (!wasOpen.current || page !== from)) {
+      heading.current?.focus({ preventScroll: true });
+    }
     wasOpen.current = open;
-  }, [open]);
+    wasPage.current = page;
+  }, [open, page]);
 
-  // Escape clears the search, or closes the sidebar where it covers the map. In a dialog, it
-  // closes only the dialog.
+  // Escape clears the search, goes back home from a page, or closes the sidebar where it
+  // covers the map. In a dialog, it closes only the dialog.
   const onKeyDown = (event: TargetedKeyboardEvent<HTMLElement>) => {
     const inDialog = event.target instanceof Element && event.target.closest('dialog');
     if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
-    if (query.value) query.value = '';
+    if (page === 'home' && query.value) query.value = '';
+    else if (page !== 'home') sidebarPage.value = 'home';
     else if (!wide.value) closeSidebar();
     else return;
     event.preventDefault();
@@ -54,10 +95,24 @@ export function Sidebar({ failed }: { failed: boolean }) {
   return (
     <aside class="sidebar panel" aria-label={t('sidebar')} hidden={!open} onKeyDown={onKeyDown}>
       <div class="panel-head">
-        <h1 ref={heading} tabIndex={-1}>
-          Leikkipuistokartta
+        {page !== 'home' && (
+          <button
+            type="button"
+            class="icon-button back"
+            aria-label={t('back')}
+            title={t('back')}
+            onClick={() => {
+              sidebarPage.value = 'home';
+            }}
+          >
+            <Icon icon={ArrowLeft} size={22} />
+          </button>
+        )}
+        <h1 id="sidebar-title" ref={heading} tabIndex={-1}>
+          {page === 'home' ? 'Leikkipuistokartta' : PAGES[page].title()}
         </h1>
-        <LanguageButton />
+        {/* On home only: a long page title needs the room. */}
+        {page === 'home' && <LanguageButton />}
         <button
           type="button"
           class="icon-button"
@@ -68,30 +123,103 @@ export function Sidebar({ failed }: { failed: boolean }) {
           <Icon icon={X} size={22} />
         </button>
       </div>
-      <SearchField />
-      {data && query.value.trim() ? (
-        <SearchResults data={data} />
+      {page === 'home' ? (
+        <Home failed={failed} />
       ) : (
-        <>
-          <InstallReminder />
-          <BackupReminder />
-          {data ? (
-            <>
-              <VisitedSection data={data} />
-              <FilterSection data={data} />
-              <MunicipalitySection data={data} />
-              <YearSection />
-              <EditsSection />
-            </>
-          ) : (
-            !failed && <p role="status">{t('loading')}</p>
-          )}
-          {/* Also when the playgrounds failed to load: the user's data is still here. */}
-          <MyDataSection />
-        </>
+        <section class="page" aria-labelledby="sidebar-title">
+          <Page page={page} failed={failed} />
+        </section>
       )}
     </aside>
   );
+}
+
+function Home({ failed }: { failed: boolean }) {
+  const data = playgrounds.value;
+  if (data && query.value.trim()) {
+    return (
+      <>
+        <SearchField />
+        <SearchResults data={data} />
+      </>
+    );
+  }
+  return (
+    <>
+      <SearchField />
+      <InstallReminder />
+      <BackupReminder />
+      {data ? <VisitedSection data={data} /> : !failed && <p role="status">{t('loading')}</p>}
+      <nav class="nav" aria-label={t('sidebar')}>
+        <ul>
+          {/* Only the user's data shows when the playgrounds failed to load. */}
+          {data && <NavRow page="filters" value={filtersValue()} />}
+          {data && <NavRow page="stats" />}
+          {data && <NavRow page="edits" value={editsValue()} />}
+          <NavRow page="data" value={dataValue()} />
+        </ul>
+      </nav>
+    </>
+  );
+}
+
+function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: boolean }) {
+  const data = playgrounds.value;
+  if (page === 'data') return <MyDataSection />;
+  if (!data) return failed ? null : <p role="status">{t('loading')}</p>;
+  if (page === 'filters') return <FilterSection data={data} />;
+  if (page === 'edits') return <EditsSection />;
+  return visitedIds.value.size > 0 ? (
+    <>
+      <MunicipalitySection data={data} />
+      <YearSection />
+    </>
+  ) : (
+    <p>{t('noStats')}</p>
+  );
+}
+
+/** A row that opens a page, with its icon, its title and what it holds now. */
+function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; value?: string }) {
+  const { icon, title } = PAGES[page];
+  return (
+    <li>
+      <button
+        type="button"
+        class="nav-row"
+        data-page={page}
+        onClick={() => {
+          sidebarPage.value = page;
+        }}
+      >
+        <Icon icon={icon} size={22} />
+        <span class="nav-text">
+          <span class="nav-title">{title()}</span>
+          {value && <span class="nav-value">{value}</span>}
+        </span>
+        <Icon icon={ChevronRight} size={20} />
+      </button>
+    </li>
+  );
+}
+
+/** How many playgrounds show, while filters hide some. */
+function filtersValue(): string | undefined {
+  const total = playgrounds.value?.features.length ?? 0;
+  return isFiltered(filters.value) ? t('showing')(shown.value.length, total) : undefined;
+}
+
+/** How many changes wait to be sent. */
+function editsValue(): string | undefined {
+  const pending = pendingEdits(edits.value.values(), masterById.value).length;
+  return pending > 0 ? t('editsCount')(pending) : undefined;
+}
+
+/** When the last backup was, once there is something to back up. */
+function dataValue(): string | undefined {
+  const last = lastBackupAt.value;
+  if (last !== undefined) return t('backupAge')(daysSince(last, new Date()));
+  return visits.value.size > 0 || edits.value.size > 0 ? t('noBackupShort') : undefined;
 }
 
 /** Changes the language to the other one, and names it in that language. */

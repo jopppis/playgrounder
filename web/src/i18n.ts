@@ -46,6 +46,13 @@ const fi = {
   'base.aerial': 'Ilmakuva',
 
   sidebar: 'Haku, suodattimet ja tilastot',
+  back: 'Takaisin',
+  stats: 'Tilastot',
+  noStats: 'Tilastot näkyvät, kun olet merkinnyt käyntejä.',
+  editsCount: (n: number) => (n === 1 ? '1 muutos' : `${formatNumber(n)} muutosta`),
+  // Varmuuskopio 41 päivää sitten
+  backupAge: (days: number) => `Varmuuskopio ${daysAgo(days)}`,
+  noBackupShort: 'Ei varmuuskopiota',
   // The button that changes the language, in the other language.
   otherLanguage: 'In English',
   // Shown on the sidebar's button while filters hide playgrounds.
@@ -239,6 +246,12 @@ const en: Strings = {
   'base.aerial': 'Aerial',
 
   sidebar: 'Search, filters and statistics',
+  back: 'Back',
+  stats: 'Statistics',
+  noStats: 'Statistics show once you have recorded visits.',
+  editsCount: (n) => (n === 1 ? '1 change' : `${formatNumber(n)} changes`),
+  backupAge: (days) => `Backup ${daysAgo(days)}`,
+  noBackupShort: 'No backup',
   otherLanguage: 'Suomeksi',
   showing: (shown, total) => `Showing ${formatNumber(shown)} of ${formatNumber(total)}`,
   search: 'Search for a playground',

@@ -11,6 +11,11 @@
   --control-edge: color-mix(in srgb, CanvasText 45%, Canvas);
   --hover: rgb(128 128 128 / 15%);
   --focus-ring: 0 0 2px 2px #0096ff;
+  /* The panels' bars and primary buttons: a darker blue, so white text on it is 5.2:1. */
+  --brand: #2b6cc4;
+  --on-brand: #ffffff;
+  /* Behind a notice that the user's data is at risk: the yellow of 0.x, faint. */
+  --notice: color-mix(in srgb, #fec601 25%, Canvas);
 }
 
 html,
@@ -215,6 +220,8 @@ main {
 /* The sidebar and the details panel. */
 
 .panel {
+  /* The side padding, which the bar at the top reaches across. */
+  --pad-x: 1rem;
   box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -251,31 +258,50 @@ main {
   font-weight: 600;
 }
 
+/* The bar at the top of a panel: its title and buttons. It stays while the panel scrolls. */
 .panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 3.5rem;
+  box-sizing: border-box;
+  margin: 0 calc(-1 * var(--pad-x)) 1rem;
+  padding: 0.375rem 0.375rem 0.375rem var(--pad-x);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 /* The heading takes the focus only so that keyboard and screen reader users start there. It
    isn't a control, so it has no focus ring. */
-.panel-head h1,
-.panel-head h2 {
-  margin: 0.4rem 0 0;
+.panel-head :is(h1, h2, p) {
+  flex: 1;
+  margin: 0;
   font-size: 1.25rem;
   line-height: 1.3;
   outline: none;
 }
 
 .panel-head p {
-  margin-top: 0.6rem;
+  font-size: 1rem;
 }
 
-/* Beside the close button, level with its middle. */
+.panel-head .back {
+  margin-left: calc(0.375rem - var(--pad-x));
+}
+
 .panel-head .language {
-  margin: 0.5rem 0 0 auto;
+  margin: 0 0.25rem;
+  padding: 0.5rem 0.25rem;
   white-space: nowrap;
+}
+
+/* The page's focus ring doesn't show on the bar's blue. */
+.panel-head :focus-visible {
+  outline: 2px solid var(--on-brand);
+  outline-offset: -3px;
 }
 
 /* On a phone the sidebar covers the map, and the details panel is a sheet below it. */
@@ -285,13 +311,13 @@ main {
   inset: 0;
   /* Above the map's controls. */
   z-index: 10;
-  padding: 0.75rem 1rem 1.5rem;
+  padding: 0 var(--pad-x) 1.5rem;
 }
 
 .details {
   flex: none;
   max-height: 50%;
-  padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom));
+  padding: 0 var(--pad-x) max(1rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
 }
 
@@ -306,9 +332,10 @@ main {
     position: static;
     order: -1;
     flex: none;
+    --pad-x: 1.25rem;
     width: 24rem;
     max-height: none;
-    padding: 1rem 1.25rem 1.5rem;
+    padding: 0 var(--pad-x) 1.5rem;
     border-top: 0;
     border-right: 1px solid var(--rule);
   }
@@ -560,9 +587,18 @@ main {
 }
 
 .button.primary {
-  border-color: CanvasText;
-  background: CanvasText;
-  color: Canvas;
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+}
+
+.button.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
 }
 
 .link-button {
@@ -614,7 +650,6 @@ main {
 
 .search {
   position: relative;
-  margin-top: 0.75rem;
 }
 
 .search svg {
@@ -718,16 +753,144 @@ main {
   background: var(--accent);
 }
 
+/* Finland's progress stands out, in larger numbers and a thicker bar. */
+.progress-list.main > :first-child {
+  align-items: baseline;
+}
+
+.progress-list.main > :first-child > :nth-child(2) {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.progress-list.main > :first-child progress {
+  height: 0.75rem;
+}
+
+/* The home page's list of the other pages, one row each, between rules. */
+.panel .nav {
+  margin: 1.5rem calc(-1 * var(--pad-x)) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem var(--pad-x);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.nav-row:hover {
+  background: var(--hover);
+}
+
+.nav-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.nav-row > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.nav-row > svg:first-child {
+  color: var(--accent);
+}
+
+.nav-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.nav-title {
+  font-weight: 600;
+}
+
+.nav-value {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.page > section + section {
+  margin-top: 1.5rem;
+}
+
+/* A notice that the user's data is at risk: a backup is due, or Safari may delete it. */
+.panel .reminder {
+  padding: 0.75rem;
+  border-radius: 6px;
+  background: var(--notice);
+}
+
+@media (forced-colors: active) {
+  .panel .reminder {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Radio buttons as one row of segments. The chosen one is filled. */
+.segmented {
+  display: flex;
+  margin-top: 0.375rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 0.875rem;
+}
+
+.segment {
+  position: relative;
+  flex: 1 1 auto;
+  padding: 0.625rem 0.5rem;
+  font-weight: normal;
+  text-align: center;
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: 1px solid var(--control-edge);
+}
+
+.segment:has(:checked) {
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+}
+
+.segment:has(:focus-visible) {
+  box-shadow: inset 0 0 0 3px #0096ff;
+}
+
+.segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .segment:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 .filters {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 1rem;
-}
-
-/* The count goes with the heading. */
-.filters h2 {
-  margin-bottom: -0.5rem;
 }
 
 .filter-count {
@@ -746,6 +909,11 @@ main {
   padding: 0;
   border: 0;
   min-inline-size: 0;
+}
+
+/* The visits filter's segments span the sidebar. */
+.options:has(> .segmented) {
+  align-self: stretch;
 }
 
 .options legend,
@@ -825,6 +993,15 @@ main {
   width: 2.25rem;
   height: 2.25rem;
   margin: 0;
+}
+
+/* The bar's buttons, on its blue. */
+.panel-head .icon-button {
+  margin: 0;
+}
+
+.panel-head .icon-button:hover {
+  background: rgb(255 255 255 / 15%);
 }
 
 .edit-list p.result {

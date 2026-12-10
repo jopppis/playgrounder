@@ -48,6 +48,19 @@ export function sidebar(page: Page) {
   return page.getByRole('complementary', { name: 'Haku, suodattimet ja tilastot' });
 }
 
+/** Opens a page of the sidebar from its home page, and returns the page. */
+export async function openPage(page: Page, title: string) {
+  await sidebar(page)
+    .getByRole('button', { name: new RegExp(`^${title}`) })
+    .click();
+  return sidebar(page).getByRole('region', { name: title });
+}
+
+/** Returns the sidebar to its home page. */
+export async function goHome(page: Page) {
+  await sidebar(page).getByRole('button', { name: 'Takaisin' }).click();
+}
+
 /**
  * The visit the browser has stored for a playground, or null. A test waits for this before
  * reloading, because the app saves in the background and a reload could cut the write short.

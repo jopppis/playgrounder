@@ -1,4 +1,4 @@
-import { details, expect, sidebar, storedSetting, storedVisit, test } from './fixtures.ts';
+import { details, expect, openPage, storedSetting, storedVisit, test } from './fixtures.ts';
 
 test('ratings are saved', async ({ page }) => {
   await page.goto('/#p=3');
@@ -15,7 +15,7 @@ test('ratings are saved', async ({ page }) => {
 
   // The "my rating at least 4" filter keeps it on the map and hides the other two.
   await panel.getByRole('button', { name: 'Sulje' }).click();
-  const side = sidebar(page);
+  const side = await openPage(page, 'Suodattimet');
   const rating = side.getByRole('combobox', { name: 'Oma arvio' });
   await rating.selectOption({ label: '5 tähteä' });
   await expect(side.getByText('Kartalla 0 / 3 leikkipaikkaa')).toBeVisible();
@@ -27,6 +27,7 @@ test('ratings are saved', async ({ page }) => {
   // The closed playground leaves the URL after a pause. Reloading before that would open it.
   await expect(page).not.toHaveURL(/p=3/);
   await page.reload();
+  await openPage(page, 'Suodattimet');
   await expect(rating).toHaveValue('4');
   await expect(side.getByText('Kartalla 1 / 3 leikkipaikkaa')).toBeVisible();
 });

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { details, expect, sidebar, storedEdit, test, today } from './fixtures.ts';
+import { details, expect, openPage, storedEdit, test, today } from './fixtures.ts';
 
 test('a moved and an added playground are in the exported changes', async ({ page }) => {
   await page.goto('/#17/60.23195/24.778303&p=1');
@@ -25,7 +25,7 @@ test('a moved and an added playground are in the exported changes', async ({ pag
   // The change is still there after a reload, and the sidebar lists it.
   await page.reload();
   await panel.getByRole('button', { name: 'Sulje' }).click();
-  const changes = sidebar(page).getByRole('region', { name: 'Muutoksesi karttaan' });
+  const changes = await openPage(page, 'Muutoksesi karttaan');
   await expect(changes.getByRole('listitem')).toHaveText([
     /Tähtimöpuiston leikkipaikka.*Muutettu: sijainti/,
   ]);

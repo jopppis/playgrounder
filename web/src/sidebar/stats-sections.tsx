@@ -1,6 +1,8 @@
 import { computed } from '@preact/signals';
+import { Navigation } from 'lucide';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
+import { Icon } from '../icon';
 import { filters, goTo, mapView, playgrounds, visitedIds, visits } from '../state';
 import { matchesPlace } from './filters';
 import { byYear, municipalityAt, nearest, type Progress, progress } from './stats';
@@ -28,7 +30,7 @@ export function VisitedSection({ data }: { data: PlaygroundData }) {
   return (
     <section aria-labelledby="visited-title">
       <h2 id="visited-title">{t('visitedTitle')}</h2>
-      <ul class="progress-list">
+      <ul class="progress-list main">
         <ProgressItem label={t('finland')} progress={all} />
         {here && herePlace && (
           <ProgressItem label={herePlace.fi} progress={byMunicipality.get(here)} />
@@ -36,10 +38,11 @@ export function VisitedSection({ data }: { data: PlaygroundData }) {
       </ul>
       <button
         type="button"
-        class="button"
+        class="button primary with-icon"
         disabled={!next}
         onClick={() => next && goTo({ playground: next.id })}
       >
+        <Icon icon={Navigation} size={18} />
         {t('nearestUnvisited')}
       </button>
     </section>

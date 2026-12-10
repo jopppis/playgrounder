@@ -57,8 +57,7 @@ export function MyDataSection() {
   const loading = storage.value === 'loading';
   const any = visits.value.size > 0 || edits.value.size > 0;
   return (
-    <section class="my-data" aria-labelledby="my-data-title">
-      <h2 id="my-data-title">{t('myData')}</h2>
+    <div class="my-data">
       <p>{t('savedHere')}</p>
       <InstallNote />
       {any && (
@@ -82,7 +81,7 @@ export function MyDataSection() {
         </p>
       )}
       {storage.value === 'failed' && <p role="alert">{t('storageFailed')}</p>}
-    </section>
+    </div>
   );
 }
 

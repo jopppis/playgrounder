@@ -23,6 +23,7 @@ import {
   shown,
   visitedIds,
 } from '../state';
+import { addMarkers, MARKER, MARKER_SIZE, VISITED_MARKER } from './markers';
 import type { Theme } from './style';
 
 const SOURCE = 'playgrounds';
@@ -75,25 +76,37 @@ export function toSourceData(
   };
 }
 
+/** The map's ground, around and inside the markers, and the open playground's halo. */
+function themeColours(theme: Theme) {
+  return theme === 'dark'
+    ? { ground: '#121212', contrast: '#ffffff' }
+    : { ground: '#ffffff', contrast: '#1a1a1a' };
+}
+
+/** How big a marker is at a zoom: smaller where the map shows many. */
+const MARKER_SCALE: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 12, 0.8, 15, 1];
+/** The open playground's marker, larger. */
+const SELECTED_SCALE = 1.35;
+
 /**
- * The layers, bottom to top. Visited and unvisited playgrounds differ by fill: unvisited ones
- * are filled, visited ones are rings. Cluster counts need the base map's glyphs.
+ * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): unvisited
+ * ones are filled discs with a slide, visited ones are rings with a check. A cluster is a disc
+ * with its count, or a ring once all of its playgrounds are visited. Counts need the base
+ * map's glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
-  // The map's own background shows through a ring, and the open playground has a contrasting halo.
-  const ground = theme === 'dark' ? '#121212' : '#ffffff';
-  const contrast = theme === 'dark' ? '#ffffff' : '#1a1a1a';
+  const { ground, contrast } = themeColours(theme);
   const visited: ExpressionSpecification = ['to-boolean', ['get', 'visited']];
   const allVisited: ExpressionSpecification = [
     '==',
     ['to-number', ['get', 'visited']],
     ['to-number', ['get', 'point_count']],
   ];
-  const pointPaint = (radius: number) => ({
-    'circle-radius': radius,
-    'circle-color': ['case', visited, ground, ACCENT] as ExpressionSpecification,
-    'circle-stroke-width': ['case', visited, 3, 2] as ExpressionSpecification,
-    'circle-stroke-color': ['case', visited, ACCENT, ground] as ExpressionSpecification,
+  const marker = (size: number | ExpressionSpecification) => ({
+    'icon-image': ['case', visited, VISITED_MARKER, MARKER] as ExpressionSpecification,
+    'icon-size': size,
+    'icon-allow-overlap': true,
+    'icon-ignore-placement': true,
   });
 
   const layers: LayerSpecification[] = [
@@ -103,7 +116,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       source: SOURCE,
       filter: ['has', 'point_count'],
       paint: {
-        'circle-radius': ['step', ['get', 'point_count'], 13, 10, 16, 100, 20],
+        'circle-radius': ['step', ['get', 'point_count'], 15, 10, 18, 100, 22],
         'circle-color': ['case', allVisited, ground, CLUSTER],
         'circle-stroke-width': ['case', allVisited, 3, 2],
         'circle-stroke-color': ['case', allVisited, CLUSTER, ground],
@@ -119,7 +132,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
         'text-font': ['Noto Sans Medium'],
-        'text-size': 12,
+        'text-size': 13,
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
@@ -129,18 +142,19 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
   layers.push(
     {
       id: POINTS,
-      type: 'circle',
+      type: 'symbol',
       source: SOURCE,
       filter: ['!', ['has', 'point_count']],
-      paint: pointPaint(6),
+      // Unvisited playgrounds on top, where markers overlap.
+      layout: { ...marker(MARKER_SCALE), 'symbol-sort-key': ['case', visited, 0, 1] },
     },
     {
       id: SELECTED_HALO,
       type: 'circle',
       source: SELECTED_SOURCE,
-      paint: { 'circle-radius': 13, 'circle-color': contrast },
+      paint: { 'circle-radius': (MARKER_SIZE / 2) * SELECTED_SCALE + 3, 'circle-color': contrast },
     },
-    { id: SELECTED, type: 'circle', source: SELECTED_SOURCE, paint: pointPaint(8) },
+    { id: SELECTED, type: 'symbol', source: SELECTED_SOURCE, layout: marker(SELECTED_SCALE) },
   );
   return layers;
 }
@@ -161,6 +175,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     attribution: ATTRIBUTION,
   });
   map.addSource(SELECTED_SOURCE, { type: 'geojson', data: EMPTY });
+  addMarkers(map, { accent: ACCENT, ground: themeColours(theme).ground });
   for (const layer of playgroundLayers(theme, Boolean(map.getStyle().glyphs))) {
     map.addLayer(layer);
   }

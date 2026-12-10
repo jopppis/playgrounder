@@ -86,6 +86,12 @@ WIDE?.addEventListener('change', (event) => {
 /** Whether the sidebar is open. It starts open beside the map, and closed on a phone. */
 export const sidebarOpen = signal(wide.peek());
 
+/** The sidebar's pages. The home page has the search and the user's progress. */
+export type SidebarPage = 'home' | 'filters' | 'stats' | 'edits' | 'data';
+
+/** The page the sidebar shows. It stays while the sidebar is closed. */
+export const sidebarPage = signal<SidebarPage>('home');
+
 /**
  * Whether the sidebar covers the map and the details, as on a phone. They are then inert, so
  * that Tab and screen readers stay in the sidebar.
