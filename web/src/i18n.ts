@@ -48,7 +48,7 @@ const fi = {
   sidebar: 'Haku, suodattimet ja tilastot',
   back: 'Takaisin',
   stats: 'Tilastot',
-  noStats: 'Tilastot näkyvät, kun olet merkinnyt käyntejä.',
+  noStats: 'Tilastot kunnittain ja vuosittain näkyvät, kun olet merkinnyt käyntejä.',
   editsCount: (n: number) => (n === 1 ? '1 muutos' : `${formatNumber(n)} muutosta`),
   // Varmuuskopio 41 päivää sitten
   backupAge: (days: number) => `Varmuuskopio ${daysAgo(days)}`,
@@ -248,7 +248,7 @@ const en: Strings = {
   sidebar: 'Search, filters and statistics',
   back: 'Back',
   stats: 'Statistics',
-  noStats: 'Statistics show once you have recorded visits.',
+  noStats: 'Statistics by municipality and by year show once you have recorded visits.',
   editsCount: (n) => (n === 1 ? '1 change' : `${formatNumber(n)} changes`),
   backupAge: (days) => `Backup ${daysAgo(days)}`,
   noBackupShort: 'No backup',

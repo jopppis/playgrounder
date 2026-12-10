@@ -49,6 +49,18 @@ export function VisitedSection({ data }: { data: PlaygroundData }) {
   );
 }
 
+/** Visited out of all in Finland, at the top of the statistics. */
+export function FinlandSection() {
+  return (
+    <section aria-labelledby="finland-title">
+      <h2 id="finland-title">{t('visitedTitle')}</h2>
+      <ul class="progress-list main">
+        <ProgressItem label={t('finland')} progress={totals.value.all} />
+      </ul>
+    </section>
+  );
+}
+
 /** The municipalities where the user has visited a playground, by name. */
 export function MunicipalitySection({ data }: { data: PlaygroundData }) {
   const rows = [...totals.value.byMunicipality]

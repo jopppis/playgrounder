@@ -50,7 +50,7 @@ import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
 import { BackupReminder, MyDataSection } from './my-data';
 import { firstResult, query, SearchResults } from './search-results';
-import { MunicipalitySection, VisitedSection, YearSection } from './stats-sections';
+import { FinlandSection, MunicipalitySection, VisitedSection, YearSection } from './stats-sections';
 
 /** The pages besides home: their icons and titles. */
 const PAGES: Record<Exclude<SidebarPage, 'home'>, { icon: IconNode; title: () => string }> = {
@@ -169,13 +169,18 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
   if (!data) return failed ? null : <p role="status">{t('loading')}</p>;
   if (page === 'filters') return <FilterSection data={data} />;
   if (page === 'edits') return <EditsSection />;
-  return visitedIds.value.size > 0 ? (
+  return (
     <>
-      <MunicipalitySection data={data} />
-      <YearSection />
+      <FinlandSection />
+      {visitedIds.value.size > 0 ? (
+        <>
+          <MunicipalitySection data={data} />
+          <YearSection />
+        </>
+      ) : (
+        <p>{t('noStats')}</p>
+      )}
     </>
-  ) : (
-    <p>{t('noStats')}</p>
   );
 }
 
