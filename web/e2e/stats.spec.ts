@@ -25,9 +25,7 @@ test('the progress counts the playgrounds on the map, and the statistics can', a
   const stats = await openPage(page, 'Tilastot');
   await expect(finland(stats)).toContainText('1 / 3');
   await expect(stats.getByRole('region', { name: 'Kunnittain' })).toContainText('1 / 2');
-  await stats
-    .getByRole('checkbox', { name: 'Laske vain suodattimien mukaiset leikkipaikat' })
-    .check();
+  await stats.getByRole('checkbox', { name: 'Käytä suodattimia' }).check();
   await expect(finland(stats)).toContainText('0 / 2');
   await expect(stats.getByRole('region', { name: 'Kunnittain' })).toBeHidden();
   await expect(stats.getByRole('region', { name: 'Vuosittain' })).toBeHidden();
