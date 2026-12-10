@@ -295,7 +295,7 @@ export function SidebarButton() {
       title={t('sidebar')}
       onClick={openSidebar}
     >
-      <Icon icon={Menu} size={20} />
+      <Icon icon={Menu} size={24} />
       <span class="visually-hidden">{t('sidebar')}</span>
       {filtered && <span>{t('showing')(shown.value.length, total)}</span>}
     </button>
