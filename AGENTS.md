@@ -48,7 +48,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and
   - no eyebrow labels, decorative badges, emoji or gradients;
   - literal copy;
   - whitespace instead of card boxes;
-  - one single-weight icon set (Lucide);
+  - one single-weight icon set (Lucide, drawn with a 3-unit stroke to match MapLibre's map controls);
   - states that differ by shape or fill, not by colour alone.
 
   MapLibre's map controls (zoom, location, attribution) are the exception to the last two: they keep MapLibre's own icons, at the owner's decision.
