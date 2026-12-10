@@ -236,8 +236,9 @@ function LanguageButton() {
   );
 }
 
-/** Enter goes to the first result. */
+/** Enter goes to the first result. The button at the end clears the query. */
 function SearchField() {
+  const field = useRef<HTMLInputElement>(null);
   const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
     event.preventDefault();
     const target = firstResult();
@@ -248,6 +249,7 @@ function SearchField() {
       <form class="search" onSubmit={onSubmit}>
         <Icon icon={Search} size={18} />
         <input
+          ref={field}
           type="search"
           aria-label={t('search')}
           placeholder={t('searchPlaceholder')}
@@ -259,6 +261,20 @@ function SearchField() {
           autocomplete="off"
           spellcheck={false}
         />
+        {query.value && (
+          <button
+            type="button"
+            class="icon-button clear"
+            aria-label={t('clearSearch')}
+            title={t('clearSearch')}
+            onClick={() => {
+              query.value = '';
+              field.current?.focus();
+            }}
+          >
+            <Icon icon={X} size={20} />
+          </button>
+        )}
       </form>
     </search>
   );

@@ -60,6 +60,7 @@ const fi = {
     `Näkyvissä ${formatNumber(shown)} / ${formatNumber(total)}`,
   search: 'Hae leikkipaikkaa',
   searchPlaceholder: 'Hae nimellä tai kunnalla',
+  clearSearch: 'Tyhjennä haku',
   matches: (n: number) =>
     n === 0 ? 'Ei osumia' : n === 1 ? '1 osuma' : `${formatNumber(n)} osumaa`,
   firstMatches: (n: number) => `Näytetään ${n} ensimmäistä.`,
@@ -261,6 +262,7 @@ const en: Strings = {
   showing: (shown, total) => `Showing ${formatNumber(shown)} of ${formatNumber(total)}`,
   search: 'Search for a playground',
   searchPlaceholder: 'Search by name or municipality',
+  clearSearch: 'Clear search',
   matches: (n) => (n === 0 ? 'No matches' : n === 1 ? '1 match' : `${formatNumber(n)} matches`),
   firstMatches: (n) => `Showing the first ${n}.`,
   municipalityMatch: (n) => `Municipality, ${countEn(n)}`,

@@ -676,7 +676,8 @@ main {
   position: relative;
 }
 
-.search svg {
+/* The magnifier at the start of the field. */
+.search > svg {
   position: absolute;
   top: 50%;
   left: 0.75rem;
@@ -701,7 +702,13 @@ main {
 }
 
 .search input {
+  padding-right: 2.75rem;
   padding-left: 2.375rem;
+}
+
+/* Our own clear button takes the place of the browser's, which some browsers don't draw. */
+.search input::-webkit-search-cancel-button {
+  appearance: none;
 }
 
 .results {
@@ -1003,6 +1010,18 @@ main {
   width: 2.25rem;
   height: 2.25rem;
   margin: 0;
+}
+
+/* The search field's clear button, inside the end of the field. */
+.search .clear {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  translate: 0 -50%;
+  color: var(--muted);
 }
 
 /* The bar's buttons, on its blue. */
