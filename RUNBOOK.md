@@ -60,29 +60,77 @@ Open a PR with the change to `data/` and close the issue from it. Once the data 
 
 ## Sync with OpenStreetMap
 
-`.github/workflows/osm-sync.yml` runs the sync every Monday at 03:17 UTC. When `data/` changes, it opens a PR from `bot/osm-sync`, or updates the open one, with the report as its description. The workflow's summary on the Actions tab shows the report too.
+`pg osm-sync` brings the OSM playgrounds in `data/` up to date with OpenStreetMap. Run it by hand, from a home or office connection, every month or two. Each run catches up on everything since the last one. No workflow runs it, because overpass-api.de refuses connections from GitHub's runners. `docs/data.md`, "OSM sync", has the rules it follows.
 
-- **Merge the PR** once the report looks right. `data.yml` then publishes the data. The PR doesn't start CI, but the sync writes nothing that fails `pg validate`.
-- **Each run starts `bot/osm-sync` again from `main`** and replaces the PR's commit, so don't add commits to the branch. To resolve the items to review, run the sync by hand as below, open a PR of your own, and close the bot's.
-- **A failed run** means Overpass was busy or nothing was written (see below). The workflow's summary has the report when there is one. Run the workflow again from the Actions tab, or wait for next week's run.
-- The workflow needs "Allow GitHub Actions to create and approve pull requests" on, in the repository's Settings, under Actions, General.
+### Steps
 
-By hand, on a new branch:
+1. Start a branch from `main`. Until the cutover (plan step 38), start it from `rewrite`.
 
-```sh
-uv run pg osm-sync --dry-run                       # asks Overpass, writes build/osm/report.md
-uv run pg osm-sync --from build/osm/overpass.json  # the same response, written to data/
-git diff data/
-```
+   ```sh
+   git switch main && git pull
+   git switch -c osm-sync-2027-01-15
+   ```
 
-Overpass takes a minute or two. `--from` reuses its last response, so the runs after the first are quick and give the same result.
+2. Do a dry run. It asks Overpass for every playground in Finland, which takes a minute or two, and writes `build/osm/report.md`. It keeps Overpass's response as `build/osm/overpass.json`. `data/` stays as it is. The summary it prints is also at the top of the report.
 
-- **Read the report** before writing. It lists what the sync adds, renames, moves, leaves out and makes a tombstone, with links to the elements on openstreetmap.org.
-- **To review:** a new element within 30 m of another playground may be the same playground: a second area drawn in the same park, or a duplicate. Look at it on openstreetmap.org. Add the ones that are separate playgrounds with `--add osm:way/123 osm:node/456`, and keep the others out for good with `--ignore` and their refs. Both work with `--from`. Elements left unresolved are listed again at the next sync.
-- **Too many removals:** if more than 5% of the active OSM playgrounds would go, nothing is written. Check the "Gone from OSM" and "Left out now" lists. If the changes are real, run again with `--allow-removals`. If they look like a cut-off response, run again later without `--from`.
-- **Invalid result:** if the result wouldn't pass `pg validate`, nothing is written, and the report lists the problems. Usually two playgrounds would be within 5 m. Fix the data in OpenStreetMap if it's wrong there, or delete one of the two with a changes file (`pg apply-changes`), then run the sync again.
+   ```sh
+   uv run pg osm-sync --dry-run
+   ```
 
-Open a PR with the change to `data/`, with the report as its description.
+3. Read `build/osm/report.md`. Each item links to its element on openstreetmap.org, where a deleted element's page shows who deleted it and when.
+   - **To review:** decide each one, as described below.
+   - **Gone from OSM** and **Left out now:** these leave the map. Open a few to check that the deletions and the tags are real.
+   - **Mapped again:** a record whose element is gone, taken over by the one new element near it. It keeps its ID, so visits to it stay.
+   - **Added**, **Renamed** and **Moved:** check a few.
+
+4. Write the result. `--from` reuses the saved response, so this gives the same result as the dry run, plus your decisions on the items to review.
+
+   ```sh
+   uv run pg osm-sync --from build/osm/overpass.json --add osm:way/123 --ignore osm:way/456 osm:node/789
+   ```
+
+5. Check the data and commit it.
+
+   ```sh
+   uv run pg validate
+   git diff data/   # row by row, once the diff driver in docs/data.md is set up
+   git commit -m "OSM sync 2027-01-15" data/
+   ```
+
+6. Open a PR with the report as its description. Once it's merged to `main`, `data.yml` publishes the data. Until the cutover, publish by hand from `rewrite` (see [Publish playground data](#publish-playground-data)).
+
+   ```sh
+   gh pr create --base main --title "OSM sync 2027-01-15" --body-file build/osm/report.md
+   ```
+
+### Items to review
+
+A new element within 30 m of another playground may be that playground: a second area drawn in the same park, or a duplicate. The sync doesn't add these on its own. Look at each one on openstreetmap.org:
+
+- If it's a separate playground, add it with `--add` and its ref.
+- If it's part of a playground already on the map, keep it out for good with `--ignore` and its ref. That records it as a tombstone.
+
+Both take several refs. An item you leave undecided stays out and is listed again at the next sync.
+
+### When nothing is written
+
+The command then exits with status 1 and says why. Where it got a response, the report says why too.
+
+- **Too many removals:** more than 5% of the active OSM playgrounds would go, as tombstones or left out. A response that Overpass cut short looks like this. Check the "Gone from OSM" and "Left out now" lists. If the changes are real, run again with `--allow-removals`. If not, run again later without `--from`.
+- **Invalid result:** the result wouldn't pass `pg validate`, and the report lists the problems. Usually two playgrounds would be within 5 m of each other. Fix the data in OpenStreetMap if it's wrong there, or delete one of the two with a changes file (`pg apply-changes`), then run the sync again.
+- **Overpass is busy:** "HTTP 429", "HTTP 504" or "Overpass cut the result short". Wait a few minutes and run again.
+- **Overpass can't be reached:** "Connection refused" or "Network is unreachable". overpass-api.de refuses some networks, such as cloud servers and GitHub's runners. Run it from another connection.
+
+### Options
+
+| option | what it does |
+| ------ | ------------ |
+| `--dry-run` | writes only the report |
+| `--from FILE` | reads a saved response, such as `build/osm/overpass.json`, instead of asking Overpass |
+| `--add REF …` | adds these elements under review |
+| `--ignore REF …` | records these elements under review as tombstones |
+| `--allow-removals` | writes even if more than 5% of the active OSM playgrounds would go |
+| `--data`, `--out` | other folders for the data and for the report and response |
 
 ## Refresh the base map
 

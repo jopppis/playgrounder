@@ -18,7 +18,8 @@ excluded, because a partial Overpass response looks like playgrounds vanishing.
 or the result fails pg validate.
 
 Once it has a response, it writes the report, report.md, and keeps the response,
-overpass.json, for --from. docs/data.md describes the rules.
+overpass.json, for --from. docs/data.md describes the rules. Run it by hand: RUNBOOK.md,
+"Sync with OpenStreetMap", has the steps.
 """
 
 import argparse
