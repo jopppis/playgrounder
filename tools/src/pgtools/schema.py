@@ -49,6 +49,13 @@ class DataError(ValueError):
     pass
 
 
+def tidy_name(name: str | None) -> str | None:
+    """A name as stored: runs of spaces collapsed and trimmed. A blank name means no name."""
+    if name is None:
+        return None
+    return " ".join(name.split()) or None
+
+
 @dataclass
 class Playground:
     id: int

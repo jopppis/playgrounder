@@ -57,6 +57,22 @@ The map shows playgrounds anyone may use for free. An OSM playground is `exclude
 - Unlike a tombstone, an excluded row isn't final. It stays in the file so that OSM sync recognises the element, and it becomes `active` again when the element's tags no longer match the rule.
 - `pg build` leaves excluded rows out of the published file, and `pg apply-changes` doesn't apply a change to one.
 - The statuses so far come from the tags in the raw OSM files at tag `v0.27.0`, which `pg import-legacy` reads. Of the 5,582 active OSM records, 653 are excluded.
+- OSM sync doesn't add a new element that the rule leaves out. If its tags change, a later sync adds it.
+
+### OSM sync
+
+`uv run pg osm-sync` brings the `osm` rows up to date with OpenStreetMap. It asks Overpass (overpass-api.de) for every `leisure=playground` in Finland in one request. A node's point is its own, a way's is its centroid in ETRS-TM35FIN, as 0.x computed it, and a relation's is the centre of its bounds.
+
+- **Found elements:** a row whose `source_ref` names an element takes the element's `name` tag, and its point if it moved 5 m or more, unless `manual_fields` lists the field. The name is the `name` tag, as in 0.x, so in a bilingual municipality it may be the Swedish one. The row's status follows the rule above, `active` or `excluded`. Tombstones stay as they are.
+- **Gone elements:** a row whose element is gone from OSM becomes a tombstone, unless the playground was mapped again, for example as an area in place of a node. That shows as one new element within 30 m of the row and of no other row whose element is gone. The row then takes that element's `source_ref` and keeps its ID, so visits to it stay.
+- **New elements** become `active` rows with new IDs, except:
+  - those in Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, where municipal data comes first;
+  - those the rule leaves out;
+  - those within 30 m of a row of any status, or of a new element added before them. Nodes go first, then ways, then relations, each by ID. These are listed for review. `--add REF` adds one anyway, and `--ignore REF` records it as a tombstone, so that it isn't listed again.
+- A row that changes gets `rev` one higher and the sync's time as `updated_at`.
+- **Nothing is written** if more than 5% of the active `osm` rows would go, as tombstones or excluded, because a partial Overpass response looks like that. `--allow-removals` lifts the limit. Nor is anything written if Overpass says it cut the result short, or if the result fails `pg validate`.
+
+It writes `build/osm/report.md`, which lists the changes, and keeps the Overpass response as `build/osm/overpass.json`. `--from FILE` reads a saved response instead of asking Overpass again.
 
 ### Source references
 

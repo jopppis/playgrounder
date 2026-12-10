@@ -58,6 +58,25 @@ git diff data/
 
 Open a PR with the change to `data/` and close the issue from it. Once the data is published, the users' browsers drop the edits it includes.
 
+## Sync with OpenStreetMap
+
+On a new branch:
+
+```sh
+uv run pg osm-sync --dry-run                       # asks Overpass, writes build/osm/report.md
+uv run pg osm-sync --from build/osm/overpass.json  # the same response, written to data/
+git diff data/
+```
+
+Overpass takes a minute or two. `--from` reuses its last response, so the runs after the first are quick and give the same result.
+
+- **Read the report** before writing. It lists what the sync adds, renames, moves, leaves out and makes a tombstone, with links to the elements on openstreetmap.org.
+- **To review:** a new element within 30 m of another playground may be the same playground: a second area drawn in the same park, or a duplicate. Look at it on openstreetmap.org. Add the ones that are separate playgrounds with `--add osm:way/123 osm:node/456`, and keep the others out for good with `--ignore` and their refs. Both work with `--from`. Elements left unresolved are listed again at the next sync.
+- **Too many removals:** if more than 5% of the active OSM playgrounds would go, nothing is written. Check the "Gone from OSM" and "Left out now" lists. If the changes are real, run again with `--allow-removals`. If they look like a cut-off response, run again later without `--from`.
+- **Invalid result:** if the result wouldn't pass `pg validate`, nothing is written, and the report lists the problems. Usually two playgrounds would be within 5 m. Fix the data in OpenStreetMap if it's wrong there, or delete one of the two with a changes file (`pg apply-changes`), then run the sync again.
+
+Open a PR with the change to `data/`, with the report as its description.
+
 ## Refresh the base map
 
 The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. GitHub runs scheduled and manual workflows only from `main`, so both start at cutover (plan step 38). Until then, and after it too, a push that changes the workflow or `pg basemap` runs a dry run.

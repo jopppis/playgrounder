@@ -257,13 +257,6 @@ class Result:
     names_tidied: int
 
 
-def tidy_name(name: str | None) -> str | None:
-    """Collapse runs of spaces and trim. A blank name means no name."""
-    if name is None:
-        return None
-    return " ".join(name.split()) or None
-
-
 def convert(rows: list[LegacyRow], matches: dict[str, SourcePoint]) -> Result:
     id_of: dict[str, int] = {}
     by_ref: dict[str, Playground] = {}
@@ -273,7 +266,7 @@ def convert(rows: list[LegacyRow], matches: dict[str, SourcePoint]) -> Result:
     for row in rows:
         source = "manual" if row.source == "community" else row.source
         ref = matches[row.uuid].ref if source != "manual" else None
-        name = tidy_name(row.name)
+        name = schema.tidy_name(row.name)
         names_tidied += name != row.name
         playground = Playground(
             id=len(playgrounds) + 1,
