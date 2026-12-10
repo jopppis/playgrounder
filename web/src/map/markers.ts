@@ -5,7 +5,7 @@
 // not only by hue. A thin edge sets the marker off from the map.
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { GLYPH_EYE, GLYPH_LINES, GLYPH_SHAPE_EDGE, GLYPH_SHAPES } from '../glyph';
+import { GLYPH_EYE, GLYPH_HANDLE, GLYPH_LINES, GLYPH_SHAPE_EDGE, GLYPH_SHAPES } from '../glyph';
 
 export const MARKER = 'playground';
 export const VISITED_MARKER = 'playground-visited';
@@ -79,6 +79,13 @@ function drawMarker(fill: string, symbol: string, edge: string, ratio: number) {
     c.lineWidth = width;
     c.stroke(new Path2D(d));
   }
+  const handle = new Path2D(GLYPH_HANDLE.d);
+  c.lineWidth = GLYPH_HANDLE.gap;
+  c.strokeStyle = fill;
+  c.stroke(handle);
+  c.lineWidth = GLYPH_HANDLE.width;
+  c.strokeStyle = symbol;
+  c.stroke(handle);
   const [x, y, radius] = GLYPH_EYE;
   c.beginPath();
   c.arc(x, y, radius, 0, 2 * Math.PI);

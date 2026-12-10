@@ -1,6 +1,6 @@
 // The app's glyph: the spring rider of the app icon (icons/app-icon.svg) in one colour, centred
-// on a 24-unit grid. It keeps the icon's body, mane and eye, two of its three spring coils and
-// its base, and leaves out the saddle and handle, which don't show at a marker's size. The map
+// on a 24-unit grid. It keeps the icon's body, mane, handle and eye, two of its three spring
+// coils and its base, and leaves out the saddle, which doesn't show at a marker's size. The map
 // markers (map/markers.ts) draw it.
 
 /** Filled shapes: the body and the mane. An outline of this width rounds their corners. */
@@ -16,6 +16,12 @@ export const GLYPH_LINES = [
   { d: 'M9.01 17.88 14.72 16.81', width: 1.2 },
   { d: 'M7.46 22.23h8.81', width: 1.55 },
 ];
+
+/**
+ * The handle: a bar across the neck, with a gap around it where the app icon has its outline.
+ * Both are a little wider than in the icon, so they show at a marker's size.
+ */
+export const GLYPH_HANDLE = { d: 'M14.06 8.24 10.25 7.14', width: 1.3, gap: 2.6 };
 
 /** The eye, a hole in the shape: its centre and radius. */
 export const GLYPH_EYE = [17.01, 5.11, 0.77] as const;
