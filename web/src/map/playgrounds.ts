@@ -42,12 +42,15 @@ const TAP_TOLERANCE = 12;
 /** How close to the map's edge, in pixels, the open playground may be before the map moves. */
 const EDGE = 40;
 
-// The Taivas palette (src/styles.css): playgrounds are the brand's blue with a white slide,
-// and clusters the accent's sun yellow with an ink count. Yellow is light, so on the light map
-// the edge around both is ink. Green means visited.
+// The Taivas palette (src/styles.css): clusters are the brand's blue with a white count, and
+// unvisited playgrounds the accent's sun yellow with an ink slide. Visited ones are green with a
+// white slide, as is a cluster whose playgrounds are all visited. The green is the hue between
+// the blue and the yellow. White on it is 4.9:1, and it is 3.1:1 against the yellow.
 const BRAND = '#1468d7';
 const ACCENT = '#fec601';
+const VISITED = '#17823b';
 const INK = '#0f2a4d';
+const WHITE = '#ffffff';
 
 // Playground data is partly from OpenStreetMap. On the vector map, MapLibre leaves this out
 // because the base map's attribution contains it. On the aerial imagery it shows.
@@ -80,25 +83,13 @@ export function toSourceData(
 }
 
 /**
- * The map's ground, the edge between the map and a marker or cluster, the green of visited
- * playgrounds and the check on it, and the open playground's halo.
+ * The edge between the map and a marker or cluster, and the open playground's halo. Yellow is
+ * light, so on the light map the edge is ink. On the dark map it is the map's ground.
  */
 function themeColours(theme: Theme) {
   return theme === 'dark'
-    ? {
-        ground: '#121212',
-        edge: '#121212',
-        visited: '#40c057',
-        onVisited: INK,
-        contrast: '#ffffff',
-      }
-    : {
-        ground: '#ffffff',
-        edge: INK,
-        visited: '#2b8a3e',
-        onVisited: '#ffffff',
-        contrast: '#1a1a1a',
-      };
+    ? { edge: '#121212', contrast: WHITE }
+    : { edge: INK, contrast: '#1a1a1a' };
 }
 
 /** How big a marker is at a zoom: smaller where the map shows many. */
@@ -108,12 +99,11 @@ const SELECTED_SCALE = 1.35;
 
 /**
  * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): a disc with
- * a slide, with a yellow ring, or a green ring and a check badge once visited. A cluster is a
- * disc with its count, or a green ring once all of its playgrounds are visited. Counts need the
- * base map's glyphs.
+ * a slide, yellow, or green once visited. A cluster is a blue disc with its count, or green once
+ * all of its playgrounds are visited. Counts need the base map's glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
-  const { ground, edge, visited: visitedColour, contrast } = themeColours(theme);
+  const { edge, contrast } = themeColours(theme);
   const visited: ExpressionSpecification = ['to-boolean', ['get', 'visited']];
   const allVisited: ExpressionSpecification = [
     '==',
@@ -135,9 +125,9 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       filter: ['has', 'point_count'],
       paint: {
         'circle-radius': ['step', ['get', 'point_count'], 15, 10, 18, 100, 22],
-        'circle-color': ['case', allVisited, ground, ACCENT],
-        'circle-stroke-width': ['case', allVisited, 3, 2],
-        'circle-stroke-color': ['case', allVisited, visitedColour, edge],
+        'circle-color': ['case', allVisited, VISITED, BRAND],
+        'circle-stroke-width': 2,
+        'circle-stroke-color': edge,
       },
     },
   ];
@@ -154,7 +144,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
-      paint: { 'text-color': ['case', allVisited, contrast, INK] },
+      paint: { 'text-color': WHITE },
     });
   }
   layers.push(
@@ -193,7 +183,13 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     attribution: ATTRIBUTION,
   });
   map.addSource(SELECTED_SOURCE, { type: 'geojson', data: EMPTY });
-  addMarkers(map, { fill: BRAND, symbol: '#ffffff', ring: ACCENT, ...themeColours(theme) });
+  addMarkers(map, {
+    unvisited: ACCENT,
+    onUnvisited: INK,
+    visited: VISITED,
+    onVisited: WHITE,
+    edge: themeColours(theme).edge,
+  });
   for (const layer of playgroundLayers(theme, Boolean(map.getStyle().glyphs))) {
     map.addLayer(layer);
   }

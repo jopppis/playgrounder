@@ -52,7 +52,7 @@ describe('playgroundLayers', () => {
 
   it('sets visited playgrounds apart by their marker, with unvisited ones on top', () => {
     const points = playgroundLayers('light', true).find((l) => l.id === 'playground-points');
-    // Unvisited: a yellow ring. Visited: a green ring and a check badge (src/map/markers.ts).
+    // Unvisited: a yellow disc. Visited: a green one (src/map/markers.ts).
     expect(points?.layout).toMatchObject({
       'icon-image': ['case', expect.anything(), 'playground-visited', 'playground'],
       'symbol-sort-key': ['case', expect.anything(), 0, 1],
@@ -66,16 +66,13 @@ describe('playgroundLayers', () => {
     expect(halo('dark')).toMatchObject({ 'circle-color': '#ffffff' });
   });
 
-  it('edges yellow clusters with ink on the light map, and rings visited ones in green', () => {
+  it('draws clusters blue, or green once all visited, edged with ink on the light map', () => {
     const clusters = (theme: 'light' | 'dark') =>
       playgroundLayers(theme, true).find((l) => l.id === 'playground-clusters')?.paint;
     expect(clusters('light')).toMatchObject({
-      'circle-color': ['case', expect.anything(), '#ffffff', '#fec601'],
-      'circle-stroke-color': ['case', expect.anything(), '#2b8a3e', '#0f2a4d'],
+      'circle-color': ['case', expect.anything(), '#17823b', '#1468d7'],
+      'circle-stroke-color': '#0f2a4d',
     });
-    expect(clusters('dark')).toMatchObject({
-      'circle-color': ['case', expect.anything(), '#121212', '#fec601'],
-      'circle-stroke-color': ['case', expect.anything(), '#40c057', '#121212'],
-    });
+    expect(clusters('dark')).toMatchObject({ 'circle-stroke-color': '#121212' });
   });
 });
