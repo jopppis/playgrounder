@@ -10,6 +10,7 @@ import type {
   ExpressionSpecification,
   GeoJSONSource,
   LayerSpecification,
+  MapGeoJSONFeature,
   MapLibreMap,
   MapMouseEvent,
 } from 'maplibre-gl';
@@ -217,10 +218,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     if (!nearest) {
       selectedId.value = undefined;
     } else if (nearest.layer.id === CLUSTERS) {
-      const center = (nearest.geometry as Point).coordinates as [number, number];
-      void source
-        ?.getClusterExpansionZoom(nearest.properties.cluster_id as number)
-        .then((zoom) => map.easeTo({ center, zoom }));
+      if (source) void zoomToCluster(map, source, nearest);
     } else {
       selectedId.value = Number(nearest.id);
     }
@@ -243,6 +241,48 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     stopInView();
     for (const subscription of subscriptions) subscription.unsubscribe();
   };
+}
+
+/**
+ * Fits the map to a tapped cluster's playgrounds, with room for their markers. It goes at least
+ * as close as where the cluster splits, and no closer than where a playground opens.
+ */
+async function zoomToCluster(
+  map: MapLibreMap,
+  source: GeoJSONSource,
+  cluster: MapGeoJSONFeature,
+): Promise<void> {
+  const id = cluster.properties.cluster_id as number;
+  const count = cluster.properties.point_count as number;
+  const [splits, leaves] = await Promise.all([
+    source.getClusterExpansionZoom(id),
+    source.getClusterLeaves(id, count, 0),
+  ]);
+  const points = leaves.map((leaf) => (leaf.geometry as Point).coordinates as [number, number]);
+  const bounds = boundsOf(points);
+  const camera =
+    bounds &&
+    map.cameraForBounds(bounds, { padding: EDGE + MARKER_SIZE, maxZoom: PLAYGROUND_ZOOM });
+  const center = camera?.center ?? ((cluster.geometry as Point).coordinates as [number, number]);
+  map.easeTo({ center, zoom: Math.max(camera?.zoom ?? splits, splits) });
+}
+
+/** The box around points, [west, south, east, north], or undefined for none. */
+export function boundsOf(
+  points: readonly [number, number][],
+): [number, number, number, number] | undefined {
+  let bounds: [number, number, number, number] | undefined;
+  for (const [lon, lat] of points) {
+    bounds = bounds
+      ? [
+          Math.min(bounds[0], lon),
+          Math.min(bounds[1], lat),
+          Math.max(bounds[2], lon),
+          Math.max(bounds[3], lat),
+        ]
+      : [lon, lat, lon, lat];
+  }
+  return bounds;
 }
 
 /**
@@ -298,20 +338,11 @@ export function playgroundBounds(
   features: readonly Playground[],
   municipality: string,
 ): [number, number, number, number] | undefined {
-  let bounds: [number, number, number, number] | undefined;
-  for (const p of features) {
-    if (p.properties.municipality !== municipality) continue;
-    const [lon, lat] = p.geometry.coordinates;
-    bounds = bounds
-      ? [
-          Math.min(bounds[0], lon),
-          Math.min(bounds[1], lat),
-          Math.max(bounds[2], lon),
-          Math.max(bounds[3], lat),
-        ]
-      : [lon, lat, lon, lat];
-  }
-  return bounds;
+  return boundsOf(
+    features
+      .filter((p) => p.properties.municipality === municipality)
+      .map((p) => p.geometry.coordinates),
+  );
 }
 
 /**
