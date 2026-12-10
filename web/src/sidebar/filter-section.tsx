@@ -44,11 +44,15 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
     <div class="filters">
       <div class="filter-count">
         <p>{t('onMap')(shown.value.length, data.features.length)}</p>
-        {isFiltered(current) && (
-          <button type="button" class="link-button" onClick={() => setFilters({})}>
-            {t('clearFilters')}
-          </button>
-        )}
+        {/* Always there, so that the filters below don't move when one is set. */}
+        <button
+          type="button"
+          class="button"
+          disabled={!isFiltered(current)}
+          onClick={() => setFilters({})}
+        >
+          {t('clearFilters')}
+        </button>
       </div>
 
       <fieldset class="options">
