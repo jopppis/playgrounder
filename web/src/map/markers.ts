@@ -1,6 +1,6 @@
 // The playgrounds' markers on the map: a disc with the slide, drawn in Lucide's style.
 //
-// Every playground is a sky-blue disc with an ink slide. An unvisited one has a yellow ring.
+// Every playground is a blue disc with a white slide. An unvisited one has a yellow ring.
 // A visited one has a green ring and a green badge with a check, so the two differ by shape,
 // not only by colour. A thin edge around the ring sets the marker off from the map.
 

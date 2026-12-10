@@ -1,9 +1,9 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
-  /* The Taivas palette (2026-12-10): sky blue for the app, sun yellow for playgrounds, and a
-     dark ink where neither colour has the contrast. */
-  /* Sun yellow: playgrounds, on the map and in the panels (ratings, progress, checkboxes). It is
+  /* The Taivas palette (2026-12-10): blue for the app and its playgrounds, sun yellow for the
+     accent, and a dark ink where yellow has too little contrast. */
+  /* Sun yellow: clusters on the map, and ratings, progress and checkboxes in the panels. It is
      1.6:1 on a white page, so in light mode its shapes have an ink edge. In dark mode the
      yellow is its own edge. */
   --accent: #fec601;
@@ -18,15 +18,14 @@
   --focus: #0f2a4d;
   /* A gap of the page's colour, so the ring also shows on blue and yellow. */
   --focus-ring: 0 0 0 2px Canvas, 0 0 0 4px var(--focus);
-  /* Sky blue: the panels' bars, primary buttons and chosen segments. White on it is only 2.8:1,
-     so the text on it is ink, at 5.1:1. */
-  --brand: #5c9cf0;
-  --on-brand: #0f2a4d;
+  /* Blue: the panels' bars, primary buttons and chosen segments, and the playgrounds on the
+     map. White on it is 5.3:1. */
+  --brand: #1468d7;
+  --on-brand: #ffffff;
   /* The button that confirms losing something, such as a visit or the user's data. White text
      on it is 4.9:1. */
   --danger: #d03a2f;
-  /* Behind a notice that the user's data is at risk: the sky blue, faint. Yellow means
-     playgrounds. */
+  /* Behind a notice that the user's data is at risk: the blue, faint. */
   --notice: color-mix(in srgb, var(--brand) 15%, Canvas);
   /* The map's buttons: MapLibre's are 29 px, which is small to tap. */
   --control-size: 36px;

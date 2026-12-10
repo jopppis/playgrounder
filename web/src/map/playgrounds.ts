@@ -42,10 +42,10 @@ const TAP_TOLERANCE = 12;
 /** How close to the map's edge, in pixels, the open playground may be before the map moves. */
 const EDGE = 40;
 
-// The Taivas palette (src/styles.css): playgrounds are the brand's sky blue with an ink slide,
-// and clusters the accent's sun yellow with an ink count. Both are light, so on the light map
-// their edge is ink. Green means visited.
-const BRAND = '#5c9cf0';
+// The Taivas palette (src/styles.css): playgrounds are the brand's blue with a white slide,
+// and clusters the accent's sun yellow with an ink count. Yellow is light, so on the light map
+// the edge around both is ink. Green means visited.
+const BRAND = '#1468d7';
 const ACCENT = '#fec601';
 const INK = '#0f2a4d';
 
@@ -193,7 +193,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     attribution: ATTRIBUTION,
   });
   map.addSource(SELECTED_SOURCE, { type: 'geojson', data: EMPTY });
-  addMarkers(map, { fill: BRAND, symbol: INK, ring: ACCENT, ...themeColours(theme) });
+  addMarkers(map, { fill: BRAND, symbol: '#ffffff', ring: ACCENT, ...themeColours(theme) });
   for (const layer of playgroundLayers(theme, Boolean(map.getStyle().glyphs))) {
     map.addLayer(layer);
   }

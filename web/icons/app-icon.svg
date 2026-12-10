@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>Leikkipuistokartta</title>
-  <rect width="512" height="512" fill="#5c9cf0"/>
+  <rect width="512" height="512" fill="#1468d7"/>
   <g transform="translate(256 256) scale(0.97) translate(-254.0 -249.6)" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <!-- spring, bottom loop first -->
     <path d="M206 385L302 367" stroke="#0f2a4d" stroke-width="41"/>
