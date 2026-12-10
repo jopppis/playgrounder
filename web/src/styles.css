@@ -611,6 +611,13 @@ main {
   padding: 0.5rem 1rem;
 }
 
+/* As wide as the panel's content, its label in the middle. */
+.button.full-width {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
 .link-button {
   margin-top: 0.25rem;
   padding: 0.25rem 0;

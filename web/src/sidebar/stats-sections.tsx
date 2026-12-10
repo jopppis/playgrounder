@@ -38,7 +38,7 @@ export function VisitedSection({ data }: { data: PlaygroundData }) {
       </ul>
       <button
         type="button"
-        class="button primary with-icon"
+        class="button primary with-icon full-width"
         disabled={!next}
         onClick={() => next && goTo({ playground: next.id })}
       >
