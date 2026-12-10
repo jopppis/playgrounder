@@ -11,7 +11,7 @@ test('the progress counts the playgrounds on the map, and the statistics can', a
     region.getByRole('listitem').filter({ hasText: 'Koko Suomi' });
 
   // Showing only unvisited playgrounds leaves two of the three on the map.
-  const filters = await openPage(page, 'Suodattimet');
+  const filters = await openPage(page, 'Kaikki suodattimet');
   await filters.getByText('Vierailemattomat', { exact: true }).click();
   await expect(filters.getByText('Kartalla 2 / 3 leikkipaikkaa')).toBeVisible();
 

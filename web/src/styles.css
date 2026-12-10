@@ -899,6 +899,36 @@ main {
   flex: none;
 }
 
+/* The page about the app. */
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.credits {
+  margin: 0.75rem 0 0;
+}
+
+.credits dt {
+  font-weight: 600;
+}
+
+.credits dd {
+  margin: 0;
+}
+
+.credits div + div {
+  margin-top: 1rem;
+}
+
+/* A licence's link, with the icon that says it leaves the app. */
+.credits a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .page > section + section {
   margin-top: 1.5rem;
 }
@@ -973,6 +1003,15 @@ main {
   flex-direction: column;
   align-items: flex-start;
   gap: 1rem;
+}
+
+/* On the home page, under their heading. */
+.home-filters {
+  gap: 0.5rem;
+}
+
+.home-filters .segmented {
+  margin-top: 0;
 }
 
 .filter-count {
@@ -1129,7 +1168,7 @@ main {
 }
 
 /* Taller than the text, for fingers, as the map links. */
-.issue-link a {
+.external-link a {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;

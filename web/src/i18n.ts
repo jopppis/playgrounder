@@ -81,6 +81,8 @@ const fi = {
   legendSomeVisited: (n: number) => `${countFi(n)}, osa vierailtuja`,
   legendAllVisited: (n: number) => `${countFi(n)}, kaikki vierailtuja`,
   filters: 'Suodattimet',
+  // The page with every filter. The home page has the main ones.
+  allFilters: 'Kaikki suodattimet',
   onMap: (shown: number, total: number) =>
     shown === total
       ? `Kartalla ${countFi(total)}`
@@ -100,6 +102,30 @@ const fi = {
   'filter.source.municipality': 'Kunnan avoin data',
   'filter.source.manual': 'Käyttäjien lisäämät',
   'filter.hideUnnamed': 'Piilota nimettömät',
+
+  // The page about the app.
+  aboutTitle: 'Tietoa Leikkipuistokartasta',
+  aboutText:
+    'Leikkipuistokartta auttaa perheitä löytämään hyviä leikkipaikkoja. Voit etsiä uusia leikkipaikkoja, arvioida niitä ja pitää kirjaa käynneistäsi ilman maksuja, mainoksia tai seurantaa.',
+  openSource: 'Leikkipuistokartta on avointa lähdekoodia MIT-lisenssillä.',
+  sourceCode: 'Lähdekoodi GitHubissa',
+  'credit.playgrounds': 'Leikkipaikat',
+  'credit.osm': '© OpenStreetMapin tekijät',
+  'credit.helsinki':
+    'Helsinki, Espoo, Vantaa ja Kauniainen: pääkaupunkiseudun palvelukartta, ylläpitäjä Helsingin kaupunginkanslia',
+  'credit.tampere': 'Tampere: Tampereen kaupunki',
+  'credit.turku': 'Turku ja Kaarina: Turun kaupunki',
+  'credit.oulu': 'Oulu: Oulun kaupunki',
+  'credit.boundaries': 'Kuntarajat',
+  'credit.statFi': 'Tilastokeskus',
+  'credit.baseMap': 'Taustakartta',
+  'credit.protomaps': 'Protomaps, © OpenStreetMapin tekijät',
+  'credit.font': 'Fontti: Noto Sans',
+  'credit.mapIcons': 'Kuvakkeet: Protomaps',
+  'credit.aerial': 'Ilmakuva',
+  'credit.esri':
+    'Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP ja GIS User Community',
+  libraries: 'Avoimen lähdekoodin kirjastot',
   municipality: 'Kunta',
   byMunicipality: 'Kunnittain',
   byYear: 'Vuosittain',
@@ -281,6 +307,7 @@ const en: Strings = {
   legendSomeVisited: (n) => `${countEn(n)}, some visited`,
   legendAllVisited: (n) => `${countEn(n)}, all visited`,
   filters: 'Filters',
+  allFilters: 'All filters',
   onMap: (shown, total) =>
     shown === total
       ? `${countEn(total)} on the map`
@@ -300,6 +327,29 @@ const en: Strings = {
   'filter.source.municipality': 'Municipal open data',
   'filter.source.manual': 'Added by users',
   'filter.hideUnnamed': 'Hide unnamed',
+
+  aboutTitle: 'About Leikkipuistokartta',
+  aboutText:
+    'Leikkipuistokartta helps families find good playgrounds. You can find new playgrounds, rate them and keep track of your visits, with no fees, ads or tracking.',
+  openSource: 'Leikkipuistokartta is open source, under the MIT licence.',
+  sourceCode: 'Source code on GitHub',
+  'credit.playgrounds': 'Playgrounds',
+  'credit.osm': '© OpenStreetMap contributors',
+  'credit.helsinki':
+    'Helsinki, Espoo, Vantaa and Kauniainen: Helsinki region service map, maintained by the City of Helsinki Executive Office',
+  'credit.tampere': 'Tampere: City of Tampere',
+  'credit.turku': 'Turku and Kaarina: City of Turku',
+  'credit.oulu': 'Oulu: City of Oulu',
+  'credit.boundaries': 'Municipal boundaries',
+  'credit.statFi': 'Statistics Finland',
+  'credit.baseMap': 'Base map',
+  'credit.protomaps': 'Protomaps, © OpenStreetMap contributors',
+  'credit.font': 'Font: Noto Sans',
+  'credit.mapIcons': 'Icons: Protomaps',
+  'credit.aerial': 'Aerial imagery',
+  'credit.esri':
+    'Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP and the GIS User Community',
+  libraries: 'Open source libraries',
   municipality: 'Municipality',
   byMunicipality: 'By municipality',
   byYear: 'By year',

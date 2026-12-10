@@ -90,7 +90,7 @@ WIDE?.addEventListener('change', (event) => {
 export const sidebarOpen = signal(false);
 
 /** The sidebar's pages. The home page has the search and the user's progress. */
-export type SidebarPage = 'home' | 'filters' | 'stats' | 'edits' | 'data' | 'legend';
+export type SidebarPage = 'home' | 'filters' | 'stats' | 'edits' | 'data' | 'legend' | 'about';
 
 /** The page the sidebar shows. It stays while the sidebar is closed, and a reload keeps it. */
 export const sidebarPage = signal<SidebarPage>('home');

@@ -4,9 +4,10 @@
 // playground is open. On a phone it covers the map, and choosing a playground in it shows the
 // map again. A button on the map opens it.
 //
-// The home page has the search, the user's progress and a list of the other pages: filters,
-// statistics, the user's changes to the map, their data and the legend of the map's symbols. A page opens in the sidebar, and
-// the back button or Escape returns home.
+// The home page has the search, the user's progress, the main filters and a list of the other
+// pages: all filters, statistics, the user's changes to the map, their data, the legend of the
+// map's symbols and the page about the app. A page opens in the sidebar, and the back button or
+// Escape returns home.
 
 import {
   ArrowLeft,
@@ -18,6 +19,7 @@ import {
   MapPinPen,
   Menu,
   Search,
+  Shapes,
   SlidersHorizontal,
   X,
 } from 'lucide';
@@ -44,8 +46,9 @@ import {
 import { daysSince } from '../store/backup';
 import { pendingEdits } from '../store/edits';
 import { saveSetting } from '../store/local';
+import { About } from './about';
 import { EditsSection } from './edits-section';
-import { FilterSection } from './filter-section';
+import { FilterSection, HomeFilters } from './filter-section';
 import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
 import { Legend } from './legend';
@@ -62,16 +65,18 @@ import {
 
 /** The pages besides home: their icons and titles. */
 const PAGES: Record<Exclude<SidebarPage, 'home'>, { icon: IconNode; title: () => string }> = {
-  filters: { icon: SlidersHorizontal, title: () => t('filters') },
+  filters: { icon: SlidersHorizontal, title: () => t('allFilters') },
   stats: { icon: ChartColumn, title: () => t('stats') },
   edits: { icon: MapPinPen, title: () => t('editsTitle') },
   data: { icon: HardDrive, title: () => t('myData') },
-  legend: { icon: Info, title: () => t('legendTitle') },
+  legend: { icon: Shapes, title: () => t('legendTitle') },
+  about: { icon: Info, title: () => t('aboutTitle') },
 };
 
 export function Sidebar({ failed }: { failed: boolean }) {
   const open = sidebarOpen.value;
   const page = sidebarPage.value;
+  const panel = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const wasOpen = useRef(open);
   const wasPage = useRef(page);
@@ -83,6 +88,8 @@ export function Sidebar({ failed }: { failed: boolean }) {
     if (open && page === 'home' && from !== 'home') {
       document.querySelector<HTMLElement>(`.nav-row[data-page="${from}"]`)?.focus();
     } else if (open && (!wasOpen.current || page !== from)) {
+      // A page opens at its top, also from far down the home page.
+      if (page !== from) panel.current?.scrollTo({ top: 0 });
       heading.current?.focus({ preventScroll: true });
     }
     wasOpen.current = open;
@@ -102,7 +109,13 @@ export function Sidebar({ failed }: { failed: boolean }) {
   };
 
   return (
-    <aside class="sidebar panel" aria-label={t('sidebar')} hidden={!open} onKeyDown={onKeyDown}>
+    <aside
+      ref={panel}
+      class="sidebar panel"
+      aria-label={t('sidebar')}
+      hidden={!open}
+      onKeyDown={onKeyDown}
+    >
       <div class="panel-head">
         {page !== 'home' && (
           <button
@@ -157,6 +170,7 @@ function Home({ failed }: { failed: boolean }) {
       <InstallReminder />
       <BackupReminder />
       {data ? <VisitedSection data={data} /> : !failed && <p role="status">{t('loading')}</p>}
+      {data && <HomeFilters />}
       <nav class="nav" aria-label={t('sidebar')}>
         <ul>
           {/* Only the user's data shows when the playgrounds failed to load. */}
@@ -165,6 +179,7 @@ function Home({ failed }: { failed: boolean }) {
           {data && <NavRow page="edits" value={editsValue()} />}
           <NavRow page="data" value={dataValue()} />
           {data && <NavRow page="legend" />}
+          <NavRow page="about" />
         </ul>
       </nav>
     </>
@@ -175,6 +190,7 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
   const data = playgrounds.value;
   if (page === 'data') return <MyDataSection />;
   if (page === 'legend') return <Legend />;
+  if (page === 'about') return <About />;
   if (!data) return failed ? null : <p role="status">{t('loading')}</p>;
   if (page === 'filters') return <FilterSection data={data} />;
   if (page === 'edits') return <EditsSection />;

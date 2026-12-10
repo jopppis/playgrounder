@@ -1,4 +1,4 @@
-import { expect, openPage, openSidebar, sidebar, storedSetting, test } from './fixtures.ts';
+import { expect, goHome, openPage, openSidebar, sidebar, storedSetting, test } from './fixtures.ts';
 
 test('app starts', async ({ page }) => {
   await page.goto('/');
@@ -19,11 +19,51 @@ test('the legend explains the symbols on the map', async ({ page }) => {
   await expect(legend.getByText('5 leikkipaikkaa, osa vierailtuja')).toBeVisible();
 });
 
+test('the home page has the main filters, and clears them', async ({ page }) => {
+  await page.goto('/');
+  await openSidebar(page);
+  const home = sidebar(page).getByRole('region', { name: 'Suodattimet' });
+  const clear = home.getByRole('button', { name: 'Poista suodattimet' });
+  const allFilters = sidebar(page).getByRole('button', { name: /^Kaikki suodattimet/ });
+  await expect(clear).toBeDisabled();
+
+  // None of the three is visited.
+  await home.getByText('Vieraillut', { exact: true }).click();
+  await home.getByRole('checkbox', { name: 'Piilota nimettömät' }).check();
+  await expect(allFilters).toContainText('Näkyvissä 0 / 3');
+  await expect
+    .poll(() => storedSetting(page, 'filters'))
+    .toEqual({ visited: true, hideUnnamed: true });
+
+  // The page of all filters has the same ones.
+  const filters = await openPage(page, 'Kaikki suodattimet');
+  await expect(filters.getByRole('radio', { name: 'Vieraillut' })).toBeChecked();
+  await expect(filters.getByRole('checkbox', { name: 'Piilota nimettömät' })).toBeChecked();
+  await goHome(page);
+
+  await clear.click();
+  await expect(clear).toBeDisabled();
+  await expect(home.getByRole('radio', { name: 'Kaikki' })).toBeChecked();
+  await expect(allFilters).not.toContainText('Näkyvissä');
+  await expect.poll(() => storedSetting(page, 'filters')).toEqual({});
+});
+
+test('the about page links to the source code and credits the data', async ({ page }) => {
+  await page.goto('/');
+  const about = await openPage(page, 'Tietoa Leikkipuistokartasta');
+  await expect(about.getByRole('link', { name: 'Lähdekoodi GitHubissa' })).toHaveAttribute(
+    'href',
+    'https://github.com/jopppis/playgrounder',
+  );
+  await expect(about.getByText('Tampere: Tampereen kaupunki')).toBeVisible();
+  await expect(about.getByText('MapLibre GL JS, BSD-3-Clause')).toBeVisible();
+});
+
 test('a reload keeps the sidebar page, and Back returns home without moving the map', async ({
   page,
 }) => {
   await page.goto('/#12/60.2/24.9');
-  const filters = await openPage(page, 'Suodattimet');
+  const filters = await openPage(page, 'Kaikki suodattimet');
   await expect(filters.getByText('Kartalla 3 leikkipaikkaa')).toBeVisible();
 
   await page.reload();

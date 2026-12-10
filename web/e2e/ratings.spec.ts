@@ -15,7 +15,7 @@ test('ratings are saved', async ({ page }) => {
 
   // The "my rating at least 4" filter keeps it on the map and hides the other two.
   await panel.getByRole('button', { name: 'Sulje' }).click();
-  const side = await openPage(page, 'Suodattimet');
+  const side = await openPage(page, 'Kaikki suodattimet');
   const rating = side.getByRole('combobox', { name: 'Oma arvio' });
   await rating.selectOption({ label: '5 tähteä' });
   await expect(side.getByText('Kartalla 0 / 3 leikkipaikkaa')).toBeVisible();
@@ -27,7 +27,7 @@ test('ratings are saved', async ({ page }) => {
   // The closed playground leaves the URL after a pause. Reloading before that would open it.
   await expect(page).not.toHaveURL(/p=3/);
   await page.reload();
-  await openPage(page, 'Suodattimet');
+  await openPage(page, 'Kaikki suodattimet');
   await expect(rating).toHaveValue('4');
   await expect(side.getByText('Kartalla 1 / 3 leikkipaikkaa')).toBeVisible();
 });

@@ -92,7 +92,7 @@ export function EditsSection() {
               {t('exportChanges')}
             </button>
           </div>
-          <p class="issue-link">
+          <p class="external-link">
             <a
               href={newIssueUrl(t('issueTitle'), t('issueBody')(changesName(today())))}
               target="_blank"

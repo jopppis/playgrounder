@@ -17,11 +17,81 @@ export function setFilters(next: Filters): void {
   void saveSetting('filters', filters.value);
 }
 
-/** The filters, and how many playgrounds pass them. */
+/** Changes some of the filters and keeps the rest. */
+function setSome(patch: Partial<Filters>): void {
+  setFilters({ ...filters.peek(), ...patch });
+}
+
+const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
+
+/**
+ * The main filters on the home page: visits and hide unnamed, and the button that clears all
+ * of them. The filters page has these and the rest.
+ */
+export function HomeFilters() {
+  return (
+    <section class="filters home-filters" aria-labelledby="filters-title">
+      <h2 id="filters-title">{t('filters')}</h2>
+      {/* The heading says what they are. */}
+      <VisitsFilter legendHidden />
+      <HideUnnamedFilter />
+      <ClearFiltersButton />
+    </section>
+  );
+}
+
+/** Always there, disabled while no filter is on, so that what is around it doesn't move. */
+function ClearFiltersButton() {
+  return (
+    <button
+      type="button"
+      class="button"
+      disabled={!isFiltered(filters.value)}
+      onClick={() => setFilters({})}
+    >
+      <Icon icon={FunnelX} size={18} />
+      {t('clearFilters')}
+    </button>
+  );
+}
+
+function VisitsFilter({ legendHidden = false }: { legendHidden?: boolean }) {
+  return (
+    <fieldset class="options">
+      <legend class={legendHidden ? 'visually-hidden' : undefined}>{t('filter.visits')}</legend>
+      <div class="segmented">
+        {VISITED.map((value) => (
+          <label key={String(value)} class="segment">
+            <input
+              type="radio"
+              name="filter-visited"
+              checked={filters.value.visited === value}
+              onChange={() => setSome({ visited: value })}
+            />
+            {t(value === undefined ? 'filter.all' : value ? 'filter.visited' : 'filter.unvisited')}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function HideUnnamedFilter() {
+  return (
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={filters.value.hideUnnamed === true}
+        onChange={(event) => setSome({ hideUnnamed: checked(event) || undefined })}
+      />
+      {t('filter.hideUnnamed')}
+    </label>
+  );
+}
+
+/** All the filters, and how many playgrounds pass them. */
 export function FilterSection({ data }: { data: PlaygroundData }) {
   const current = filters.value;
-  const set = (patch: Partial<Filters>) => setFilters({ ...current, ...patch });
-  const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
 
   // Only choices some playground has. A saved supervised filter shows too, so that it can be
   // turned off.
@@ -41,36 +111,10 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
     <div class="filters">
       <div class="filter-count">
         <p>{t('onMap')(shown.value.length, data.features.length)}</p>
-        {/* Always there, so that the filters below don't move when one is set. */}
-        <button
-          type="button"
-          class="button"
-          disabled={!isFiltered(current)}
-          onClick={() => setFilters({})}
-        >
-          <Icon icon={FunnelX} size={18} />
-          {t('clearFilters')}
-        </button>
+        <ClearFiltersButton />
       </div>
 
-      <fieldset class="options">
-        <legend>{t('filter.visits')}</legend>
-        <div class="segmented">
-          {VISITED.map((value) => (
-            <label key={String(value)} class="segment">
-              <input
-                type="radio"
-                name="filter-visited"
-                checked={current.visited === value}
-                onChange={() => set({ visited: value })}
-              />
-              {t(
-                value === undefined ? 'filter.all' : value ? 'filter.visited' : 'filter.unvisited',
-              )}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <VisitsFilter />
 
       <label class="field">
         {t('rating')}
@@ -78,7 +122,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
           value={String(current.rating ?? '')}
           onChange={(event) => {
             const value = event.currentTarget.value;
-            set({ rating: value === 'none' ? value : Number(value) || undefined });
+            setSome({ rating: value === 'none' ? value : Number(value) || undefined });
           }}
         >
           <option value="">{t('filter.all')}</option>
@@ -98,7 +142,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
             <input
               type="checkbox"
               checked={current.supervised === true}
-              onChange={(event) => set({ supervised: checked(event) || undefined })}
+              onChange={(event) => setSome({ supervised: checked(event) || undefined })}
             />
             {t('supervised.yes')}
           </label>
@@ -111,7 +155,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
           value={current.municipality ?? ''}
           onChange={(event) => {
             const code = event.currentTarget.value || undefined;
-            set({ municipality: code });
+            setSome({ municipality: code });
             // The map goes to its playgrounds. On a phone the sidebar stays open for more
             // filters.
             if (code) mapTarget.value = { municipality: code };
@@ -131,7 +175,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         <select
           value={current.source ?? ''}
           onChange={(event) =>
-            set({ source: SOURCES.find((s) => s === event.currentTarget.value) })
+            setSome({ source: SOURCES.find((s) => s === event.currentTarget.value) })
           }
         >
           <option value="">{t('filter.allSources')}</option>
@@ -143,14 +187,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         </select>
       </label>
 
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={current.hideUnnamed === true}
-          onChange={(event) => set({ hideUnnamed: checked(event) || undefined })}
-        />
-        {t('filter.hideUnnamed')}
-      </label>
+      <HideUnnamedFilter />
     </div>
   );
 }

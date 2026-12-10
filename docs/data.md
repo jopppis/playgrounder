@@ -96,12 +96,12 @@ The file's metadata records the boundaries' year and source.
 | `tku` | Turun kaupunki | not yet confirmed |
 | `tre` | Tampereen kaupunki | CC BY 4.0 (data.tampere.fi, checked 2026-12-08) |
 | `oulu` | Oulun kaupunki | not yet confirmed |
-| Municipal boundaries | Tilastokeskus (Statistics Finland) | not yet confirmed |
+| Municipal boundaries | Tilastokeskus (Statistics Finland) | CC BY 4.0 (Statistics Finland's terms for its open data, stat.fi, checked 2026-12-10) |
 | Base map | © OpenStreetMap contributors, through Protomaps' daily builds. Natural Earth at low zoom levels. | ODbL 1.0. Natural Earth is public domain. |
 | Base map fonts | Noto Sans, from protomaps/basemaps-assets | SIL Open Font License 1.1 (`fonts/OFL.txt` in `/basemap/<commit>/`) |
 | Base map icons | protomaps/basemaps-assets, derived from tangrams/icons | MIT |
 
-Finnish municipal open data is usually CC BY 4.0, which requires credit. Confirm each licence on its dataset page before the About panel is written (plan step 24). The About panel must credit all of them.
+Finnish municipal open data is usually CC BY 4.0, which requires credit. The sidebar's about page credits all of these (`web/src/sidebar/about.tsx`). It gives CC BY 4.0 for `hel`, `tku` and `oulu`, as 0.x's credits did. Confirm those on their dataset pages, which refused automated requests on 2026-12-10.
 
 ## Published files
 
