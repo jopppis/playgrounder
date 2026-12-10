@@ -367,9 +367,11 @@ main {
   margin-top: 1.25rem;
 }
 
-/* Taller than the text, for fingers. */
+/* Taller than the text, for fingers. The icon after the text says it leaves the app. */
 .details-links a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   padding: 0.375rem 0;
 }
 
@@ -584,6 +586,13 @@ main {
   cursor: pointer;
 }
 
+/* A button with an icon has it before the label. */
+.button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -603,10 +612,8 @@ main {
   font-weight: 600;
 }
 
-.button.with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+/* Taller, for the home page's main action. */
+.button.large {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
 }
@@ -1011,9 +1018,11 @@ main {
   cursor: default;
 }
 
-/* Taller than the text, for fingers. */
+/* Taller than the text, for fingers, as the map links. */
 .issue-link a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   padding: 0.375rem 0;
 }
 

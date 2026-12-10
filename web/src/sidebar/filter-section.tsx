@@ -1,7 +1,9 @@
+import { FunnelX } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { FEATURES, type PlaygroundData } from '../data';
 import { t } from '../i18n';
+import { Icon } from '../icon';
 import { filters, mapTarget, shown } from '../state';
 import { saveSetting } from '../store/local';
 import { type Filters, isFiltered, readFilters, SOURCES } from './filters';
@@ -51,6 +53,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
           disabled={!isFiltered(current)}
           onClick={() => setFilters({})}
         >
+          <Icon icon={FunnelX} size={18} />
           {t('clearFilters')}
         </button>
       </div>

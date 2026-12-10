@@ -2,7 +2,7 @@
 // it on a phone. The map gives the panel its space and keeps its own content still (see
 // src/map/map-view.tsx).
 
-import { X } from 'lucide';
+import { ExternalLink, X } from 'lucide';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { FEATURES, type Playground } from '../data';
 import { t } from '../i18n';
@@ -113,6 +113,7 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
             {/* A geo: link hands over to an app, so it needs no tab of its own. */}
             <a href={href} {...(kind === 'geo' ? {} : { target: '_blank', rel: 'noreferrer' })}>
               {t(`map.${kind}`)}
+              <Icon icon={ExternalLink} size={16} />
             </a>
           </li>
         ))}

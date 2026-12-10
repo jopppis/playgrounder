@@ -1,7 +1,7 @@
 // The user's own record of a playground: whether they have been there, on which days, their
 // rating and a note.
 
-import { Star, X } from 'lucide';
+import { CalendarPlus, Star, X } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatDate, t } from '../i18n';
@@ -155,6 +155,7 @@ function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: stri
           required
         />
         <button type="submit" class="button">
+          <Icon icon={CalendarPlus} size={18} />
           {t('addVisit')}
         </button>
       </form>

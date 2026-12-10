@@ -3,10 +3,12 @@
 // enough has changed since the last backup.
 
 import { computed, signal } from '@preact/signals';
+import { Download, Trash, Upload } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { downloadJson } from '../download';
 import { t } from '../i18n';
+import { Icon } from '../icon';
 import { edits, lastBackupAt, master, masterById, visits } from '../state';
 import {
   backupName,
@@ -44,6 +46,7 @@ export function BackupReminder() {
     <section class="reminder">
       <p>{t('unsaved')(unsaved)}</p>
       <button type="button" class="button" onClick={exportBackup}>
+        <Icon icon={Download} size={18} />
         {t('exportBackup')}
       </button>
     </section>
@@ -69,6 +72,7 @@ export function MyDataSection() {
       <div class="actions">
         {any && (
           <button type="button" class="button" disabled={loading} onClick={exportBackup}>
+            <Icon icon={Download} size={18} />
             {t('exportBackup')}
           </button>
         )}
@@ -154,6 +158,7 @@ function ImportButton({ disabled }: { disabled: boolean }) {
         disabled={disabled}
         onClick={() => input.current?.click()}
       >
+        <Icon icon={Upload} size={18} />
         {t('importBackup')}
       </button>
       <input
@@ -234,6 +239,7 @@ function ClearButton({ disabled }: { disabled: boolean }) {
   return (
     <>
       <button type="button" class="button" disabled={disabled} onClick={open}>
+        <Icon icon={Trash} size={18} />
         {t('clearData')}
       </button>
       <dialog
