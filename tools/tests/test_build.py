@@ -26,6 +26,7 @@ def test_build_writes_active_playgrounds_with_their_municipality(data, tmp_path)
             # Just south of the Helsinki box, as if on a pier.
             playground(3, lon=25.0, lat=60.0995, source="manual", source_ref=None),
             playground(4, lon=24.8, status="deleted"),
+            playground(5, lon=24.9, status="excluded"),
         ]
     )
 

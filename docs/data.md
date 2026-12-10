@@ -14,7 +14,7 @@ The master data lives in `data/` as GeoParquet 1.1: WKB geometry in longitude/la
 
 ## `data/playgrounds.parquet`
 
-One row per playground, including deleted ones.
+One row per playground, including deleted and excluded ones.
 
 | column          | type                     | notes |
 | --------------- | ------------------------ | ----- |
@@ -25,7 +25,7 @@ One row per playground, including deleted ones.
 | `source_ref`    | string, nullable         | The playground's ID in its source. See [Source references](#source-references). |
 | `supervised`    | bool, nullable           | Whether there is supervised play (*ohjattu leikkipuistotoiminta*). Null means unknown. |
 | `manual_fields` | list of strings          | Fields a person set: any of `name`, `geometry`, `supervised`. OSM sync doesn't change these. Sorted. |
-| `status`        | `active` or `deleted`    | A deleted row is a tombstone. |
+| `status`        | `active`, `excluded` or `deleted` | A deleted row is a tombstone. See [Excluded playgrounds](#excluded-playgrounds). |
 | `rev`           | int32                    | Starts at 1 and goes up by one with each change. Browser edits record the `rev` they started from, which shows when two edits conflict. |
 | `updated_at`    | timestamp (ms, UTC)      | When the row last changed. |
 
@@ -43,6 +43,20 @@ A deleted row stays in the file:
 - so OSM sync recognises the element by its `source_ref` and doesn't add it back.
 
 `pg build` leaves tombstones out of the published file.
+
+### Excluded playgrounds
+
+The map shows playgrounds anyone may use for free. An OSM playground is `excluded` when its tags say otherwise, when any of these holds:
+
+- its `access` is `private`, `customers`, `no`, `residents`, `students` or `permit`. `permissive`, `yes`, other values and no tag at all keep it on the map;
+- it is indoors: `indoor` is set to anything but `no`, or `location=indoor`;
+- it charges a fee: `fee=yes`.
+
+`left_out` in `tools/src/pgtools/osm.py` holds the rule. Only `osm` rows can be excluded.
+
+- Unlike a tombstone, an excluded row isn't final. It stays in the file so that OSM sync recognises the element, and it becomes `active` again when the element's tags no longer match the rule.
+- `pg build` leaves excluded rows out of the published file, and `pg apply-changes` doesn't apply a change to one.
+- The statuses so far come from the tags in the raw OSM files at tag `v0.27.0`, which `pg import-legacy` reads. Of the 5,582 active OSM records, 653 are excluded.
 
 ### Source references
 
@@ -71,6 +85,7 @@ The raw files are in git at tag `v0.27.0`, under `data/playgrounds/`.
 - A `source_ref` is unique across all rows, including tombstones. It is required for `osm` and `municipality` and has the format above. `manual` rows have none.
 - `source`, `status` and `manual_fields` only hold the values listed above.
 - Every point is inside Finland's bounding box (19.0–31.6° E, 59.3–70.1° N).
+- Only `osm` rows are `excluded`.
 - Every active playground is in a Finnish municipality, or within 2 km of one. The boundaries are coarse along the coast, so piers and shore parks can fall just outside.
 - No two active playgrounds are within 5 m of each other.
 
@@ -294,7 +309,7 @@ Users send the file by attaching it to a new issue in the [GitHub repository](ht
 
 `pg apply-changes FILE` merges the file into `data/playgrounds.parquet` (the RUNBOOK has the procedure):
 
-- An update or a delete applies only while the playground's `rev` is still the feature's `baseRev`. Otherwise the playground changed after the user's edit, and the change is listed as a conflict and not applied. A change to a missing or deleted playground isn't applied either.
+- An update or a delete applies only while the playground's `rev` is still the feature's `baseRev`. Otherwise the playground changed after the user's edit, and the change is listed as a conflict and not applied. A change to a missing, deleted or excluded playground isn't applied either.
 - An update sets the fields in its patch. A delete sets `status` to `deleted`.
 - An add becomes a `manual` playground with `rev` 1. It keeps its ID, which must be 1,000,000,000 or more. A feature without an `id` takes the next ID after the highest below 1,000,000,000, so a file written by hand can add a playground. An ID already in the data isn't applied: the file was probably applied before.
 - Each applied change raises `rev` by one and sets `updated_at`. The fields its patch sets are added to `manual_fields`.

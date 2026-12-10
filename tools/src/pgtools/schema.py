@@ -24,7 +24,7 @@ PLAYGROUNDS = "playgrounds.parquet"
 MUNICIPALITIES = "municipalities.parquet"
 
 SOURCES = ("osm", "municipality", "manual")
-STATUSES = ("active", "deleted")
+STATUSES = ("active", "excluded", "deleted")
 # Fields a person can set. OSM sync leaves a field alone once it is listed in manual_fields.
 MANUAL_FIELDS = ("name", "geometry", "supervised")
 

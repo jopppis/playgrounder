@@ -189,6 +189,8 @@ def apply(rows: list[Playground], changes: list[Change], now: datetime) -> Outco
 def _conflict(change: Change, old: Playground | None) -> str:
     if old is None:
         return "there is no playground with this id"
+    if old.status == "excluded":
+        return "the playground is excluded: private, for customers, indoors or with a fee"
     if not old.active:
         return "the playground has been deleted"
     if old.rev != change.base_rev:

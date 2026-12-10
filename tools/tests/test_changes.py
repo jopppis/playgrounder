@@ -154,6 +154,7 @@ def test_conflicts_are_listed_and_the_other_changes_apply():
         playground(2, lat=60.18, status="deleted", rev=2),
         playground(1234567890, lat=60.19),
         playground(4, lat=60.20, rev=1),
+        playground(5, lat=60.22, status="excluded"),
     ]
 
     outcome = apply(
@@ -163,6 +164,7 @@ def test_conflicts_are_listed_and_the_other_changes_apply():
         feature(3, "delete", 1),
         feature(1234567890, "add", 0, {"geometry": (24.97, 60.21)}),
         feature(4, "update", 1, {"name": "Uusi nimi"}),
+        feature(5, "delete", 1),
     )
 
     assert outcome.refused == [
@@ -170,12 +172,14 @@ def test_conflicts_are_listed_and_the_other_changes_apply():
         "update 2: the playground has been deleted",
         "delete 3: there is no playground with this id",
         "add 1234567890: the id is already in the data. Was the file applied before?",
+        "delete 5: the playground is excluded: private, for customers, indoors or with a fee",
     ]
     assert outcome.counts == {"update": 1}
     assert [r.name for r in outcome.rows] == [
         "Leikkipuisto 1",
         "Leikkipuisto 2",
         "Uusi nimi",
+        "Leikkipuisto 5",
         "Leikkipuisto 1234567890",
     ]
 

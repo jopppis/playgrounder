@@ -50,6 +50,8 @@ def check_playgrounds(rows: list[Playground], municipalities: list[Municipality]
             problems.append(f"{where}: unknown source {r.source!r}")
         if r.status not in schema.STATUSES:
             problems.append(f"{where}: unknown status {r.status!r}")
+        if r.status == "excluded" and r.source != "osm":
+            problems.append(f"{where}: only an osm playground can be excluded")
         problems += [f"{where}: {p}" for p in _ref_problems(r)]
         if r.name is not None and (not r.name.strip() or r.name != r.name.strip()):
             problems.append(f"{where}: name {r.name!r} is blank or has surrounding spaces")
@@ -134,10 +136,11 @@ def run(args: argparse.Namespace) -> int:
     problems += check_playgrounds(playgrounds, municipalities)
     for problem in problems:
         print(problem)
-    active = sum(r.active for r in playgrounds)
+    count = Counter(r.status for r in playgrounds)
     summary = (
-        f"{len(playgrounds):,} playgrounds ({active:,} active, {len(playgrounds) - active:,}"
-        f" deleted) in {len(municipalities)} municipalities"
+        f"{len(playgrounds):,} playgrounds ({count['active']:,} active,"
+        f" {count['excluded']:,} excluded, {count['deleted']:,} deleted)"
+        f" in {len(municipalities)} municipalities"
     )
     if problems:
         print(f"{summary}: {len(problems)} problems")

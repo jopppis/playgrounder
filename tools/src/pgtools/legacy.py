@@ -10,6 +10,8 @@ built from, which git keeps at tag v0.27.0.
 - An OSM element that 0.x imported twice keeps only its first row.
 - Of active playgrounds within 5 m of each other, one stays active: a named one before an
   unnamed one, then the oldest. The others become tombstones.
+- An OSM playground whose tags in the raw files say it is private, for customers, indoors or
+  charges a fee becomes "excluded" (pgtools.osm).
 
 With --backup FILE it also writes the owner's visits (my_visits.csv) as a 1.0 backup file.
 """
@@ -29,7 +31,7 @@ import geopandas as gpd
 import numpy as np
 import shapely
 
-from pgtools import geo, schema, validate
+from pgtools import geo, osm, schema, validate
 from pgtools.schema import Playground
 
 LEGACY_TAG = "v0.27.0"
@@ -85,6 +87,7 @@ class SourcePoint:
     name: str | None
     file: str
     source: str
+    tags: dict[str, str] = field(default_factory=dict)  # an OSM element's tags
 
 
 # Reading the export
@@ -188,9 +191,16 @@ def read_sources(folder: Path) -> tuple[list[SourcePoint], np.ndarray]:
         else:
             refs = f"{raw.prefix}:" + frame[raw.id_column].astype(str)
         names = frame[raw.name_column] if raw.name_column else [None] * len(frame)
-        for ref, name in zip(refs, names, strict=True):
+        if raw.prefix == "osm":
+            columns = frame.drop(columns=["element", "id", "geometry"]).to_dict("records")
+            tags = [{k: v for k, v in c.items() if isinstance(v, str)} for c in columns]
+        else:
+            tags = [{}] * len(frame)
+        for ref, name, tags_ in zip(refs, names, tags, strict=True):
             points.append(
-                SourcePoint(ref, name if isinstance(name, str) else None, raw.name, raw.source)
+                SourcePoint(
+                    ref, name if isinstance(name, str) else None, raw.name, raw.source, tags_
+                )
             )
         # 0.x took OSM areas' centroids in ETRS-TM35FIN. Centroids also drop the Z of points.
         geometries.append(frame.geometry.to_crs(3067).centroid.values)
@@ -243,6 +253,7 @@ class Result:
     id_of: dict[str, int]  # 0.x UUID to 1.0 ID, for every 0.x row
     imported_twice: list[tuple[LegacyRow, str]]
     duplicates: list[tuple[Playground, Playground, float]]  # kept, made a tombstone, metres
+    excluded: list[tuple[Playground, str]]  # and the tag that left it out
     names_tidied: int
 
 
@@ -297,7 +308,8 @@ def convert(rows: list[LegacyRow], matches: dict[str, SourcePoint]) -> Result:
     duplicates = tombstone_duplicates(playgrounds)
     replaced_by = {dropped.id: kept.id for kept, dropped, _ in duplicates}
     id_of = {uuid: replaced_by.get(id_, id_) for uuid, id_ in id_of.items()}
-    return Result(playgrounds, id_of, imported_twice, duplicates, names_tidied)
+    excluded = exclude(playgrounds, {m.ref: m.tags for m in matches.values()})
+    return Result(playgrounds, id_of, imported_twice, duplicates, excluded, names_tidied)
 
 
 def tombstone_duplicates(rows: list[Playground]) -> list[tuple[Playground, Playground, float]]:
@@ -315,6 +327,18 @@ def tombstone_duplicates(rows: list[Playground]) -> list[tuple[Playground, Playg
                 gap = float(shapely.distance(points[keep], points[i]))
                 dropped.append((active[keep], active[i], gap))
     return dropped
+
+
+def exclude(
+    rows: list[Playground], tags: dict[str, dict[str, str]]
+) -> list[tuple[Playground, str]]:
+    """Make each active OSM playground that the map leaves out "excluded"."""
+    excluded = []
+    for row in rows:
+        if row.active and row.source == "osm" and (why := osm.left_out(tags[row.source_ref])):
+            row.status = "excluded"
+            excluded.append((row, why))
+    return excluded
 
 
 # The owner's visits as a backup file
@@ -369,9 +393,10 @@ def _iso(moment: datetime) -> str:
 
 def report(rows: list[LegacyRow], matches: dict[str, SourcePoint], result: Result) -> list[str]:
     active_before = sum(r.active for r in rows)
-    active_after = sum(r.active for r in result.rows)
+    statuses = Counter(r.status for r in result.rows)
     twice_active = sum(r.active for r, _ in result.imported_twice)
     by_file = Counter(m.file for m in matches.values())
+    by_tag = Counter(why for _, why in result.excluded)
 
     def named(p: Playground) -> str:
         return f"id {p.id} {p.source_ref or p.source} {p.name or '(no name)'!r}"
@@ -393,12 +418,19 @@ def report(rows: list[LegacyRow], matches: dict[str, SourcePoint], result: Resul
         f" the first stays, the second becomes a tombstone ({len(result.duplicates)}):",
         *(f"  {named(k)}  /  {named(d)}  {gap:.2f} m" for k, d, gap in result.duplicates),
         "",
+        f"OSM playgrounds left out as private, for customers, indoors or with a fee;"
+        f" they become excluded ({len(result.excluded)}), by the tag that decides it:",
+        *(f"  {tag:<17} {count:>6,}" for tag, count in sorted(by_tag.items())),
+        "Of them, the named ones:",
+        *(f"  {named(p)}  {why}" for p, why in result.excluded if p.name),
+        "",
         f"Names with extra spaces tidied: {result.names_tidied}.",
         "",
-        f"Result: {len(result.rows):,} rows, {active_after:,} active,"
-        f" {len(result.rows) - active_after:,} deleted.",
+        f"Result: {len(result.rows):,} rows, {statuses['active']:,} active,"
+        f" {statuses['excluded']:,} excluded, {statuses['deleted']:,} deleted.",
         f"Active: {active_before:,} in 0.x - {twice_active} imported twice"
-        f" - {len(result.duplicates)} duplicates = {active_after:,}.",
+        f" - {len(result.duplicates)} duplicates - {len(result.excluded)} left out"
+        f" = {statuses['active']:,}.",
     ]
 
 

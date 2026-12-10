@@ -15,9 +15,18 @@ def test_valid_rows_have_no_problems(municipalities):
         playground(2, lat=60.18, source="municipality", source_ref="hel:123", supervised=True),
         playground(3, lat=60.19, source="manual", source_ref=None, name=None),
         playground(4, lon=24.6, manual_fields=["name"]),
+        playground(5, lat=60.20, status="excluded"),
     ]
 
     assert problems(rows, municipalities) == []
+
+
+def test_only_osm_playgrounds_can_be_excluded(municipalities):
+    rows = [playground(1, source="manual", source_ref=None, status="excluded")]
+
+    assert problems(rows, municipalities) == [
+        'id 1 "Leikkipuisto 1": only an osm playground can be excluded'
+    ]
 
 
 def test_duplicate_ids_and_refs(municipalities):
@@ -116,9 +125,14 @@ def test_municipality_checks(municipalities):
 
 def test_run_reports_a_valid_folder(tmp_path, municipalities, capsys):
     schema.write_municipalities(municipalities, 2026, "test", tmp_path / schema.MUNICIPALITIES)
-    schema.write_playgrounds([playground(1)], tmp_path / schema.PLAYGROUNDS)
+    schema.write_playgrounds(
+        [playground(1), playground(2, status="excluded"), playground(3, status="deleted")],
+        tmp_path / schema.PLAYGROUNDS,
+    )
 
     status = validate.run(type("Args", (), {"data": tmp_path}))
 
     assert status == 0
-    assert capsys.readouterr().out.endswith("1 active, 0 deleted) in 2 municipalities: valid\n")
+    assert capsys.readouterr().out == (
+        "3 playgrounds (1 active, 1 excluded, 1 deleted) in 2 municipalities: valid\n"
+    )

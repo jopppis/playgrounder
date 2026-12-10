@@ -190,6 +190,29 @@ def test_duplicates_within_5_m_keep_the_named_one():
     assert result.id_of["a"] == 2
 
 
+def test_osm_playgrounds_the_map_leaves_out_become_excluded():
+    raw, geometries = sources(
+        ("osm:node/1", 24.94, 60.17, None),
+        ("osm:node/2", 24.95, 60.17, "Kerhon piha"),
+        ("osm:node/3", 24.96, 60.17, None),
+        ("hel:4", 24.97, 60.17, None),
+    )
+    raw[0].tags = {"access": "yes"}
+    raw[1].tags = {"access": "private"}
+    raw[2].tags = {"indoor": "yes"}
+    rows = [
+        row("public", 24.94),
+        row("private", 24.95, name="Kerhon piha"),
+        row("deleted", 24.96, active=False),
+        row("hel", 24.97, source="municipality"),
+    ]
+
+    result = legacy.convert(rows, legacy.match(rows, raw, geometries))
+
+    assert [p.status for p in result.rows] == ["active", "excluded", "deleted", "active"]
+    assert [(p.id, why) for p, why in result.excluded] == [(2, "access=private")]
+
+
 def test_supervised_comes_only_from_helsinki_data_and_names_are_tidied():
     raw, geometries = sources(
         ("hel:1", 24.94, 60.17, " Puisto "), ("osm:node/1", 24.95, 60.17, None)
@@ -274,8 +297,8 @@ def test_run_end_to_end(export, tmp_path, monkeypatch, capsys):
         crs=4326,
     ).to_file(raw / "helsinki.gpkg")
     gpd.GeoDataFrame(
-        {"element": ["way"], "id": [5], "name": [None]},
-        geometry=[shapely.box(24.6, 60.2, 24.6001, 60.2001)],
+        {"element": ["way", "node"], "id": [5, 6], "name": [None, None], "access": [None, "no"]},
+        geometry=[shapely.box(24.6, 60.2, 24.6001, 60.2001), shapely.Point(24.7, 60.2)],
         crs=4326,
     ).to_file(raw / "osm.gpkg")
     monkeypatch.setattr(
@@ -289,6 +312,7 @@ def test_run_end_to_end(export, tmp_path, monkeypatch, capsys):
             legacy_row("p1", 24.94, 60.17, "municipality", "Leikkipuisto", T0, "t"),
             legacy_row("p2", 24.94, 60.17, "municipality", "Perhetalo", T0),
             legacy_row("o1", centroid.x, centroid.y),
+            legacy_row("o2", 24.7, 60.2),
         ],
         visits=[{"playground_id": "p2", "visited_at": T1}],
     )
@@ -309,12 +333,13 @@ def test_run_end_to_end(export, tmp_path, monkeypatch, capsys):
     assert legacy.run(args) == 0
 
     out = capsys.readouterr().out
-    assert "Active: 3 in 0.x - 0 imported twice - 1 duplicates = 2." in out
+    assert "Active: 4 in 0.x - 0 imported twice - 1 duplicates - 1 left out = 2." in out
     rows = schema.read_playgrounds(data / schema.PLAYGROUNDS)
     assert [(r.id, r.source_ref, r.status, r.supervised) for r in rows] == [
         (1, "hel:10", "active", True),
         (2, "hel:11", "deleted", False),
         (3, "osm:way/5", "active", None),
+        (4, "osm:node/6", "excluded", None),
     ]
     assert validate.check_playgrounds(rows, [HELSINKI, ESPOO]) == []
     # The visit to the duplicate now points at the playground that stayed.
