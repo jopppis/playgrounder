@@ -190,6 +190,10 @@ const fi = {
   discardEdit: (name: string) => `Hylkää muutos: ${name}`,
 
   myData: 'Omat tiedot',
+  backupTitle: 'Varmuuskopio',
+  deleteSection: 'Tietojen poistaminen',
+  deleteSectionText:
+    'Tuonti yhdistää varmuuskopion tämän selaimen tietoihin. Jos haluat tähän selaimeen vain varmuuskopion tiedot, poista ensin nykyiset.',
   savedHere:
     'Vierailusi, arviosi, muistiinpanosi ja muutoksesi karttaan ovat tallessa vain tässä selaimessa. Varmuuskopiolla voit siirtää ne toiseen selaimeen tai palauttaa ne, jos selaimen tiedot poistetaan.',
   // Viimeisin varmuuskopio tehtiin eilen.
@@ -219,6 +223,7 @@ const fi = {
       : `${formatNumber(n)} vierailua on poistettu tässä selaimessa myöhemmin, ja ne pysyvät poistettuina.`,
   importNothing: 'Tuonti ei muuta tämän selaimen tietoja.',
   import: 'Tuo',
+  export: 'Vie',
   imported: 'Varmuuskopio tuotiin.',
   importInvalid: 'Tiedosto ei ole Leikkipuistokartan varmuuskopio, tai se on vioittunut.',
   importNewer:
@@ -382,6 +387,10 @@ const en: Strings = {
   discardEdit: (name) => `Discard change: ${name}`,
 
   myData: 'Your data',
+  backupTitle: 'Backup',
+  deleteSection: 'Deleting your data',
+  deleteSectionText:
+    'Importing merges a backup with this browser’s data. To have only the backup’s data in this browser, delete the current data first.',
   savedHere:
     'Your visits, ratings, notes and changes to the map are saved in this browser only. With a backup you can move them to another browser, or get them back if the browser’s data is deleted.',
   lastBackup: (days) => `Your last backup was ${daysAgo(days)}.`,
@@ -407,6 +416,7 @@ const en: Strings = {
       : `${formatNumber(n)} visits were removed later in this browser and stay removed.`,
   importNothing: 'Importing changes nothing in this browser.',
   import: 'Import',
+  export: 'Export',
   imported: 'The backup was imported.',
   importInvalid: 'The file is not a Leikkipuistokartta backup, or it is damaged.',
   importNewer:

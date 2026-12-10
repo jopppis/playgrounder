@@ -1028,12 +1028,16 @@ main {
 
 /* The user's own data, and the reminder to back it up. */
 
-.panel :is(.my-data, .reminder) > :not(h2) + * {
+.panel :is(.my-data > section, .reminder) > :not(h2) + * {
   margin-top: 0.75rem;
 }
 
 .reminder p:first-child {
   font-weight: 600;
+}
+
+.my-data > section + section {
+  margin-top: 1.5rem;
 }
 
 .my-data .actions {

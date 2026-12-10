@@ -59,30 +59,54 @@ export function MyDataSection() {
   // Until the visits load, a backup would miss them.
   const loading = storage.value === 'loading';
   const any = visits.value.size > 0 || edits.value.size > 0;
+  const shown = notice.value;
+  // Deleting gets a section of its own, so that the backup's two buttons share a row.
+  const cleared = shown === 'cleared';
   return (
     <div class="my-data">
-      <p>{t('savedHere')}</p>
-      <InstallNote />
-      {any && (
-        <p>
-          {last === undefined ? t('noBackup') : t('lastBackup')(daysSince(last, new Date()))}
-          {last !== undefined && unsaved > 0 && ` ${t('unsaved')(unsaved)}`}
-        </p>
-      )}
-      <div class="actions">
+      <section aria-labelledby="backup-title">
+        <h2 id="backup-title">{t('backupTitle')}</h2>
+        <p>{t('savedHere')}</p>
+        <InstallNote />
         {any && (
-          <button type="button" class="button" disabled={loading} onClick={exportBackup}>
-            <Icon icon={Download} size={18} />
-            {t('exportBackup')}
-          </button>
+          <p>
+            {last === undefined ? t('noBackup') : t('lastBackup')(daysSince(last, new Date()))}
+            {last !== undefined && unsaved > 0 && ` ${t('unsaved')(unsaved)}`}
+          </p>
         )}
-        <ImportButton disabled={loading} />
-        {any && <ClearButton disabled={loading} />}
-      </div>
-      {notice.value && (
-        <p role={notice.value === 'invalid' || notice.value === 'newer' ? 'alert' : 'status'}>
-          {t(NOTICES[notice.value])}
-        </p>
+        <div class="actions">
+          {any && (
+            // Short labels under the heading fit side by side. Screen readers hear the full name.
+            <button
+              type="button"
+              class="button"
+              aria-label={t('exportBackup')}
+              disabled={loading}
+              onClick={exportBackup}
+            >
+              <Icon icon={Download} size={18} />
+              {t('export')}
+            </button>
+          )}
+          <ImportButton disabled={loading} />
+        </div>
+        {shown && !cleared && (
+          <p role={shown === 'invalid' || shown === 'newer' ? 'alert' : 'status'}>
+            {t(NOTICES[shown])}
+          </p>
+        )}
+      </section>
+      {(any || cleared) && (
+        <section aria-labelledby="delete-title">
+          <h2 id="delete-title">{t('deleteSection')}</h2>
+          <p>{t('deleteSectionText')}</p>
+          {any && (
+            <div class="actions">
+              <ClearButton disabled={loading} />
+            </div>
+          )}
+          {cleared && <p role="status">{t('dataCleared')}</p>}
+        </section>
       )}
       {storage.value === 'failed' && <p role="alert">{t('storageFailed')}</p>}
     </div>
@@ -155,11 +179,12 @@ function ImportButton({ disabled }: { disabled: boolean }) {
       <button
         type="button"
         class="button"
+        aria-label={t('importBackup')}
         disabled={disabled}
         onClick={() => input.current?.click()}
       >
         <Icon icon={Upload} size={18} />
-        {t('importBackup')}
+        {t('import')}
       </button>
       <input
         ref={input}
