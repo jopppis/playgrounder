@@ -19,12 +19,11 @@ uv run pg publish
 Step 32 will run this automatically when a change to `web/` is merged to `main`. By hand:
 
 ```sh
-(cd web && npm run build)
 uv run pg deploy-web --dry-run
 uv run pg deploy-web
 ```
 
-`pg deploy-web` uploads the new hashed files in `web/dist/assets/`, then the other files, with `index.html` last. Visitors get the new app on their next page load. The edge never caches `index.html`, so nothing needs purging. Old assets are deleted 7 days after they leave the build. It never touches `/data/`, `/tiles/` or `/basemap/`.
+`pg deploy-web` builds the app with `npm run build` in `web/`, so it deploys the repo as it is now, uncommitted changes too. `--no-build` uploads `web/dist/` as it is. Then it uploads the new hashed files in `web/dist/assets/`, then the other files, with `index.html` last. Visitors get the new app on their next page load. The edge never caches `index.html`, so nothing needs purging. Old assets are deleted 7 days after they leave the build. It never touches `/data/`, `/tiles/` or `/basemap/`.
 
 The app has a service worker, `/sw.js` (`web/sw/sw.ts`). It takes the page from the network whenever it can, so visitors still get the new app on their next page load, and offline they get the version they last loaded. Browsers look for a new `/sw.js` on every page load. Never delete it from storage: browsers keep running the one they have. To take it out of use, deploy a `sw.js` that calls `self.registration.unregister()`.
 

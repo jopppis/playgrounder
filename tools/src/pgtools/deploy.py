@@ -1,26 +1,28 @@
-"""`pg deploy-web`: upload the built web app (web/dist/) to the root of Bunny storage.
+"""`pg deploy-web`: build the web app and upload it (web/dist/) to the root of Bunny storage.
 
-1. Uploads the files in assets/ that storage doesn't hold yet. Their names carry a hash of
+1. Builds the app with `npm run build` in web/, unless --no-build is given. So the upload is
+   always the app as the repo holds it now, uncommitted changes too.
+2. Uploads the files in assets/ that storage doesn't hold yet. Their names carry a hash of
    their content, so a stored file with the same name is the same file.
-2. Uploads the other files, such as icons and the service worker, and index.html last. A
+3. Uploads the other files, such as icons and the service worker, and index.html last. A
    visitor never gets an index.html or a service worker that names assets which aren't
    there yet.
-3. Deletes files in /assets/ that are older than 7 days and not in this build. A visitor
+4. Deletes files in /assets/ that are older than 7 days and not in this build. A visitor
    with an older index.html still open keeps working for a week.
 
 The edge never caches index.html or the other unhashed files (pg cdn-config), so nothing
 needs purging. It never touches /data/, /tiles/ or /basemap/.
-
-Run `npm run build` in web/ first.
 """
 
 import argparse
+import subprocess
 from datetime import timedelta
 from pathlib import Path
 
 from pgtools import bunny, schema
 
-DIST = schema.REPO / "web" / "dist"
+WEB = schema.REPO / "web"
+DIST = WEB / "dist"
 ASSETS = "assets"
 ENTRY = "index.html"
 KEEP_FOR = timedelta(days=7)
@@ -28,7 +30,23 @@ KEEP_FOR = timedelta(days=7)
 RESERVED = {"data", "tiles", "basemap"}
 
 
+def build() -> bool:
+    """Builds the app into web/dist/. Returns whether it worked."""
+    print("pg deploy-web: npm run build in web/", flush=True)
+    try:
+        result = subprocess.run(["npm", "run", "build"], cwd=WEB, check=False)
+    except FileNotFoundError:
+        print("pg deploy-web: npm is missing; install Node 24 (web/.node-version)")
+        return False
+    if result.returncode != 0:
+        print("pg deploy-web: the build failed, so nothing was uploaded")
+        return False
+    return True
+
+
 def run(args: argparse.Namespace) -> int:
+    if args.build and not build():
+        return 1
     dist: Path = args.dist
     if not (dist / ENTRY).is_file():
         print(f"pg deploy-web: {dist / ENTRY} is missing; run npm run build in web/ first")
@@ -57,12 +75,18 @@ def run(args: argparse.Namespace) -> int:
 def register(subparsers) -> None:
     parser = subparsers.add_parser(
         "deploy-web",
-        help="upload the built web app",
+        help="build the web app and upload it",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--dist", type=Path, default=DIST, help="the built app (default: %(default)s)"
+    )
+    parser.add_argument(
+        "--no-build",
+        dest="build",
+        action="store_false",
+        help="upload the build in --dist as it is, without npm run build",
     )
     parser.add_argument("--dry-run", action="store_true", help="only show what would change")
     parser.set_defaults(run=run)

@@ -1,4 +1,5 @@
 import argparse
+import subprocess
 
 import pytest
 
@@ -19,8 +20,30 @@ def dist(tmp_path):
     return folder
 
 
-def run(folder, dry_run=False):
-    return deploy.run(argparse.Namespace(dist=folder, dry_run=dry_run))
+def run(folder, dry_run=False, build=False):
+    return deploy.run(argparse.Namespace(dist=folder, dry_run=dry_run, build=build))
+
+
+def test_deploy_builds_the_app_first(dist, storage, monkeypatch):
+    calls = []
+
+    def npm(command, cwd, check):
+        calls.append((command, cwd))
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", npm)
+    assert run(dist, build=True) == 0
+    assert calls == [(["npm", "run", "build"], deploy.WEB)]
+    assert "index.html" in storage
+
+
+def test_deploy_uploads_nothing_when_the_build_fails(dist, storage, monkeypatch, capsys):
+    monkeypatch.setattr(
+        subprocess, "run", lambda command, **kw: subprocess.CompletedProcess(command, 1)
+    )
+    assert run(dist, build=True) == 1
+    assert storage == {}
+    assert "the build failed" in capsys.readouterr().out
 
 
 def test_deploy_uploads_assets_first_and_index_html_last(dist, storage, monkeypatch):
