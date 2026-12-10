@@ -18,7 +18,7 @@ import type { Manifest } from '../manifest';
 import { base, mapTarget, mapView, placing, playgrounds, selected, selectedId } from '../state';
 import { saveSetting } from '../store/local';
 import { bindPlaygrounds, showMunicipality, showPlayground } from './playgrounds';
-import { baseVisibility, buildStyle, type Theme } from './style';
+import { baseVisibility, buildStyle, systemTheme } from './style';
 
 setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
@@ -46,7 +46,7 @@ export function MapView({ manifest, savedView }: MapViewProps) {
     const initial = parseHash(location.hash);
     selectedId.value = initial.playground;
     const start = initial.view ?? savedView;
-    const theme: Theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    const theme = systemTheme();
     const map = new MapLibreMap({
       container: container.current,
       style: buildStyle(manifest.basemap, {

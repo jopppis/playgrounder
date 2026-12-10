@@ -73,6 +73,13 @@ const fi = {
   // The statistics page's checkbox, while filters are on.
   countOnlyFiltered: 'Käytä suodattimia',
   nearestUnvisited: 'Lähin vierailematon leikkipaikka',
+  // The legend of the map's symbols, on the sidebar's home page.
+  legendTitle: 'Karttamerkit',
+  legendUnvisited: 'Vierailematon leikkipaikka',
+  legendVisited: 'Vierailtu leikkipaikka',
+  legendNoneVisited: (n: number) => `${countFi(n)}, kaikki vierailemattomia`,
+  legendSomeVisited: (n: number) => `${countFi(n)}, osa vierailtuja`,
+  legendAllVisited: (n: number) => `${countFi(n)}, kaikki vierailtuja`,
   filters: 'Suodattimet',
   onMap: (shown: number, total: number) =>
     shown === total
@@ -267,6 +274,12 @@ const en: Strings = {
   onlyFiltered: 'Only playgrounds that pass the filters.',
   countOnlyFiltered: 'Use the filters',
   nearestUnvisited: 'Nearest unvisited playground',
+  legendTitle: 'Map symbols',
+  legendUnvisited: 'Unvisited playground',
+  legendVisited: 'Visited playground',
+  legendNoneVisited: (n) => `${countEn(n)}, all unvisited`,
+  legendSomeVisited: (n) => `${countEn(n)}, some visited`,
+  legendAllVisited: (n) => `${countEn(n)}, all visited`,
   filters: 'Filters',
   onMap: (shown, total) =>
     shown === total

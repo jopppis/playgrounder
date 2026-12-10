@@ -27,8 +27,13 @@ import {
 import {
   addMarkers,
   badgeOffset,
+  CLUSTER_EDGE,
+  CLUSTER_RADII,
+  CLUSTER_STEPS,
+  CLUSTER_TEXT_SIZE,
   MARKER,
   MARKER_SIZE,
+  markerColours,
   VISITED_BADGE,
   VISITED_MARKER,
 } from './markers';
@@ -48,17 +53,6 @@ export const PLAYGROUND_ZOOM = 15;
 const TAP_TOLERANCE = 12;
 /** How close to the map's edge, in pixels, the open playground may be before the map moves. */
 const EDGE = 40;
-
-// The Taivas palette (src/styles.css): unvisited playgrounds are the accent's sun yellow with an
-// ink rider, and visited ones the brand's blue with a white rider and a green badge with a white
-// check. A cluster is yellow with an ink count while none of its playgrounds are visited, and
-// blue with a white one once some are, with the green badge once all are. The green is the hue
-// between the blue and the yellow, and white on it is 4.9:1.
-const BRAND = '#1468d7';
-const ACCENT = '#fec601';
-const VISITED = '#17823b';
-const INK = '#0f2a4d';
-const WHITE = '#ffffff';
 
 // Playground data is partly from OpenStreetMap. On the vector map, MapLibre leaves this out
 // because the base map's attribution contains it. On the aerial imagery it shows.
@@ -91,15 +85,8 @@ export function toSourceData(
   };
 }
 
-/**
- * The map's ground, the edge between the map and a marker or cluster, and the open playground's
- * halo. Yellow is light, so on the light map the edge is ink. On the dark map it is the ground.
- */
-function themeColours(theme: Theme) {
-  return theme === 'dark'
-    ? { ground: '#121212', edge: '#121212', contrast: WHITE }
-    : { ground: WHITE, edge: INK, contrast: '#1a1a1a' };
-}
+/** The open playground's halo: the colour that stands out most on a theme's map. */
+const HALO: Record<Theme, string> = { light: '#1a1a1a', dark: '#ffffff' };
 
 /** How big a marker is at a zoom: smaller where the map shows many. */
 const MARKER_SCALE: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 12, 0.8, 15, 1];
@@ -107,13 +94,12 @@ const MARKER_SCALE: ExpressionSpecification = ['interpolate', ['linear'], ['zoom
 const SELECTED_SCALE = 1.35;
 
 /**
- * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): a disc with
- * the spring rider, yellow, or blue with a green check badge once visited. A cluster is a disc
- * with its count: yellow, or blue once some of its playgrounds are visited, with the green check
- * badge once all are. Counts need the base map's glyphs.
+ * The layers, bottom to top: clusters, their badges and counts, single playgrounds, and the open
+ * one with its halo. src/map/markers.ts describes how they look. Counts need the base map's
+ * glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
-  const { edge, contrast } = themeColours(theme);
+  const colours = markerColours(theme);
   const visited: ExpressionSpecification = ['to-boolean', ['get', 'visited']];
   const allVisited: ExpressionSpecification = [
     '==',
@@ -128,15 +114,21 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
     'icon-ignore-placement': true,
   });
 
-  // A cluster's radius by its number of playgrounds: larger from 10 and from 100. MapLibre draws
-  // the edge outside the radius.
+  // A value by a cluster's size, as its radius goes.
+  const [from10, from100] = CLUSTER_STEPS;
   const bySize = (small: unknown, medium: unknown, large: unknown) =>
-    ['step', ['get', 'point_count'], small, 10, medium, 100, large] as ExpressionSpecification;
-  const radii = [17, 20, 24] as const;
-  const clusterEdge = 2;
-  const [badgeSmall, badgeMedium, badgeLarge] = radii.map((radius) => [
+    [
+      'step',
+      ['get', 'point_count'],
+      small,
+      from10,
+      medium,
+      from100,
+      large,
+    ] as ExpressionSpecification;
+  const [badgeSmall, badgeMedium, badgeLarge] = CLUSTER_RADII.map((radius) => [
     'literal',
-    badgeOffset(radius + clusterEdge),
+    badgeOffset(radius + CLUSTER_EDGE),
   ]);
 
   const layers: LayerSpecification[] = [
@@ -146,10 +138,10 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       source: SOURCE,
       filter: ['has', 'point_count'],
       paint: {
-        'circle-radius': bySize(...radii),
-        'circle-color': ['case', noneVisited, ACCENT, BRAND],
-        'circle-stroke-width': clusterEdge,
-        'circle-stroke-color': edge,
+        'circle-radius': bySize(...CLUSTER_RADII),
+        'circle-color': ['case', noneVisited, colours.unvisited, colours.visited],
+        'circle-stroke-width': CLUSTER_EDGE,
+        'circle-stroke-color': colours.edge,
       },
     },
     {
@@ -174,11 +166,11 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
         'text-font': ['Noto Sans Medium'],
-        'text-size': 14,
+        'text-size': CLUSTER_TEXT_SIZE,
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
-      paint: { 'text-color': ['case', noneVisited, INK, WHITE] },
+      paint: { 'text-color': ['case', noneVisited, colours.onUnvisited, colours.onVisited] },
     });
   }
   layers.push(
@@ -194,7 +186,10 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       id: SELECTED_HALO,
       type: 'circle',
       source: SELECTED_SOURCE,
-      paint: { 'circle-radius': (MARKER_SIZE / 2) * SELECTED_SCALE + 3, 'circle-color': contrast },
+      paint: {
+        'circle-radius': (MARKER_SIZE / 2) * SELECTED_SCALE + 3,
+        'circle-color': HALO[theme],
+      },
     },
     { id: SELECTED, type: 'symbol', source: SELECTED_SOURCE, layout: marker(SELECTED_SCALE) },
   );
@@ -217,15 +212,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     attribution: ATTRIBUTION,
   });
   map.addSource(SELECTED_SOURCE, { type: 'geojson', data: EMPTY });
-  addMarkers(map, {
-    unvisited: ACCENT,
-    onUnvisited: INK,
-    visited: BRAND,
-    onVisited: WHITE,
-    badge: VISITED,
-    onBadge: WHITE,
-    ...themeColours(theme),
-  });
+  addMarkers(map, markerColours(theme));
   for (const layer of playgroundLayers(theme, Boolean(map.getStyle().glyphs))) {
     map.addLayer(layer);
   }

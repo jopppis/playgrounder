@@ -4,8 +4,8 @@
 // playground is open. On a phone it covers the map, and choosing a playground in it shows the
 // map again. A button on the map opens it.
 //
-// The home page has the search, the user's progress and a list of the other pages: filters,
-// statistics, the user's changes to the map and their data. A page opens in the sidebar, and
+// The home page has the search, the user's progress, a list of the other pages (filters,
+// statistics, the user's changes to the map and their data) and the legend of the map. A page opens in the sidebar, and
 // the back button or Escape returns home.
 
 import {
@@ -47,6 +47,7 @@ import { EditsSection } from './edits-section';
 import { FilterSection } from './filter-section';
 import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
+import { LegendSection } from './legend';
 import { BackupReminder, MyDataSection } from './my-data';
 import { goHome, openPage } from './navigation';
 import { chooseResult, firstResult, query, SearchResults } from './search-results';
@@ -163,6 +164,7 @@ function Home({ failed }: { failed: boolean }) {
           <NavRow page="data" value={dataValue()} />
         </ul>
       </nav>
+      {data && <LegendSection />}
     </>
   );
 }

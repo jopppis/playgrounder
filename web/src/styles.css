@@ -880,6 +880,25 @@ main {
   font-size: 0.875rem;
 }
 
+/* The legend of the map's symbols: each symbol with what it means beside it. */
+.panel .legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.legend-symbol {
+  display: flex;
+  flex: none;
+}
+
 .page > section + section {
   margin-top: 1.5rem;
 }

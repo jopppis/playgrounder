@@ -1,12 +1,18 @@
-// The playgrounds' markers on the map: a disc with the app's spring rider (src/glyph.ts).
+// How playgrounds and clusters look on the map: their colours, sizes and drawings.
 //
-// An unvisited playground is a yellow disc with an ink rider. A visited one is a blue disc with
-// a white rider and a green badge with a check at its top right, so the two differ by shape, not
-// only by colour. A thin edge sets the marker off from the map. A fully visited cluster has the
-// same badge, as an image of its own.
+// A playground is a marker: a disc with the app's spring rider (src/glyph.ts). An unvisited
+// playground is a yellow disc with an ink rider. A visited one is a blue disc with a white rider
+// and a green badge with a check at its top right, so the two differ by shape, not only by
+// colour. A thin edge sets the marker off from the map.
+//
+// A cluster is a disc with its count, in the same colours: yellow with an ink count while none
+// of its playgrounds are visited, and blue with a white one once some are, with the badge once
+// all are. MapLibre draws clusters from src/map/playgrounds.ts, with the badge as an image of its
+// own. drawCluster draws one alike for the sidebar's legend.
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { GLYPH_EYE, GLYPH_HANDLE, GLYPH_LINES, GLYPH_SHAPE_EDGE, GLYPH_SHAPES } from '../glyph';
+import type { Theme } from './style';
 
 export const MARKER = 'playground';
 export const VISITED_MARKER = 'playground-visited';
@@ -15,7 +21,7 @@ export const VISITED_BADGE = 'playground-visited-badge';
 /** The disc's width in CSS pixels at icon-size 1, with its edge. */
 export const MARKER_SIZE = 40;
 /** The image's width: more than the disc's, for the visited badge at its top right. */
-const IMAGE_SIZE = 46;
+export const MARKER_IMAGE_SIZE = 46;
 /** The edge's width. */
 const EDGE = 1.5;
 /** The width of the glyph's 24-unit grid. The rider is 22 units high, so 26 px. */
@@ -30,6 +36,68 @@ const CHECK = 'M20 6 9 17l-5-5';
 const CHECK_SIZE = 11;
 
 /**
+ * A cluster's radius by its number of playgrounds: larger from 10 and from 100 playgrounds. The
+ * edge is outside the radius, as MapLibre draws it.
+ */
+export const CLUSTER_RADII = [17, 20, 24] as const;
+export const CLUSTER_STEPS = [10, 100] as const;
+export const CLUSTER_EDGE = 2;
+export const CLUSTER_TEXT_SIZE = 14;
+
+// The Taivas palette (src/styles.css). The green is the hue between the blue and the yellow, and
+// white on it is 4.9:1.
+const BRAND = '#1468d7';
+const ACCENT = '#fec601';
+const GREEN = '#17823b';
+const INK = '#0f2a4d';
+const WHITE = '#ffffff';
+
+export interface MarkerColours {
+  /** An unvisited playground's disc, and its rider. Also a cluster with no visits. */
+  unvisited: string;
+  onUnvisited: string;
+  /** A visited playground's disc, and its rider. Also a cluster with visits. */
+  visited: string;
+  onVisited: string;
+  /** The visited badge, and its check. */
+  badge: string;
+  onBadge: string;
+  /** Around a disc, between it and the map. */
+  edge: string;
+  /** The map's ground, around the badge. */
+  ground: string;
+}
+
+/**
+ * The colours on a theme's map. Yellow is light, so on the light map the edge is ink. On the
+ * dark map it is the map's ground.
+ */
+export function markerColours(theme: Theme): MarkerColours {
+  const ground = theme === 'dark' ? '#121212' : WHITE;
+  return {
+    unvisited: ACCENT,
+    onUnvisited: INK,
+    visited: BRAND,
+    onVisited: WHITE,
+    badge: GREEN,
+    onBadge: WHITE,
+    edge: theme === 'dark' ? ground : INK,
+    ground,
+  };
+}
+
+/** The pixels per CSS pixel to draw at: the screen's, and at least 2, to stay sharp scaled up. */
+export function drawingRatio(): number {
+  return Math.max(2, Math.ceil(devicePixelRatio));
+}
+
+/** A cluster's radius, without its edge. */
+export function clusterRadius(count: number): number {
+  const [small, medium, large] = CLUSTER_RADII;
+  return count < CLUSTER_STEPS[0] ? small : count < CLUSTER_STEPS[1] ? medium : large;
+}
+
+/**
  * Where the badge's centre is from the centre of a disc with this radius, edge included: at its
  * top right, as on a visited marker.
  */
@@ -38,32 +106,21 @@ export function badgeOffset(radius: number): [number, number] {
   return [distance, -distance];
 }
 
-export interface MarkerColours {
-  /** An unvisited playground's disc, and its rider. */
-  unvisited: string;
-  onUnvisited: string;
-  /** A visited playground's disc, and its rider. */
-  visited: string;
-  onVisited: string;
-  /** The visited badge, and its check. */
-  badge: string;
-  onBadge: string;
-  /** Around the disc, between the marker and the map. */
-  edge: string;
-  /** The map's ground, around the badge. */
-  ground: string;
-}
-
 /** Adds both markers and the badge to the map's images, sharp on the screen it is on. */
 export function addMarkers(map: MapLibreMap, colours: MarkerColours): void {
-  const ratio = Math.max(2, Math.ceil(devicePixelRatio));
+  const ratio = drawingRatio();
+  const middle = MARKER_IMAGE_SIZE / 2;
   const images = [
-    [MARKER, () => drawMarker(false, colours, ratio)],
-    [VISITED_MARKER, () => drawMarker(true, colours, ratio)],
-    [VISITED_BADGE, () => drawBadgeImage(colours, ratio)],
-  ] as const;
-  for (const [name, draw] of images) {
-    if (!map.hasImage(name)) map.addImage(name, draw(), { pixelRatio: ratio });
+    [MARKER, MARKER_IMAGE_SIZE, (c) => drawMarker(c, middle, middle, false, colours)],
+    [VISITED_MARKER, MARKER_IMAGE_SIZE, (c) => drawMarker(c, middle, middle, true, colours)],
+    [VISITED_BADGE, BADGE_SIZE, (c) => drawBadge(c, BADGE_SIZE / 2, BADGE_SIZE / 2, colours)],
+  ] as const satisfies [string, number, (c: CanvasRenderingContext2D) => void][];
+  for (const [name, width, draw] of images) {
+    if (map.hasImage(name)) continue;
+    const c = canvas(width, ratio);
+    draw(c);
+    const pixels = width * ratio;
+    map.addImage(name, c.getImageData(0, 0, pixels, pixels), { pixelRatio: ratio });
   }
 }
 
@@ -101,25 +158,23 @@ function drawBadge(c: CanvasRenderingContext2D, x: number, y: number, colours: M
   c.restore();
 }
 
-function drawBadgeImage(colours: MarkerColours, ratio: number) {
-  const c = canvas(BADGE_SIZE, ratio);
-  drawBadge(c, BADGE_SIZE / 2, BADGE_SIZE / 2, colours);
-  return c.getImageData(0, 0, BADGE_SIZE * ratio, BADGE_SIZE * ratio);
-}
-
-function drawMarker(visited: boolean, colours: MarkerColours, ratio: number) {
+/** A playground's marker, centred on a point. */
+export function drawMarker(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  visited: boolean,
+  colours: MarkerColours,
+): void {
   const fill = visited ? colours.visited : colours.unvisited;
   const symbol = visited ? colours.onVisited : colours.onUnvisited;
-  const c = canvas(IMAGE_SIZE, ratio);
-
-  const middle = IMAGE_SIZE / 2;
   // The edge, and the disc inside it.
-  disc(c, middle, middle, MARKER_SIZE / 2, colours.edge);
-  disc(c, middle, middle, MARKER_SIZE / 2 - EDGE, fill);
+  disc(c, x, y, MARKER_SIZE / 2, colours.edge);
+  disc(c, x, y, MARKER_SIZE / 2 - EDGE, fill);
 
   // The rider, on its 24-unit grid.
   c.save();
-  c.translate(middle - SYMBOL_SIZE / 2, middle - SYMBOL_SIZE / 2);
+  c.translate(x - SYMBOL_SIZE / 2, y - SYMBOL_SIZE / 2);
   c.scale(SYMBOL_SIZE / 24, SYMBOL_SIZE / 24);
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -147,8 +202,34 @@ function drawMarker(visited: boolean, colours: MarkerColours, ratio: number) {
   c.restore();
 
   if (visited) {
-    const [x, y] = badgeOffset(MARKER_SIZE / 2);
-    drawBadge(c, middle + x, middle + y, colours);
+    const [dx, dy] = badgeOffset(MARKER_SIZE / 2);
+    drawBadge(c, x + dx, y + dy, colours);
   }
-  return c.getImageData(0, 0, IMAGE_SIZE * ratio, IMAGE_SIZE * ratio);
+}
+
+/**
+ * A cluster as MapLibre draws it, centred on a point, with its count in a font family. How many
+ * of its playgrounds are visited: none, some or all.
+ */
+export function drawCluster(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  count: number,
+  visited: 'none' | 'some' | 'all',
+  colours: MarkerColours,
+  fontFamily: string,
+): void {
+  const radius = clusterRadius(count);
+  disc(c, x, y, radius + CLUSTER_EDGE, colours.edge);
+  disc(c, x, y, radius, visited === 'none' ? colours.unvisited : colours.visited);
+  c.fillStyle = visited === 'none' ? colours.onUnvisited : colours.onVisited;
+  c.font = `500 ${CLUSTER_TEXT_SIZE}px ${fontFamily}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(String(count), x, y);
+  if (visited === 'all') {
+    const [dx, dy] = badgeOffset(radius + CLUSTER_EDGE);
+    drawBadge(c, x + dx, y + dy, colours);
+  }
 }

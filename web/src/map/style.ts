@@ -26,6 +26,11 @@ export const FINLAND_MINZOOM = 9;
 const BACKDROP = new Set(['background', 'earth', 'water']);
 
 export type Theme = 'light' | 'dark';
+
+/** The theme the system asks for. The map and the legend take it when they start. */
+export function systemTheme(): Theme {
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 /** The vector map or the aerial imagery. */
 export type Base = 'map' | 'aerial';
 
