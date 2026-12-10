@@ -1,26 +1,29 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
-  "baseBranchPatterns": ["develop"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver", "schedule:monthly"],
+  "baseBranchPatterns": ["main"],
+  "timezone": "Europe/Helsinki",
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
   "packageRules": [
     {
-      "matchUpdateTypes": ["patch"],
-      "groupName": "all patch updates"
+      "description": "Tools the code is built and checked with: web/'s devDependencies and the uv dev group. CI checks them, so their patch and minor updates merge once it passes.",
+      "matchDepTypes": ["devDependencies", "dependency-groups"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dev dependencies",
+      "automerge": true
     },
     {
-      "matchUpdateTypes": ["minor"],
-      "groupName": "all minor updates"
+      "description": "What the app and pg run with. Merged by hand.",
+      "matchDepTypes": ["dependencies", "project.dependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dependencies"
     },
     {
-      "matchManagers": ["pip_requirements"],
-      "enabled": false
-    },
-    {
-      "matchCategories": ["test"],
-      "groupName": "test dependencies",
-      "labels": ["test-deps"]
+      "description": "GitHub Actions, pinned to commit SHAs with the version in a comment. Merged by hand.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "GitHub Actions"
     }
   ]
 }

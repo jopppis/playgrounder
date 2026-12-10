@@ -59,12 +59,24 @@ test('the home page has the main filters, and clears them', async ({ page }) => 
   await expect.poll(() => storedSetting(page, 'filters')).toEqual({});
 });
 
-test('the about page links to the source code and credits the data', async ({ page }) => {
+test('the about page links to the source code and its version, and credits the data', async ({
+  page,
+}) => {
   await page.goto('/');
   const about = await openPage(page, 'Tietoa Leikkipuistokartasta');
   await expect(about.getByRole('link', { name: 'Lähdekoodi GitHubissa' })).toHaveAttribute(
     'href',
     'https://github.com/jopppis/playgrounder',
+  );
+  // The build's commit, as the build wrote it into index.html.
+  const build = (await page.locator('meta[name="build"]').getAttribute('content')) ?? '';
+  expect(build).toMatch(/^\d{4}-\d{2}-\d{2} [0-9a-f]{40}$/);
+  const [date = '', commit = ''] = build.split(' ');
+  const [year, month, day] = date.split('-').map(Number);
+  await expect(about.getByText(`Versio ${day}.${month}.${year},`)).toBeVisible();
+  await expect(about.getByRole('link', { name: commit.slice(0, 7) })).toHaveAttribute(
+    'href',
+    `https://github.com/jopppis/playgrounder/commit/${commit}`,
   );
   await expect(about.getByText('Tampere: Tampereen kaupunki')).toBeVisible();
   await expect(about.getByText('MapLibre GL JS, BSD-3-Clause')).toBeVisible();

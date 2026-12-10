@@ -34,6 +34,7 @@ jobs:
               - 'web/**'
               - 'fixtures/**'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/deploy.yml'
             tools:
               - 'tools/**'
               - 'data/**'
@@ -71,6 +72,16 @@ jobs:
           name: playwright-report
           path: web/playwright-report/
           retention-days: 7
+
+  # Deploys the app once the web checks pass: from main, and as a dry run from rewrite.
+  deploy:
+    needs: [changes, web]
+    if: github.event_name == 'push' && needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      dry-run: ${{ github.ref != 'refs/heads/main' }}
+    permissions:
+      contents: read
 
   tools:
     needs: changes

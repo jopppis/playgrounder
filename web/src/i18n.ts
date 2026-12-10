@@ -108,6 +108,8 @@ const fi = {
     'Leikkipuistokartta auttaa perheitä löytämään uusia leikkipaikkoja. Voit etsiä uusia leikkipaikkoja, arvioida niitä ja pitää kirjaa käynneistäsi ilman maksuja, mainoksia tai seurantaa.',
   openSource: 'Leikkipuistokartta on avointa lähdekoodia MIT-lisenssillä.',
   sourceCode: 'Lähdekoodi GitHubissa',
+  // The build's date, followed by its commit's hash.
+  version: (day: string) => `Versio ${formatDate(day)},`,
   'credit.playgrounds': 'Leikkipaikat',
   'credit.osm': '© OpenStreetMapin tekijät',
   'credit.helsinki':
@@ -331,6 +333,7 @@ const en: Strings = {
     'Leikkipuistokartta helps families find new playgrounds. You can find new playgrounds, rate them and keep track of your visits, with no fees, ads or tracking.',
   openSource: 'Leikkipuistokartta is open source, under the MIT licence.',
   sourceCode: 'Source code on GitHub',
+  version: (day) => `Version ${formatDate(day)},`,
   'credit.playgrounds': 'Playgrounds',
   'credit.osm': '© OpenStreetMap contributors',
   'credit.helsinki':

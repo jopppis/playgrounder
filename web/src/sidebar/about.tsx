@@ -55,7 +55,18 @@ const LIBRARIES = [
   ['Lucide', 'ISC'],
 ];
 
+/**
+ * The date and hash of the commit the app was built from, which the build writes into
+ * index.html (vite.config.ts), or undefined when it didn't.
+ */
+function buildVersion(): { date: string; commit: string } | undefined {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="build"]');
+  const [date, commit] = meta?.content.split(' ') ?? [];
+  return date && commit ? { date, commit } : undefined;
+}
+
 export function About() {
+  const version = buildVersion();
   return (
     <div class="about">
       <p>{t('aboutText')}</p>
@@ -67,6 +78,12 @@ export function About() {
       <p class="external-link">
         <OutLink href={REPO}>{t('sourceCode')}</OutLink>
       </p>
+      {version && (
+        <p class="external-link">
+          {t('version')(version.date)}{' '}
+          <OutLink href={`${REPO}/commit/${version.commit}`}>{version.commit.slice(0, 7)}</OutLink>
+        </p>
+      )}
 
       <dl class="credits">
         {DATA.map(({ title, credits }) => (

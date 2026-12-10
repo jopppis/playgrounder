@@ -16,7 +16,11 @@ uv run pg publish
 
 ## Deploy the web app
 
-Step 34 will run this automatically when a change to `web/` is merged to `main`. By hand:
+CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. A push to `rewrite` gets a dry run. To deploy without a push, open Actions → Deploy → Run workflow. There is no release step: each push to `main` that passes CI goes live.
+
+The about page shows the version: the date and short hash of the commit the build was made from, linked to the commit on GitHub. The build writes it into `index.html` (`web/vite.config.ts`). A build with uncommitted changes shows the commit they were made on.
+
+By hand:
 
 ```sh
 uv run pg deploy-web --dry-run
