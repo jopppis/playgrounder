@@ -2,7 +2,9 @@ import { computed, signal } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
-import { goTo, type MapTarget, mapView, playgrounds, visitedIds } from '../state';
+import { filters, goTo, type MapTarget, mapView, playgrounds, visitedIds } from '../state';
+import { setFilters } from './filter-section';
+import { withSearchedMunicipality } from './filters';
 import { buildIndex, search } from './search';
 
 /** How many playgrounds the results list at most. */
@@ -23,6 +25,18 @@ const results = computed(() => {
   if (!searchIndex) return undefined;
   return search(searchIndex, query.value, view ? [view.lon, view.lat] : [25, 64], LIMIT);
 });
+
+/**
+ * Goes to a result. A municipality filter moves to a chosen municipality, so that its
+ * playgrounds show.
+ */
+export function chooseResult(target: MapTarget): void {
+  if ('municipality' in target) {
+    const next = withSearchedMunicipality(filters.peek(), target.municipality);
+    if (next !== filters.peek()) setFilters(next);
+  }
+  goTo(target);
+}
 
 /** The first result: a municipality, or else a playground. */
 export function firstResult(): MapTarget | undefined {
@@ -59,7 +73,11 @@ export function SearchResults({ data }: { data: PlaygroundData }) {
           return (
             municipality && (
               <li key={`m${code}`}>
-                <button type="button" class="result" onClick={() => goTo({ municipality: code })}>
+                <button
+                  type="button"
+                  class="result"
+                  onClick={() => chooseResult({ municipality: code })}
+                >
                   <span class="result-name">{municipality.fi}</span>
                   <span class="result-meta">{t('municipalityMatch')(counts.get(code) ?? 0)}</span>
                 </button>
@@ -76,7 +94,7 @@ export function SearchResults({ data }: { data: PlaygroundData }) {
               <button
                 type="button"
                 class="result"
-                onClick={() => goTo({ playground: playground.id })}
+                onClick={() => chooseResult({ playground: playground.id })}
               >
                 <span class="result-name">{name ?? t('unnamed')}</span>
                 <span class="result-meta">{meta.filter(Boolean).join(' · ')}</span>

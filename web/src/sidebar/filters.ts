@@ -72,6 +72,17 @@ export function dropEmptyMunicipality(
   return rest;
 }
 
+/**
+ * The filters once the user chooses a municipality in the search. A filter for another
+ * municipality moves to the chosen one, which would otherwise show no playgrounds. Without a
+ * municipality filter they stay as they are: the search doesn't add one. They are the same
+ * object when nothing changes.
+ */
+export function withSearchedMunicipality(filters: Filters, municipality: string): Filters {
+  const current = filters.municipality;
+  return current === undefined || current === municipality ? filters : { ...filters, municipality };
+}
+
 export function isFiltered(filters: Filters): boolean {
   return Object.keys(filters).length > 0;
 }

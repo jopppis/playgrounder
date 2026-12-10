@@ -27,7 +27,6 @@ import { Icon } from '../icon';
 import {
   edits,
   filters,
-  goTo,
   lastBackupAt,
   masterById,
   placing,
@@ -50,7 +49,7 @@ import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
 import { BackupReminder, MyDataSection } from './my-data';
 import { goHome, openPage } from './navigation';
-import { firstResult, query, SearchResults } from './search-results';
+import { chooseResult, firstResult, query, SearchResults } from './search-results';
 import { FinlandSection, MunicipalitySection, VisitedSection, YearSection } from './stats-sections';
 
 /** The pages besides home: their icons and titles. */
@@ -242,7 +241,7 @@ function SearchField() {
   const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
     event.preventDefault();
     const target = firstResult();
-    if (target) goTo(target);
+    if (target) chooseResult(target);
   };
   return (
     <search>

@@ -8,6 +8,7 @@ import {
   matchesOwn,
   matchesPlace,
   readFilters,
+  withSearchedMunicipality,
 } from './filters';
 
 function playground(id: number, properties: Partial<Playground['properties']> = {}): Playground {
@@ -109,6 +110,22 @@ describe('dropEmptyMunicipality', () => {
     expect(dropEmptyMunicipality({ municipality: '092', hideUnnamed: true }, all)).toEqual({
       hideUnnamed: true,
     });
+  });
+});
+
+describe('withSearchedMunicipality', () => {
+  it('moves a municipality filter to the chosen municipality and keeps the other filters', () => {
+    expect(withSearchedMunicipality({ municipality: '049', visited: false }, '092')).toEqual({
+      municipality: '092',
+      visited: false,
+    });
+  });
+
+  it('adds no municipality filter, and leaves one for the chosen municipality', () => {
+    const none = { visited: false };
+    const same = { municipality: '092' };
+    expect(withSearchedMunicipality(none, '092')).toBe(none);
+    expect(withSearchedMunicipality(same, '092')).toBe(same);
   });
 });
 
