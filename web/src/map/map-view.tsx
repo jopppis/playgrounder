@@ -141,8 +141,10 @@ function syncHash(map: MapLibreMap, start: HashState): () => void {
   const read = () => {
     const { view, playground } = parseHash(location.hash);
     cancelGoTo();
-    if (view) map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });
-    else if (playground !== undefined) goTo(playground);
+    // A view the map already shows, as after Back between the sidebar's pages, stays put.
+    if (view && formatHash({ view }) !== formatHash({ view: currentView() })) {
+      map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });
+    } else if (playground !== undefined) goTo(playground);
     // Another playground stops placing one.
     if (playground !== selectedId.peek()) placing.value = undefined;
     selectedId.value = playground;

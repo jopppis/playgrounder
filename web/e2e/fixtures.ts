@@ -48,12 +48,28 @@ export function sidebar(page: Page) {
   return page.getByRole('complementary', { name: 'Haku, suodattimet ja tilastot' });
 }
 
-/** Opens a page of the sidebar from its home page, and returns the page. */
+/** Opens the sidebar, unless it is open. It starts closed. */
+export async function openSidebar(page: Page) {
+  // Once the app shows, either the sidebar or the button that opens it is there.
+  const button = page.getByRole('button', { name: 'Haku, suodattimet ja tilastot' });
+  await expect(button.or(sidebar(page))).toBeVisible();
+  if (await button.isVisible()) await button.click();
+}
+
+/**
+ * Opens a page of the sidebar, and returns the page. A reload keeps the page that was open, and
+ * another page goes back home first.
+ */
 export async function openPage(page: Page, title: string) {
+  await openSidebar(page);
+  const region = sidebar(page).getByRole('region', { name: title });
+  if (await region.isVisible()) return region;
+  const back = sidebar(page).getByRole('button', { name: 'Takaisin' });
+  if (await back.isVisible()) await back.click();
   await sidebar(page)
     .getByRole('button', { name: new RegExp(`^${title}`) })
     .click();
-  return sidebar(page).getByRole('region', { name: title });
+  return region;
 }
 
 /** Returns the sidebar to its home page. */

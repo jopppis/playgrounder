@@ -49,6 +49,7 @@ import { FilterSection } from './filter-section';
 import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
 import { BackupReminder, MyDataSection } from './my-data';
+import { goHome, openPage } from './navigation';
 import { firstResult, query, SearchResults } from './search-results';
 import { FinlandSection, MunicipalitySection, VisitedSection, YearSection } from './stats-sections';
 
@@ -86,7 +87,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
     const inDialog = event.target instanceof Element && event.target.closest('dialog');
     if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
     if (page === 'home' && query.value) query.value = '';
-    else if (page !== 'home') sidebarPage.value = 'home';
+    else if (page !== 'home') goHome();
     else if (!wide.value) closeSidebar();
     else return;
     event.preventDefault();
@@ -101,9 +102,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
             class="icon-button back"
             aria-label={t('back')}
             title={t('back')}
-            onClick={() => {
-              sidebarPage.value = 'home';
-            }}
+            onClick={goHome}
           >
             <Icon icon={ArrowLeft} size={22} />
           </button>
@@ -189,14 +188,7 @@ function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; value?: s
   const { icon, title } = PAGES[page];
   return (
     <li>
-      <button
-        type="button"
-        class="nav-row"
-        data-page={page}
-        onClick={() => {
-          sidebarPage.value = page;
-        }}
-      >
+      <button type="button" class="nav-row" data-page={page} onClick={() => openPage(page)}>
         <Icon icon={icon} size={22} />
         <span class="nav-text">
           <span class="nav-title">{title()}</span>
@@ -300,10 +292,17 @@ function openSidebar() {
   // On a wide screen, the open playground's details would cover it.
   if (wide.peek()) selectedId.value = undefined;
   sidebarOpen.value = true;
+  rememberOpen(true);
+}
+
+/** Beside the map, the sidebar opens at start where the user left it open. */
+function rememberOpen(open: boolean) {
+  if (wide.peek()) void saveSetting('sidebarOpen', open);
 }
 
 function closeSidebar() {
   sidebarOpen.value = false;
+  rememberOpen(false);
   // Back to the button that opens it again, once that shows.
   setTimeout(() => document.querySelector<HTMLElement>('.sidebar-button')?.focus());
 }

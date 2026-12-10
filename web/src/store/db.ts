@@ -32,6 +32,8 @@ export interface Settings {
   language?: Lang;
   /** Whether the user hid the hint to add the app to the Home Screen of an iPhone or iPad. */
   installHintHidden?: boolean;
+  /** Whether the user left the sidebar open on a wide screen, where it then opens at start. */
+  sidebarOpen?: boolean;
 }
 
 export interface Schema extends DBSchema {

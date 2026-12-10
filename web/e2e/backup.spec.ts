@@ -43,9 +43,11 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   // The closed playground leaves the URL after a pause. Reloading before that would open it.
   await expect(page).not.toHaveURL(/p=3/);
   await page.reload();
+  // The reload kept the page.
+  await expect(myData.getByRole('button', { name: 'Vie varmuuskopio' })).toBeHidden();
+  await goHome(page);
   await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
   await openPage(page, 'Omat tiedot');
-  await expect(myData.getByRole('button', { name: 'Vie varmuuskopio' })).toBeHidden();
 
   const choosing = page.waitForEvent('filechooser');
   await myData.getByRole('button', { name: 'Tuo varmuuskopio' }).click();

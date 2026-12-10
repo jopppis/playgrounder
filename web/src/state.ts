@@ -83,13 +83,16 @@ WIDE?.addEventListener('change', (event) => {
   wide.value = event.matches;
 });
 
-/** Whether the sidebar is open. It starts open beside the map, and closed on a phone. */
-export const sidebarOpen = signal(wide.peek());
+/**
+ * Whether the sidebar is open. It starts closed, or as a reload left it, or open on a wide
+ * screen where the user left it open (src/app.tsx).
+ */
+export const sidebarOpen = signal(false);
 
 /** The sidebar's pages. The home page has the search and the user's progress. */
 export type SidebarPage = 'home' | 'filters' | 'stats' | 'edits' | 'data';
 
-/** The page the sidebar shows. It stays while the sidebar is closed. */
+/** The page the sidebar shows. It stays while the sidebar is closed, and a reload keeps it. */
 export const sidebarPage = signal<SidebarPage>('home');
 
 /**
