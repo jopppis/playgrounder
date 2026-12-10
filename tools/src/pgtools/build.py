@@ -54,8 +54,6 @@ def feature(row: Playground, municipality: Municipality) -> dict[str, Any]:
     properties["source"] = row.source
     if row.supervised is not None:
         properties["supervised"] = row.supervised
-    if row.features:
-        properties["features"] = row.features
     properties["rev"] = row.rev
     return {
         "type": "Feature",

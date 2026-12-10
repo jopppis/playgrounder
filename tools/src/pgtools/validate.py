@@ -53,14 +53,10 @@ def check_playgrounds(rows: list[Playground], municipalities: list[Municipality]
         problems += [f"{where}: {p}" for p in _ref_problems(r)]
         if r.name is not None and (not r.name.strip() or r.name != r.name.strip()):
             problems.append(f"{where}: name {r.name!r} is blank or has surrounding spaces")
-        for name, values, allowed in (
-            ("features", r.features, schema.FEATURES),
-            ("manual_fields", r.manual_fields, schema.MANUAL_FIELDS),
-        ):
-            if unknown := sorted(set(values) - set(allowed)):
-                problems.append(f"{where}: unknown {name} {unknown}")
-            if len(set(values)) != len(values):
-                problems.append(f"{where}: {name} lists a value twice")
+        if unknown := sorted(set(r.manual_fields) - set(schema.MANUAL_FIELDS)):
+            problems.append(f"{where}: unknown manual_fields {unknown}")
+        if len(set(r.manual_fields)) != len(r.manual_fields):
+            problems.append(f"{where}: manual_fields lists a value twice")
         if r.rev < 1:
             problems.append(f"{where}: rev must be at least 1")
         if not (west <= r.lon <= east and south <= r.lat <= north):

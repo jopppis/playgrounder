@@ -4,7 +4,7 @@
 
 import { ExternalLink, X } from 'lucide';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { FEATURES, type Playground } from '../data';
+import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
@@ -68,7 +68,7 @@ export function Details({ failed }: { failed: boolean }) {
  */
 function PlaygroundDetails({ playground }: { playground: Playground }) {
   const [editing, setEditing] = useState(false);
-  const { name, municipality, source, supervised, features = [] } = playground.properties;
+  const { name, municipality, source, supervised } = playground.properties;
   const title = name ?? t('unnamed');
   if (placing.value === 'move') {
     return (
@@ -89,12 +89,8 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
   const { coordinates } = playground.geometry;
   // Municipalities have Finnish names in English too.
   const place = playgrounds.value?.municipalities[municipality]?.fi;
-  const facts = [
-    ...(supervised === undefined ? [] : [t(supervised ? 'supervised.yes' : 'supervised.no')]),
-    ...FEATURES.filter((feature) => features.includes(feature)).map((feature) =>
-      t(`feature.${feature}`),
-    ),
-  ];
+  const facts =
+    supervised === undefined ? [] : [t(supervised ? 'supervised.yes' : 'supervised.no')];
   return (
     <>
       <Head key="view" title={title} />

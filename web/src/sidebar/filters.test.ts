@@ -36,15 +36,6 @@ describe('matchesPlace', () => {
     expect(matchesPlace(playground(3), filters)).toBe(false);
   });
 
-  it('needs every chosen feature', () => {
-    const filters = readFilters({ features: ['slide', 'swings'] });
-    expect(matchesPlace(playground(1, { features: ['slide', 'swings', 'toilets'] }), filters)).toBe(
-      true,
-    );
-    expect(matchesPlace(playground(2, { features: ['slide'] }), filters)).toBe(false);
-    expect(matchesPlace(playground(3), filters)).toBe(false);
-  });
-
   it('filters by municipality, source and name', () => {
     expect(matchesPlace(playground(1), { municipality: '049' })).toBe(false);
     expect(matchesPlace(playground(1), { municipality: '091' })).toBe(true);
@@ -135,7 +126,6 @@ describe('readFilters', () => {
       visited: false,
       rating: 'none',
       supervised: true,
-      features: ['slide'],
       municipality: '091',
       source: 'manual',
       hideUnnamed: true,
@@ -150,7 +140,6 @@ describe('readFilters', () => {
         visited: undefined,
         rating: undefined,
         supervised: false,
-        features: [],
         municipality: undefined,
         hideUnnamed: false,
       }),
@@ -172,6 +161,6 @@ describe('readFilters', () => {
         hideUnnamed: 1,
         shade: true,
       }),
-    ).toEqual({ features: ['slide'] });
+    ).toEqual({});
   });
 });

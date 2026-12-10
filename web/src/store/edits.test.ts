@@ -48,7 +48,6 @@ describe('updateEdit', () => {
   const tahti = playground(1, [24.93, 60.17], {
     name: 'Tähti',
     supervised: true,
-    features: ['swings', 'slide'],
     rev: 3,
   });
 
@@ -60,12 +59,12 @@ describe('updateEdit', () => {
   });
 
   it('holds only the changed fields, from the playground’s rev', () => {
-    const wanted = { ...fieldsOf(tahti), name: 'Uusi', features: ['sandpit'] };
+    const wanted = { ...fieldsOf(tahti), name: 'Uusi' };
     expect(updateEdit(tahti, wanted, T1)).toEqual({
       playgroundId: 1,
       op: 'update',
       baseRev: 3,
-      patch: { name: 'Uusi', features: ['sandpit'] },
+      patch: { name: 'Uusi' },
       updatedAt: T1,
     });
   });
@@ -80,19 +79,15 @@ describe('updateEdit', () => {
     });
   });
 
-  it('removes a name and the supervised state with null, and features with an empty list', () => {
-    const wanted = { coordinates: tahti.geometry.coordinates, features: [] };
-    expect(updateEdit(tahti, wanted, T1)?.patch).toEqual({
-      name: null,
-      supervised: null,
-      features: [],
-    });
+  it('removes a name and the supervised state with null', () => {
+    const wanted = { coordinates: tahti.geometry.coordinates };
+    expect(updateEdit(tahti, wanted, T1)?.patch).toEqual({ name: null, supervised: null });
   });
 });
 
 describe('addEdit and deleteEdit', () => {
   it('add only the fields that are set', () => {
-    expect(addEdit(FIRST_ADDED_ID, { coordinates: [24.9, 60.1], features: [] }, T1)).toEqual({
+    expect(addEdit(FIRST_ADDED_ID, { coordinates: [24.9, 60.1] }, T1)).toEqual({
       playgroundId: FIRST_ADDED_ID,
       op: 'add',
       baseRev: 0,
@@ -100,11 +95,10 @@ describe('addEdit and deleteEdit', () => {
       updatedAt: T1,
     });
     const full = { coordinates: [24.9, 60.1] as [number, number], name: 'A', supervised: false };
-    expect(addEdit(FIRST_ADDED_ID, { ...full, features: ['slide'] }, T1).patch).toEqual({
+    expect(addEdit(FIRST_ADDED_ID, full, T1).patch).toEqual({
       geometry: { type: 'Point', coordinates: [24.9, 60.1] },
       name: 'A',
       supervised: false,
-      features: ['slide'],
     });
   });
 
@@ -130,7 +124,7 @@ describe('isSettled', () => {
   };
 
   it('settles an add once the playground is published', () => {
-    const add = addEdit(1, { coordinates: [24.9, 60.1], features: [] }, T1);
+    const add = addEdit(1, { coordinates: [24.9, 60.1] }, T1);
     expect(isSettled(add, undefined)).toBe(false);
     expect(isSettled(add, published)).toBe(true);
   });
@@ -156,7 +150,7 @@ describe('applyEdits', () => {
   });
 
   it('gives an added playground the municipality of the nearest one, until pg build', () => {
-    const add = addEdit(FIRST_ADDED_ID, { coordinates: [25.4, 61.4], features: [] }, T1);
+    const add = addEdit(FIRST_ADDED_ID, { coordinates: [25.4, 61.4] }, T1);
     const [, , added] = applyEdits(data(one, two), byId(add));
     expect(added).toEqual({
       type: 'Feature',
@@ -171,7 +165,7 @@ describe('applyEdits', () => {
     const edits = byId(
       { playgroundId: 1, op: 'delete', baseRev: 1, patch: {}, updatedAt: T1 },
       // Merged: the published file has it.
-      addEdit(2, { coordinates: [25, 61], features: [] }, T1),
+      addEdit(2, { coordinates: [25, 61] }, T1),
     );
     expect(applyEdits(data(newer, two), edits)).toEqual([newer, two]);
   });
@@ -189,7 +183,7 @@ describe('pendingEdits and makeChanges', () => {
     updatedAt: T1,
   };
   const remove = deleteEdit(one, T3);
-  const add = addEdit(FIRST_ADDED_ID, { coordinates: [24.7, 60.3], features: [] }, T2);
+  const add = addEdit(FIRST_ADDED_ID, { coordinates: [24.7, 60.3] }, T2);
   // pg apply-changes has merged it.
   const settled: Edit = { ...move, playgroundId: 1, baseRev: 0 };
 
@@ -235,10 +229,10 @@ describe('the rest', () => {
       playgroundId: 1,
       op: 'update',
       baseRev: 1,
-      patch: { features: [], name: 'A', geometry: { type: 'Point', coordinates: [24, 60] } },
+      patch: { supervised: true, name: 'A', geometry: { type: 'Point', coordinates: [24, 60] } },
       updatedAt: T1,
     };
-    expect(changedFields(edit)).toEqual(['geometry', 'name', 'features']);
+    expect(changedFields(edit)).toEqual(['geometry', 'name', 'supervised']);
   });
 
   it('trims and cuts names, and takes a blank one as none', () => {
@@ -298,7 +292,7 @@ describe('the cases shared with pg apply-changes', () => {
     it('gives the expected playgrounds', () => {
       const shown = applyEdits(data(...published), edits)
         .sort((a, b) => a.id - b.id)
-        .map(({ id, geometry, properties: { name, source, supervised, features } }) => ({
+        .map(({ id, geometry, properties: { name, source, supervised } }) => ({
           type: 'Feature',
           id,
           geometry,
@@ -306,7 +300,6 @@ describe('the cases shared with pg apply-changes', () => {
             ...(name !== undefined && { name }),
             source,
             ...(supervised !== undefined && { supervised }),
-            ...(features !== undefined && { features }),
           },
         }));
       expect(shown).toEqual(expected.features);

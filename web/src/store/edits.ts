@@ -21,12 +21,11 @@ export interface Patch {
   geometry?: Point;
   name?: string | null;
   supervised?: boolean | null;
-  features?: string[];
 }
 
 export type Field = keyof Patch;
 /** The fields in the order the app lists them. */
-export const FIELDS: readonly Field[] = ['geometry', 'name', 'supervised', 'features'];
+export const FIELDS: readonly Field[] = ['geometry', 'name', 'supervised'];
 
 export interface Edit {
   playgroundId: number;
@@ -45,8 +44,6 @@ export interface Fields {
   name?: string;
   /** Left out when unknown. */
   supervised?: boolean;
-  /** Sorted. */
-  features: string[];
 }
 
 /** Playgrounds added in the browser get ids from here up (plan decision 6). */
@@ -64,12 +61,11 @@ export function newPlaygroundId(taken: (id: number) => boolean, random = Math.ra
 }
 
 export function fieldsOf(playground: Playground): Fields {
-  const { name, supervised, features = [] } = playground.properties;
+  const { name, supervised } = playground.properties;
   return {
     coordinates: playground.geometry.coordinates,
     ...(name !== undefined && { name }),
     ...(supervised !== undefined && { supervised }),
-    features: [...features].sort(),
   };
 }
 
@@ -105,7 +101,6 @@ export function updateEdit(
   }
   if (wanted.name !== was.name) patch.name = wanted.name ?? null;
   if (wanted.supervised !== was.supervised) patch.supervised = wanted.supervised ?? null;
-  if (wanted.features.join() !== was.features.join()) patch.features = wanted.features;
   if (Object.keys(patch).length === 0) return undefined;
   const baseRev = published.properties.rev;
   return { playgroundId: published.id, op: 'update', baseRev, patch, updatedAt };
@@ -113,7 +108,7 @@ export function updateEdit(
 
 /** The edit that adds a playground. */
 export function addEdit(playgroundId: number, wanted: Fields, updatedAt: string): Edit {
-  const { name, supervised, features } = wanted;
+  const { name, supervised } = wanted;
   return {
     playgroundId,
     op: 'add',
@@ -122,7 +117,6 @@ export function addEdit(playgroundId: number, wanted: Fields, updatedAt: string)
       geometry: toPoint(wanted.coordinates),
       ...(name !== undefined && { name }),
       ...(supervised !== undefined && { supervised }),
-      ...(features.length > 0 && { features }),
     },
     updatedAt,
   };
@@ -188,11 +182,10 @@ export function applyEdits(data: PlaygroundData, edits: ReadonlyMap<number, Edit
 }
 
 function patched(playground: Playground, patch: Patch): Playground {
-  const { name, supervised, features, ...rest } = playground.properties;
+  const { name, supervised, ...rest } = playground.properties;
   const next = {
     name: patch.name === undefined ? name : (patch.name ?? undefined),
     supervised: patch.supervised === undefined ? supervised : (patch.supervised ?? undefined),
-    features: patch.features ?? features,
   };
   return {
     ...playground,
@@ -201,13 +194,12 @@ function patched(playground: Playground, patch: Patch): Playground {
       ...rest,
       ...(next.name !== undefined && { name: next.name }),
       ...(next.supervised !== undefined && { supervised: next.supervised }),
-      ...(next.features && next.features.length > 0 && { features: next.features }),
     },
   };
 }
 
 function added(edit: Edit, published: readonly Playground[]): Playground {
-  const { geometry, name, supervised, features } = edit.patch;
+  const { geometry, name, supervised } = edit.patch;
   // An add always has one: src/store/backup.ts checks it.
   const point = geometry as Point;
   return {
@@ -220,7 +212,6 @@ function added(edit: Edit, published: readonly Playground[]): Playground {
       municipality: nearest(published, point.coordinates)?.properties.municipality ?? '',
       source: 'manual',
       ...(typeof supervised === 'boolean' && { supervised }),
-      ...(features && features.length > 0 && { features }),
       rev: 0,
     },
   };

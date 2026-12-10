@@ -14,7 +14,7 @@ def test_valid_rows_have_no_problems(municipalities):
         playground(1),
         playground(2, lat=60.18, source="municipality", source_ref="hel:123", supervised=True),
         playground(3, lat=60.19, source="manual", source_ref=None, name=None),
-        playground(4, lon=24.6, features=["slide"], manual_fields=["name"]),
+        playground(4, lon=24.6, manual_fields=["name"]),
     ]
 
     assert problems(rows, municipalities) == []
@@ -35,13 +35,12 @@ def test_duplicate_ids_and_refs(municipalities):
 
 def test_unknown_values(municipalities):
     found = problems(
-        [playground(1, source="wiki", status="gone", features=["moat"], manual_fields=["rev"])],
+        [playground(1, source="wiki", status="gone", manual_fields=["rev"])],
         municipalities,
     )
 
     assert any("unknown source 'wiki'" in p for p in found)
     assert any("unknown status 'gone'" in p for p in found)
-    assert any("unknown features ['moat']" in p for p in found)
     assert any("unknown manual_fields ['rev']" in p for p in found)
 
 

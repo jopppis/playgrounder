@@ -12,7 +12,6 @@
           "source": "osm",
           "source_ref": "osm:node/101",
           "supervised": true,
-          "features": ["slide", "swings"],
           "rev": 3
         }
       },
@@ -42,7 +41,6 @@
           "source": "osm",
           "source_ref": "osm:node/104",
           "supervised": false,
-          "features": ["fenced"],
           "rev": 1
         }
       },
@@ -54,7 +52,6 @@
           "name": "Keinupuisto",
           "source": "osm",
           "source_ref": "osm:node/105",
-          "features": ["swings"],
           "rev": 1
         }
       }
@@ -84,7 +81,7 @@
         "properties": {
           "op": "update",
           "baseRev": 1,
-          "patch": { "name": "Uusi nimi", "supervised": true, "features": ["sandpit", "slide"] },
+          "patch": { "name": "Uusi nimi", "supervised": true },
           "updatedAt": "2026-12-09T09:01:00.000Z"
         }
       },
@@ -110,7 +107,7 @@
         "properties": {
           "op": "update",
           "baseRev": 1,
-          "patch": { "name": null, "supervised": null, "features": [] },
+          "patch": { "name": null, "supervised": null },
           "updatedAt": "2026-12-09T09:03:00.000Z"
         }
       }
@@ -126,8 +123,7 @@
         "properties": {
           "name": "Leikkipuisto Tähti",
           "source": "osm",
-          "supervised": true,
-          "features": ["slide", "swings"]
+          "supervised": true
         }
       },
       {
@@ -137,8 +133,7 @@
         "properties": {
           "name": "Uusi nimi",
           "source": "municipality",
-          "supervised": true,
-          "features": ["sandpit", "slide"]
+          "supervised": true
         }
       },
       {
@@ -157,7 +152,7 @@
         "type": "Feature",
         "id": 5,
         "geometry": { "type": "Point", "coordinates": [24.97, 60.21] },
-        "properties": { "name": "Keinupuisto", "source": "osm", "features": ["swings"] }
+        "properties": { "name": "Keinupuisto", "source": "osm" }
       }
     ]
   }

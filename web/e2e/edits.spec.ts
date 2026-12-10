@@ -33,7 +33,7 @@ test('a moved and an added playground are in the exported changes', async ({ pag
   await changes.getByRole('button', { name: 'Lisää leikkipaikka' }).click();
   await expect(panel.getByRole('heading', { name: 'Uusi leikkipaikka' })).toBeVisible();
   await panel.getByLabel('Nimi').fill('Testipuisto');
-  await panel.getByRole('checkbox', { name: 'Hiekkalaatikko' }).check();
+  await panel.getByRole('radio', { name: 'Ei', exact: true }).check();
   await panel.getByRole('button', { name: 'Lisää', exact: true }).click();
   await expect(panel.getByRole('heading', { name: 'Testipuisto' })).toBeVisible();
   await expect(panel.getByText('Lisäsit tämän leikkipaikan.')).toBeVisible();
@@ -70,7 +70,7 @@ test('a moved and an added playground are in the exported changes', async ({ pag
         properties: {
           op: 'add',
           baseRev: 0,
-          patch: { name: 'Testipuisto', features: ['sandpit'] },
+          patch: { name: 'Testipuisto', supervised: false },
         },
       },
     ],

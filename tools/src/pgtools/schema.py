@@ -25,9 +25,8 @@ MUNICIPALITIES = "municipalities.parquet"
 
 SOURCES = ("osm", "municipality", "manual")
 STATUSES = ("active", "deleted")
-FEATURES = ("slide", "swings", "sandpit", "climbing", "toddler", "fenced", "toilets", "accessible")
 # Fields a person can set. OSM sync leaves a field alone once it is listed in manual_fields.
-MANUAL_FIELDS = ("name", "geometry", "supervised", "features")
+MANUAL_FIELDS = ("name", "geometry", "supervised")
 
 OSM_REF = re.compile(r"osm:(node|way|relation)/[1-9][0-9]*")
 # Municipal open data, frozen at what 0.x imported. The prefix names the dataset.
@@ -60,7 +59,6 @@ class Playground:
     source_ref: str | None
     updated_at: datetime
     supervised: bool | None = None
-    features: list[str] = field(default_factory=list)
     manual_fields: list[str] = field(default_factory=list)
     status: str = "active"
     rev: int = 1
@@ -96,7 +94,6 @@ PLAYGROUND_SCHEMA = pa.schema(
         pa.field("source", pa.string(), nullable=False),
         pa.field("source_ref", pa.string()),
         pa.field("supervised", pa.bool_()),
-        pa.field("features", pa.list_(pa.string()), nullable=False),
         pa.field("manual_fields", pa.list_(pa.string()), nullable=False),
         pa.field("status", pa.string(), nullable=False),
         pa.field("rev", pa.int32(), nullable=False),
@@ -168,7 +165,6 @@ def write_playgrounds(rows: list[Playground], path: Path | None = None) -> None:
         "source": [r.source for r in rows],
         "source_ref": [r.source_ref for r in rows],
         "supervised": [r.supervised for r in rows],
-        "features": [sorted(r.features) for r in rows],
         "manual_fields": [sorted(r.manual_fields) for r in rows],
         "status": [r.status for r in rows],
         "rev": [r.rev for r in rows],
@@ -193,7 +189,6 @@ def read_playgrounds(path: Path | None = None) -> list[Playground]:
             source=c["source"][i],
             source_ref=c["source_ref"][i],
             supervised=c["supervised"][i],
-            features=c["features"][i],
             manual_fields=c["manual_fields"][i],
             status=c["status"][i],
             rev=c["rev"][i],

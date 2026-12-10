@@ -146,14 +146,13 @@ function readEdit(value: unknown): Edit | undefined {
   if (op === 'update') return Object.keys(read).length > 0 ? { ...edit, patch: read } : undefined;
   // An add sets fields rather than removing them, and its id is one the browser chose.
   check(id >= FIRST_ADDED_ID && read.geometry !== undefined);
-  const { name, supervised, features } = read;
+  const { name, supervised } = read;
   return {
     ...edit,
     patch: {
       geometry: read.geometry,
       ...(typeof name === 'string' && { name }),
       ...(typeof supervised === 'boolean' && { supervised }),
-      ...(features && features.length > 0 && { features }),
     },
   };
 }
@@ -161,7 +160,7 @@ function readEdit(value: unknown): Edit | undefined {
 /** The fields of a patch, in the order the app writes them. Fields it doesn't know are left out. */
 function readPatch(value: unknown): Patch {
   check(typeof value === 'object' && value !== null);
-  const { geometry, name, supervised, features } = value as Record<string, unknown>;
+  const { geometry, name, supervised } = value as Record<string, unknown>;
   const patch: Patch = {};
   if (geometry !== undefined) patch.geometry = readPoint(geometry);
   if (name !== undefined) {
@@ -171,10 +170,6 @@ function readPatch(value: unknown): Patch {
   if (supervised !== undefined) {
     check(supervised === null || typeof supervised === 'boolean');
     patch.supervised = supervised;
-  }
-  if (features !== undefined) {
-    check(Array.isArray(features) && features.every((f) => typeof f === 'string' && f));
-    patch.features = [...new Set(features as string[])].sort();
   }
   return patch;
 }

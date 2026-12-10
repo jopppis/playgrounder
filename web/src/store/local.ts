@@ -178,9 +178,8 @@ export async function importBackup(incoming: {
 }
 
 /**
- * Changes a playground's name, supervised state, features or place. A published playground
- * gets an edit with the fields that differ from it, or none when nothing does. An added one
- * gets a new add.
+ * Changes a playground's name, supervised state or place. A published playground gets an edit
+ * with the fields that differ from it, or none when nothing does. An added one gets a new add.
  */
 export function changePlayground(playgroundId: number, wanted: Fields): Promise<void> {
   const published = masterById.peek().get(playgroundId);

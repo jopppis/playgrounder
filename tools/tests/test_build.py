@@ -21,7 +21,7 @@ def data(tmp_path):
 def test_build_writes_active_playgrounds_with_their_municipality(data, tmp_path):
     folder = data(
         [
-            playground(1, lon=24.9412345678, supervised=True, features=["slide"]),
+            playground(1, lon=24.9412345678, supervised=True),
             playground(2, lon=24.7, name=None),
             # Just south of the Helsinki box, as if on a pier.
             playground(3, lon=25.0, lat=60.0995, source="manual", source_ref=None),
@@ -47,7 +47,6 @@ def test_build_writes_active_playgrounds_with_their_municipality(data, tmp_path)
                 "municipality": "091",
                 "source": "osm",
                 "supervised": True,
-                "features": ["slide"],
                 "rev": 1,
             },
         },

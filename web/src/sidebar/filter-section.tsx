@@ -1,7 +1,7 @@
 import { FunnelX } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useMemo } from 'preact/hooks';
-import { FEATURES, type PlaygroundData } from '../data';
+import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { filters, mapTarget, shown } from '../state';
@@ -23,7 +23,8 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
   const set = (patch: Partial<Filters>) => setFilters({ ...current, ...patch });
   const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
 
-  // Only choices some playground has. A saved feature shows too, so that it can be turned off.
+  // Only choices some playground has. A saved supervised filter shows too, so that it can be
+  // turned off.
   // A saved municipality without playgrounds was dropped as they loaded (src/app.tsx).
   const options = useMemo(() => {
     const codes = new Set(data.features.map((p) => p.properties.municipality));
@@ -31,15 +32,9 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
       municipalities: [...codes]
         .map((code) => ({ code, name: data.municipalities[code]?.fi ?? code }))
         .sort((a, b) => a.name.localeCompare(b.name, 'fi')),
-      features: FEATURES.filter((f) =>
-        data.features.some((p) => p.properties.features?.includes(f)),
-      ),
       supervised: data.features.some((p) => p.properties.supervised === true),
     };
   }, [data]);
-  const features = FEATURES.filter(
-    (f) => options.features.includes(f) || current.features?.includes(f),
-  );
   const supervised = options.supervised || current.supervised;
 
   return (
@@ -96,35 +91,17 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         </select>
       </label>
 
-      {(supervised || features.length > 0) && (
+      {supervised && (
         <fieldset class="options">
           <legend>{t('filter.has')}</legend>
-          {supervised && (
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={current.supervised === true}
-                onChange={(event) => set({ supervised: checked(event) || undefined })}
-              />
-              {t('supervised.yes')}
-            </label>
-          )}
-          {features.map((feature) => (
-            <label key={feature} class="check">
-              <input
-                type="checkbox"
-                checked={current.features?.includes(feature) ?? false}
-                onChange={(event) =>
-                  set({
-                    features: checked(event)
-                      ? [...(current.features ?? []), feature]
-                      : current.features?.filter((f) => f !== feature),
-                  })
-                }
-              />
-              {t(`feature.${feature}`)}
-            </label>
-          ))}
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={current.supervised === true}
+              onChange={(event) => set({ supervised: checked(event) || undefined })}
+            />
+            {t('supervised.yes')}
+          </label>
         </fieldset>
       )}
 

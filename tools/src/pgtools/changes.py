@@ -132,8 +132,6 @@ def _patch_value(key: str, value: Any, point: tuple[float, float], where: str) -
         return value
     if key == "supervised" and (value is None or isinstance(value, bool)):
         return value
-    if key == "features" and isinstance(value, list) and all(isinstance(f, str) for f in value):
-        return sorted(value)
     if key not in schema.MANUAL_FIELDS:
         raise ChangesError(f"{where}: unknown field {key!r} in the patch")
     raise ChangesError(f"{where}: {key} can't be {value!r}")
@@ -210,14 +208,13 @@ def _added(id_: int, patch: dict[str, Any], now: datetime) -> Playground:
         source_ref=None,
         updated_at=now,
         supervised=patch.get("supervised"),
-        features=patch.get("features", []),
         manual_fields=sorted(patch),
     )
 
 
 def _changed(old: Playground, change: Change, now: datetime) -> Playground:
     patch = change.patch
-    fields: dict[str, Any] = {k: patch[k] for k in ("name", "supervised", "features") if k in patch}
+    fields: dict[str, Any] = {k: patch[k] for k in ("name", "supervised") if k in patch}
     if "geometry" in patch:
         fields["lon"], fields["lat"] = patch["geometry"]
     if change.op == "delete":
@@ -245,19 +242,17 @@ def _describe(op: str, old: Playground | None, new: Playground) -> str:
 
 
 def _set(field_name: str, row: Playground) -> bool:
-    return field_name == "geometry" or getattr(row, field_name) not in (None, [])
+    return field_name == "geometry" or getattr(row, field_name) is not None
 
 
 def _show(field_name: str, row: Playground) -> str:
     if field_name == "geometry":
         return f"{row.lon}, {row.lat}"
     value = getattr(row, field_name)
-    if value is None or value == []:
+    if value is None:
         return "none" if field_name != "supervised" else "unknown"
     if isinstance(value, bool):
         return "yes" if value else "no"
-    if isinstance(value, list):
-        return ", ".join(value)
     return json.dumps(value, ensure_ascii=False)
 
 

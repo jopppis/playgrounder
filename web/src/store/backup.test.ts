@@ -258,7 +258,7 @@ describe('edits in a backup', () => {
     const read = readBackup(
       file([], {
         edits: [
-          // A trimmed name, features sorted without repeats, and 6 decimals.
+          // A trimmed name and 6 decimals. Features, which older versions wrote, are left out.
           {
             ...move,
             patch: {
@@ -286,7 +286,6 @@ describe('edits in a backup', () => {
           patch: {
             geometry: { type: 'Point', coordinates: [24.912346, 60.1] },
             name: 'Puisto',
-            features: ['slide', 'swings'],
           },
         },
         remove,
@@ -306,7 +305,6 @@ describe('edits in a backup', () => {
     ],
     ['a place that is not a point', { ...move, patch: { geometry: { type: 'Polygon' } } }],
     ['a name that is not text', { ...move, patch: { name: 5 } }],
-    ['features that are not text', { ...move, patch: { features: [1] } }],
     ['no time', { ...move, updatedAt: undefined }],
   ])('reject a file with %s', (_, edit) => {
     expect(readBackup(file([], { edits: [edit] }))).toBe('invalid');

@@ -32,8 +32,7 @@
           "patch": {
             "geometry": { "type": "Point", "coordinates": [24.941234, 60.175678] },
             "name": "Kallion uusi leikkipaikka",
-            "supervised": false,
-            "features": ["sandpit", "toddler"]
+            "supervised": false
           },
           "updatedAt": "2026-12-09T09:00:00.000Z"
         }
@@ -67,8 +66,7 @@
         "properties": {
           "name": "Kallion uusi leikkipaikka",
           "source": "manual",
-          "supervised": false,
-          "features": ["sandpit", "toddler"]
+          "supervised": false
         }
       },
       {

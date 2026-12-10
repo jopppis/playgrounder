@@ -1,7 +1,7 @@
 // The map's filters (plan step 21). They hide playgrounds from the map and are saved in the
 // browser. Some look at the playground, others at the user's own visit.
 
-import { FEATURES, type Feature, type Playground, type Source } from '../data';
+import type { Playground, Source } from '../data';
 import { isVisited, type Visit } from '../store/visits';
 
 /** Every filter is left out when it is off. */
@@ -12,8 +12,6 @@ export interface Filters {
   rating?: number | 'none';
   /** Only those with supervised activities. */
   supervised?: true;
-  /** Only those with all of these features. */
-  features?: Feature[];
   /** Only those in this municipality, by code. */
   municipality?: string;
   source?: Source;
@@ -28,7 +26,6 @@ export function matchesPlace(playground: Playground, filters: Filters): boolean 
   const p = playground.properties;
   return (
     (!filters.supervised || p.supervised === true) &&
-    (filters.features ?? []).every((feature) => p.features?.includes(feature)) &&
     (filters.municipality === undefined || p.municipality === filters.municipality) &&
     (filters.source === undefined || p.source === filters.source) &&
     (!filters.hideUnnamed || p.name !== undefined)
@@ -100,10 +97,6 @@ export function readFilters(value: unknown): Filters {
     filters.rating = v.rating as number | 'none';
   }
   if (v.supervised === true) filters.supervised = true;
-  if (Array.isArray(v.features)) {
-    const features = FEATURES.filter((feature) => (v.features as unknown[]).includes(feature));
-    if (features.length > 0) filters.features = features;
-  }
   if (typeof v.municipality === 'string' && /^\d{3}$/.test(v.municipality)) {
     filters.municipality = v.municipality;
   }

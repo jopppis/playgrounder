@@ -429,7 +429,7 @@ describe('edits', () => {
 
   it('adds a playground, and deleting it discards it', async () => {
     await local.loadLocal();
-    const id = local.addPlayground({ coordinates: [24.95, 60.25], name: 'Uusi', features: [] });
+    const id = local.addPlayground({ coordinates: [24.95, 60.25], name: 'Uusi' });
 
     expect(id).toBeGreaterThanOrEqual(FIRST_ADDED_ID);
     expect(state.playgroundsById.value.get(id)?.properties).toMatchObject({

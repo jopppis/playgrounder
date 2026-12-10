@@ -24,8 +24,7 @@ One row per playground, including deleted ones.
 | `source`        | `osm`, `municipality` or `manual` | Where the playground came from. |
 | `source_ref`    | string, nullable         | The playground's ID in its source. See [Source references](#source-references). |
 | `supervised`    | bool, nullable           | Whether there is supervised play (*ohjattu leikkipuistotoiminta*). Null means unknown. |
-| `features`      | list of strings          | Any of `slide`, `swings`, `sandpit`, `climbing`, `toddler`, `fenced`, `toilets`, `accessible`. Sorted. |
-| `manual_fields` | list of strings          | Fields a person set: any of `name`, `geometry`, `supervised`, `features`. OSM sync doesn't change these. Sorted. |
+| `manual_fields` | list of strings          | Fields a person set: any of `name`, `geometry`, `supervised`. OSM sync doesn't change these. Sorted. |
 | `status`        | `active` or `deleted`    | A deleted row is a tombstone. |
 | `rev`           | int32                    | Starts at 1 and goes up by one with each change. Browser edits record the `rev` they started from, which shows when two edits conflict. |
 | `updated_at`    | timestamp (ms, UTC)      | When the row last changed. |
@@ -70,7 +69,7 @@ The raw files are in git at tag `v0.27.0`, under `data/playgrounds/`.
 
 - IDs are positive and unique, and the rows are sorted by ID.
 - A `source_ref` is unique across all rows, including tombstones. It is required for `osm` and `municipality` and has the format above. `manual` rows have none.
-- `source`, `status`, `features` and `manual_fields` only hold the values listed above.
+- `source`, `status` and `manual_fields` only hold the values listed above.
 - Every point is inside Finland's bounding box (19.0–31.6° E, 59.3–70.1° N).
 - Every active playground is in a Finnish municipality, or within 2 km of one. The boundaries are coarse along the coast, so piers and shore parks can fall just outside.
 - No two active playgrounds are within 5 m of each other.
@@ -164,7 +163,6 @@ Each feature has the master `id` at its top level, a Point with 6-decimal coordi
 | `municipality` | Its code, a key into `municipalities`. The municipality the point is in, or the nearest one for a point just outside. |
 | `source`       | `osm`, `municipality` or `manual`. |
 | `supervised`   | Left out when unknown. |
-| `features`     | Left out when empty. |
 | `rev`          | The master `rev`. Local edits compare it with their `baseRev`. |
 
 The collection also has a `municipalities` member, which GeoJSON allows. It maps every municipality's code to `{ "fi", "sv", "bbox" }`, where `bbox` is `[west, south, east, north]` with 4 decimals.
@@ -254,7 +252,7 @@ A playground has at most one edit, which holds all of the user's changes to it:
 | `playgroundId` | The playground's ID. An added playground has a new ID of 1,000,000,000 or more. |
 | `op`           | `add`, `update` or `delete`. A move is an update of `geometry`. |
 | `baseRev`      | The playground's `rev` when the edit was made, or 0 for an added one. A later change to the edit takes the `rev` the browser has then. |
-| `patch`        | The fields the edit sets, named as the columns: `geometry` (a GeoJSON Point with 6 decimals), `name`, `supervised` and `features` (sorted). An update holds only the fields that differ from the published playground, and null removes a name or the supervised state. An add holds `geometry` and any of the others that are set. A delete holds none. |
+| `patch`        | The fields the edit sets, named as the columns: `geometry` (a GeoJSON Point with 6 decimals), `name` and `supervised`. An update holds only the fields that differ from the published playground, and null removes a name or the supervised state. An add holds `geometry` and any of the others that are set. A delete holds none. |
 | `updatedAt`    | When the edit last changed. |
 
 - Changing a playground back to how it is published discards its edit. Deleting an added playground discards its add.

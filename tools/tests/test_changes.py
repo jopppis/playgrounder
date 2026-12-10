@@ -64,7 +64,6 @@ def master_rows(collection: dict) -> list[Playground]:
             source=f["properties"]["source"],
             source_ref=f["properties"].get("source_ref"),
             supervised=f["properties"].get("supervised"),
-            features=f["properties"].get("features", []),
             rev=f["properties"]["rev"],
             updated_at=WHEN,
         )
@@ -77,13 +76,12 @@ def as_expected(row: Playground) -> dict:
         "name": row.name,
         "source": row.source,
         "supervised": row.supervised,
-        "features": row.features,
     }
     return {
         "type": "Feature",
         "id": row.id,
         "geometry": point(row.lon, row.lat),
-        "properties": {k: v for k, v in properties.items() if v is not None and v != []},
+        "properties": {k: v for k, v in properties.items() if v is not None},
     }
 
 
@@ -184,17 +182,16 @@ def test_conflicts_are_listed_and_the_other_changes_apply():
 
 def test_the_changes_are_described_field_by_field():
     outcome = apply(
-        [playground(1, rev=3, features=["slide"])],
-        feature(1, "update", 3, {"name": None, "supervised": False, "features": []}),
-        feature(1234567890, "add", 0, {"geometry": (24.95, 60.18), "features": ["swings"]}),
+        [playground(1, rev=3)],
+        feature(1, "update", 3, {"name": None, "supervised": False}),
+        feature(1234567890, "add", 0, {"geometry": (24.95, 60.18), "supervised": True}),
     )
 
     assert outcome.applied == [
         "update 1: rev 3 -> 4\n"
         + '    name: "Leikkipuisto 1" -> none\n'
-        + "    supervised: unknown -> no\n"
-        + "    features: slide -> none",
-        "add 1234567890\n    geometry: 24.95, 60.18\n    features: swings",
+        + "    supervised: unknown -> no",
+        "add 1234567890\n    geometry: 24.95, 60.18\n    supervised: yes",
     ]
 
 
@@ -213,7 +210,7 @@ def test_the_changes_are_described_field_by_field():
         (changes_file(feature(None, "add", 0, {"name": "A"})), "an add sets the geometry"),
         (changes_file(feature(1, "update", 1, {"rev": 9})), "unknown field 'rev'"),
         (changes_file(feature(1, "update", 1, {"name": 7})), "name can't be 7"),
-        (changes_file(feature(1, "update", 1, {"features": "slide"})), "features can't be"),
+        (changes_file(feature(1, "update", 1, {"features": []})), "unknown field 'features'"),
         (
             changes_file(
                 {**feature(1, "update", 1, {"geometry": (24.9, 60.1)}), "geometry": point(25, 61)}

@@ -11,7 +11,7 @@ from pgtools import dump, schema
 def test_playgrounds_round_trip_sorted_and_rounded(tmp_path):
     path = tmp_path / "playgrounds.parquet"
     rows = [
-        playground(2, lon=24.123456789, features=["swings", "slide"], supervised=True),
+        playground(2, lon=24.123456789, supervised=True),
         playground(1, name=None, source="manual", source_ref=None, status="deleted", rev=3),
     ]
 
@@ -21,7 +21,6 @@ def test_playgrounds_round_trip_sorted_and_rounded(tmp_path):
     assert [r.id for r in back] == [1, 2]
     assert back[0].name is None and back[0].status == "deleted" and back[0].rev == 3
     assert back[1].lon == 24.1234568
-    assert back[1].features == ["slide", "swings"]
     assert back[1].supervised is True and back[0].supervised is None
     assert back[1].updated_at == datetime(2026, 12, 8, 10, 30, 15, 123000, tzinfo=UTC)
 
@@ -67,7 +66,7 @@ def test_municipalities_round_trip_with_boundaries_year(tmp_path):
 
 def test_dump_prints_one_line_per_row(tmp_path):
     path = tmp_path / "playgrounds.parquet"
-    schema.write_playgrounds([playground(7, features=["slide"], supervised=False)], path)
+    schema.write_playgrounds([playground(7, supervised=False)], path)
 
     header, row = dump.lines(path)
 
@@ -81,7 +80,6 @@ def test_dump_prints_one_line_per_row(tmp_path):
         "osm:node/7",
         "Leikkipuisto 7",
         "no",
-        "slide",
         "",
         "1",
         "2026-12-08T10:30:15.123+00:00",

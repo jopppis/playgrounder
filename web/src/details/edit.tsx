@@ -1,5 +1,5 @@
-// Changing a playground (plan step 23): its name, supervised state and features, its place on
-// the map, or deleting it. The changes show only in this browser until the user exports them
+// Changing a playground (plan step 23): its name and supervised state, its place on the map,
+// or deleting it. The changes show only in this browser until the user exports them
 // from the sidebar (src/sidebar/edits-section.tsx).
 //
 // To place a playground, the user moves the map under a pin at its centre (src/app.tsx), by
@@ -9,7 +9,7 @@ import { Move, Pencil } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ConfirmDialog, openDialog } from '../confirm';
-import { FEATURES, type Playground } from '../data';
+import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { PLAYGROUND_ZOOM } from '../map/playgrounds';
@@ -84,7 +84,7 @@ export function EditActions({
   );
 }
 
-/** The form for a playground's name, supervised state and features, and deleting it. */
+/** The form for a playground's name and supervised state, and deleting it. */
 export function EditPlayground({
   playground,
   onDone,
@@ -159,7 +159,7 @@ export function AddPlaygroundForm({ onAdd }: { onAdd: (fields: Fields) => void }
     <div class="edit">
       <PlaceHint />
       <PlaygroundForm
-        initial={{ features: [] }}
+        initial={{}}
         action={t('add')}
         disabled={!closeEnough()}
         onSubmit={(info) => {
@@ -181,7 +181,7 @@ function PlaceHint() {
   );
 }
 
-/** The name, the supervised state and the features. Escape cancels. */
+/** The name and the supervised state. Escape cancels. */
 function PlaygroundForm({
   initial,
   action,
@@ -197,8 +197,6 @@ function PlaygroundForm({
 }) {
   const [name, setName] = useState(initial.name ?? '');
   const [supervised, setSupervised] = useState(initial.supervised);
-  // Features this version doesn't know stay as they are.
-  const [features, setFeatures] = useState(initial.features);
 
   const submit = (event: TargetedEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -207,7 +205,6 @@ function PlaygroundForm({
     onSubmit({
       ...(cleaned !== undefined && { name: cleaned }),
       ...(supervised !== undefined && { supervised }),
-      features: [...features].sort(),
     });
   };
   // Escape cancels wherever the focus is, such as on the heading, but closes only a dialog in
@@ -253,25 +250,6 @@ function PlaygroundForm({
               onChange={() => setSupervised(value)}
             />
             {t(value === undefined ? 'unknown' : value ? 'yes' : 'no')}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset class="options">
-        <legend>{t('filter.has')}</legend>
-        {FEATURES.map((feature) => (
-          <label key={feature} class="check">
-            <input
-              type="checkbox"
-              checked={features.includes(feature)}
-              onChange={(event) =>
-                setFeatures(
-                  event.currentTarget.checked
-                    ? [...features, feature]
-                    : features.filter((f) => f !== feature),
-                )
-              }
-            />
-            {t(`feature.${feature}`)}
           </label>
         ))}
       </fieldset>
