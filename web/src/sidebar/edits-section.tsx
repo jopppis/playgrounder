@@ -89,6 +89,8 @@ export function EditsSection() {
             <button type="button" class="button" onClick={exportChanges}>
               {t('exportChanges')}
             </button>
+          </div>
+          <p class="issue-link">
             <a
               href={newIssueUrl(t('issueTitle'), t('issueBody')(changesName(today())))}
               target="_blank"
@@ -96,7 +98,7 @@ export function EditsSection() {
             >
               {t('newIssue')}
             </a>
-          </div>
+          </p>
         </>
       )}
       <ConfirmDialog

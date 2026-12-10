@@ -1011,9 +1011,9 @@ main {
   cursor: default;
 }
 
-/* Taller than the text, for fingers, and level with the button beside it. */
-.edits .actions a {
-  align-self: center;
+/* Taller than the text, for fingers. */
+.issue-link a {
+  display: inline-block;
   padding: 0.375rem 0;
 }
 
