@@ -105,7 +105,7 @@ const fi = {
   // The page about the app.
   aboutTitle: 'Tietoa Leikkipuistokartasta',
   aboutText:
-    'Leikkipuistokartta auttaa perheitä löytämään hyviä leikkipaikkoja. Voit etsiä uusia leikkipaikkoja, arvioida niitä ja pitää kirjaa käynneistäsi ilman maksuja, mainoksia tai seurantaa.',
+    'Leikkipuistokartta auttaa perheitä löytämään uusia leikkipaikkoja. Voit etsiä uusia leikkipaikkoja, arvioida niitä ja pitää kirjaa käynneistäsi ilman maksuja, mainoksia tai seurantaa.',
   openSource: 'Leikkipuistokartta on avointa lähdekoodia MIT-lisenssillä.',
   sourceCode: 'Lähdekoodi GitHubissa',
   'credit.playgrounds': 'Leikkipaikat',
@@ -328,7 +328,7 @@ const en: Strings = {
 
   aboutTitle: 'About Leikkipuistokartta',
   aboutText:
-    'Leikkipuistokartta helps families find good playgrounds. You can find new playgrounds, rate them and keep track of your visits, with no fees, ads or tracking.',
+    'Leikkipuistokartta helps families find new playgrounds. You can find new playgrounds, rate them and keep track of your visits, with no fees, ads or tracking.',
   openSource: 'Leikkipuistokartta is open source, under the MIT licence.',
   sourceCode: 'Source code on GitHub',
   'credit.playgrounds': 'Playgrounds',
