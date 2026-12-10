@@ -63,7 +63,7 @@ The map shows playgrounds anyone may use for free. An OSM playground is `exclude
 
 `uv run pg osm-sync` brings the `osm` rows up to date with OpenStreetMap. It asks Overpass (overpass-api.de) for every `leisure=playground` in Finland in one request. A node's point is its own, a way's is its centroid in ETRS-TM35FIN, as 0.x computed it, and a relation's is the centre of its bounds.
 
-- **Found elements:** a row whose `source_ref` names an element takes the element's `name` tag, and its point if it moved 5 m or more, unless `manual_fields` lists the field. The name is the `name` tag, as in 0.x, so in a bilingual municipality it may be the Swedish one. The row's status follows the rule above, `active` or `excluded`. Tombstones stay as they are.
+- **Found elements:** a row whose `source_ref` names an element takes the element's name, and its point if it moved 5 m or more, unless `manual_fields` lists the field. The name is the `name:fi` tag, or `name` where there is none. 0.x read only `name`, which in a Swedish-speaking municipality is often the Swedish one. The row's status follows the rule above, `active` or `excluded`. Tombstones stay as they are.
 - **Gone elements:** a row whose element is gone from OSM becomes a tombstone, unless the playground was mapped again, for example as an area in place of a node. That shows as one new element within 30 m of the row and of no other row whose element is gone. The row then takes that element's `source_ref` and keeps its ID, so visits to it stay.
 - **New elements** become `active` rows with new IDs, except:
   - those in Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, where municipal data comes first;

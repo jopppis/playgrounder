@@ -98,6 +98,19 @@ def test_parse_takes_a_ways_centroid_and_a_relations_bounds_centre():
 
 
 @pytest.mark.parametrize(
+    ("tags", "name"),
+    [
+        ({"name": "Olavs lekpark", "name:fi": "Olavin leikkipuisto"}, "Olavin leikkipuisto"),
+        ({"name": "Olavs lekpark", "name:fi": " "}, "Olavs lekpark"),
+        ({"name:fi": "Olavin  leikkipuisto"}, "Olavin leikkipuisto"),
+        ({"name:sv": "Olavs lekpark"}, None),
+    ],
+)
+def test_the_name_is_the_finnish_one_if_there_is_one(tags, name):
+    assert osm.Element("osm:node/1", 24.3, 60.2, tags).name == name
+
+
+@pytest.mark.parametrize(
     "body",
     [b"<html>busy</html>", b'{"remark": "runtime error: Query timed out", "elements": []}'],
 )

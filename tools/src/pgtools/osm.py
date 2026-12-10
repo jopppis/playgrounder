@@ -99,7 +99,9 @@ class Element:
 
     @property
     def name(self) -> str | None:
-        return schema.tidy_name(self.tags.get("name"))
+        """The Finnish name, or the name in OSM's local language where there is none."""
+        tags = self.tags
+        return schema.tidy_name(tags.get("name:fi")) or schema.tidy_name(tags.get("name"))
 
 
 # Overpass
