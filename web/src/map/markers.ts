@@ -1,11 +1,11 @@
-// The playgrounds' markers on the map: a disc with the slide, drawn in Lucide's style.
+// The playgrounds' markers on the map: a disc with the app's spring rider (src/glyph.ts).
 //
-// An unvisited playground is a yellow disc with an ink slide, and a visited one a green disc
-// with a white slide. The yellow is light and the green dark, so the two differ by lightness,
+// An unvisited playground is a yellow disc with an ink rider, and a visited one a green disc
+// with a white rider. The yellow is light and the green dark, so the two differ by lightness,
 // not only by hue. A thin edge sets the marker off from the map.
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { SLIDE } from '../glyph';
+import { GLYPH_EYE, GLYPH_LINES, GLYPH_SHAPE_EDGE, GLYPH_SHAPES } from '../glyph';
 
 export const MARKER = 'playground';
 export const VISITED_MARKER = 'playground-visited';
@@ -14,14 +14,14 @@ export const VISITED_MARKER = 'playground-visited';
 export const MARKER_SIZE = 36;
 /** The edge's width. */
 const EDGE = 1.5;
-/** How much of the disc the slide takes. */
-const SYMBOL_SIZE = 18;
+/** The width of the glyph's 24-unit grid. The rider is 22 units high, so 23 px. */
+const SYMBOL_SIZE = 25;
 
 export interface MarkerColours {
-  /** An unvisited playground's disc, and its slide. */
+  /** An unvisited playground's disc, and its rider. */
   unvisited: string;
   onUnvisited: string;
-  /** A visited playground's disc, and its slide. */
+  /** A visited playground's disc, and its rider. */
   visited: string;
   onVisited: string;
   /** Around the disc, between the marker and the map. */
@@ -62,13 +62,27 @@ function drawMarker(fill: string, symbol: string, edge: string, ratio: number) {
     c.fill();
   }
 
-  // The slide, in Lucide's 2-unit strokes on its 24-unit grid.
+  // The rider, on its 24-unit grid.
   c.translate(middle - SYMBOL_SIZE / 2, middle - SYMBOL_SIZE / 2);
   c.scale(SYMBOL_SIZE / 24, SYMBOL_SIZE / 24);
-  c.lineWidth = 2;
   c.lineCap = 'round';
   c.lineJoin = 'round';
+  c.fillStyle = symbol;
   c.strokeStyle = symbol;
-  for (const d of SLIDE) c.stroke(new Path2D(d));
+  c.lineWidth = GLYPH_SHAPE_EDGE;
+  for (const d of GLYPH_SHAPES) {
+    const shape = new Path2D(d);
+    c.fill(shape);
+    c.stroke(shape);
+  }
+  for (const { d, width } of GLYPH_LINES) {
+    c.lineWidth = width;
+    c.stroke(new Path2D(d));
+  }
+  const [x, y, radius] = GLYPH_EYE;
+  c.beginPath();
+  c.arc(x, y, radius, 0, 2 * Math.PI);
+  c.fillStyle = fill;
+  c.fill();
   return c.getImageData(0, 0, size, size);
 }

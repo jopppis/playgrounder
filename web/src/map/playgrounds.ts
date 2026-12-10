@@ -43,9 +43,10 @@ const TAP_TOLERANCE = 12;
 const EDGE = 40;
 
 // The Taivas palette (src/styles.css): clusters are the brand's blue with a white count, and
-// unvisited playgrounds the accent's sun yellow with an ink slide. Visited ones are green with a
-// white slide, as is a cluster whose playgrounds are all visited. The green is the hue between
-// the blue and the yellow. White on it is 4.9:1, and it is 3.1:1 against the yellow.
+// unvisited playgrounds the accent's sun yellow with an ink rider. Visited ones are green with a
+// white rider, and so is a cluster's disc once all of its playgrounds are visited. The green is
+// the hue between the blue and the yellow. White on it is 4.9:1, and it is 3.1:1 against the
+// yellow.
 const BRAND = '#1468d7';
 const ACCENT = '#fec601';
 const VISITED = '#17823b';
@@ -99,8 +100,8 @@ const SELECTED_SCALE = 1.35;
 
 /**
  * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): a disc with
- * a slide, yellow, or green once visited. A cluster is a blue disc with its count, or green once
- * all of its playgrounds are visited. Counts need the base map's glyphs.
+ * the spring rider, yellow, or green once visited. A cluster is a blue disc with its count, or
+ * green once all of its playgrounds are visited. Counts need the base map's glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
   const { edge, contrast } = themeColours(theme);
