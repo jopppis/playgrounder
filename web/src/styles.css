@@ -797,14 +797,13 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* Visited out of all. The numbers beside it say the same. The edge holds the light yellow. */
+/* Visited out of all. The numbers beside it say the same. */
 .progress progress {
   grid-column: 1 / -1;
-  box-sizing: border-box;
   width: 100%;
   height: 0.5rem;
   appearance: none;
-  border: 1px solid var(--accent-edge);
+  border: 0;
   border-radius: 4px;
   background: var(--hover);
   overflow: hidden;
@@ -883,6 +882,11 @@ main {
 
 .page > section + section {
   margin-top: 1.5rem;
+}
+
+/* The statistics page's checkbox, above its sections. */
+.page > label + section {
+  margin-top: 1rem;
 }
 
 /* A notice that the user's data is at risk: a backup is due, or Safari may delete it. */

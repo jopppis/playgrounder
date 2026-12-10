@@ -68,6 +68,10 @@ const fi = {
   visitedTitle: 'Vieraillut leikkipaikat',
   finland: 'Koko Suomi',
   fraction,
+  // Under the progress on the home page, while filters are on.
+  onlyFiltered: 'Vain suodattimien mukaiset leikkipaikat.',
+  // The statistics page's checkbox, while filters are on.
+  countOnlyFiltered: 'Laske vain suodattimien mukaiset leikkipaikat',
   nearestUnvisited: 'Lähin vierailematon leikkipaikka',
   filters: 'Suodattimet',
   onMap: (shown: number, total: number) =>
@@ -269,6 +273,8 @@ const en: Strings = {
   visitedTitle: 'Visited playgrounds',
   finland: 'All of Finland',
   fraction,
+  onlyFiltered: 'Only playgrounds that pass the filters.',
+  countOnlyFiltered: 'Count only playgrounds that pass the filters',
   nearestUnvisited: 'Nearest unvisited playground',
   filters: 'Filters',
   onMap: (shown, total) =>
