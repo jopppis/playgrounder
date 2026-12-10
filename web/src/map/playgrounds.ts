@@ -42,10 +42,10 @@ const TAP_TOLERANCE = 12;
 /** How close to the map's edge, in pixels, the open playground may be before the map moves. */
 const EDGE = 40;
 
-// The blue and yellow of 0.x, kept at plan step 26.
-const ACCENT = '#4a90e2';
-const CLUSTER = '#fec601';
-const ON_CLUSTER = '#1a1a1a';
+// Playgrounds are the accent's sun yellow, with an ink slide or count (the Taivas palette in
+// src/styles.css). Yellow is about 1.3:1 on the light map, so there their edge is ink too.
+const ACCENT = '#fec601';
+const INK = '#0f2a4d';
 
 // Playground data is partly from OpenStreetMap. On the vector map, MapLibre leaves this out
 // because the base map's attribution contains it. On the aerial imagery it shows.
@@ -77,11 +77,14 @@ export function toSourceData(
   };
 }
 
-/** The map's ground, around and inside the markers, and the open playground's halo. */
+/**
+ * The map's ground, inside visited markers, the edge of unvisited ones, the ring and check of
+ * visited ones, and the open playground's halo.
+ */
 function themeColours(theme: Theme) {
   return theme === 'dark'
-    ? { ground: '#121212', contrast: '#ffffff' }
-    : { ground: '#ffffff', contrast: '#1a1a1a' };
+    ? { ground: '#121212', edge: '#121212', visited: ACCENT, contrast: '#ffffff' }
+    : { ground: '#ffffff', edge: INK, visited: INK, contrast: '#1a1a1a' };
 }
 
 /** How big a marker is at a zoom: smaller where the map shows many. */
@@ -96,7 +99,7 @@ const SELECTED_SCALE = 1.35;
  * map's glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
-  const { ground, contrast } = themeColours(theme);
+  const { ground, edge, visited: visitedColour, contrast } = themeColours(theme);
   const visited: ExpressionSpecification = ['to-boolean', ['get', 'visited']];
   const allVisited: ExpressionSpecification = [
     '==',
@@ -118,9 +121,9 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       filter: ['has', 'point_count'],
       paint: {
         'circle-radius': ['step', ['get', 'point_count'], 15, 10, 18, 100, 22],
-        'circle-color': ['case', allVisited, ground, CLUSTER],
+        'circle-color': ['case', allVisited, ground, ACCENT],
         'circle-stroke-width': ['case', allVisited, 3, 2],
-        'circle-stroke-color': ['case', allVisited, CLUSTER, ground],
+        'circle-stroke-color': ['case', allVisited, visitedColour, edge],
       },
     },
   ];
@@ -137,7 +140,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
-      paint: { 'text-color': ['case', allVisited, contrast, ON_CLUSTER] },
+      paint: { 'text-color': ['case', allVisited, contrast, INK] },
     });
   }
   layers.push(
@@ -176,7 +179,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     attribution: ATTRIBUTION,
   });
   map.addSource(SELECTED_SOURCE, { type: 'geojson', data: EMPTY });
-  addMarkers(map, { accent: ACCENT, ground: themeColours(theme).ground });
+  addMarkers(map, { fill: ACCENT, symbol: INK, ...themeColours(theme) });
   for (const layer of playgroundLayers(theme, Boolean(map.getStyle().glyphs))) {
     map.addLayer(layer);
   }

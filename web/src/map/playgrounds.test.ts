@@ -65,4 +65,17 @@ describe('playgroundLayers', () => {
     expect(halo('light')).toMatchObject({ 'circle-color': '#1a1a1a' });
     expect(halo('dark')).toMatchObject({ 'circle-color': '#ffffff' });
   });
+
+  it('edges yellow clusters with ink on the light map, and rings visited ones', () => {
+    const clusters = (theme: 'light' | 'dark') =>
+      playgroundLayers(theme, true).find((l) => l.id === 'playground-clusters')?.paint;
+    expect(clusters('light')).toMatchObject({
+      'circle-color': ['case', expect.anything(), '#ffffff', '#fec601'],
+      'circle-stroke-color': ['case', expect.anything(), '#0f2a4d', '#0f2a4d'],
+    });
+    expect(clusters('dark')).toMatchObject({
+      'circle-color': ['case', expect.anything(), '#121212', '#fec601'],
+      'circle-stroke-color': ['case', expect.anything(), '#fec601', '#121212'],
+    });
+  });
 });

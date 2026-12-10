@@ -1,6 +1,5 @@
 // The app's glyph: a slide and its ladder, on Lucide's 24-unit grid with its 2-unit round
-// strokes. Lucide has no playground icon. The map markers (map/markers.ts) and the app's icons
-// (scripts/icons.ts) draw it.
+// strokes. Lucide has no playground icon. The map markers (map/markers.ts) draw it.
 
 export const SLIDE = [
   'M4 21V5',

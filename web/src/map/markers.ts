@@ -1,8 +1,8 @@
 // The playgrounds' markers on the map: a disc with a symbol, drawn in Lucide's style.
 //
-// An unvisited playground is a disc filled with the accent, with a white slide. A visited one
-// is a disc of the map's own ground with an accent ring and a check, so the two differ by fill
-// and by symbol, not only by colour.
+// An unvisited playground is a yellow disc with an ink slide. A visited one is a disc of the
+// map's own ground with a ring and a check, so the two differ by fill and by symbol, not only
+// by colour.
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { SLIDE } from '../glyph';
@@ -19,8 +19,15 @@ const SYMBOL_SIZE = 18;
 const CHECK = ['M20 6 9 17l-5-5'];
 
 export interface MarkerColours {
-  accent: string;
-  /** The map's ground: around an unvisited marker and inside a visited one. */
+  /** Inside an unvisited marker. */
+  fill: string;
+  /** The slide on an unvisited marker. */
+  symbol: string;
+  /** Around an unvisited marker. */
+  edge: string;
+  /** The ring and check of a visited marker. */
+  visited: string;
+  /** The map's ground, inside a visited marker. */
   ground: string;
 }
 
@@ -37,7 +44,7 @@ export function addMarkers(map: MapLibreMap, colours: MarkerColours): void {
   }
 }
 
-function drawMarker(visited: boolean, { accent, ground }: MarkerColours, ratio: number) {
+function drawMarker(visited: boolean, colours: MarkerColours, ratio: number) {
   const size = MARKER_SIZE * ratio;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -50,10 +57,10 @@ function drawMarker(visited: boolean, { accent, ground }: MarkerColours, ratio: 
   const edge = visited ? 3 : 2;
   c.beginPath();
   c.arc(middle, middle, middle - edge / 2, 0, 2 * Math.PI);
-  c.fillStyle = visited ? ground : accent;
+  c.fillStyle = visited ? colours.ground : colours.fill;
   c.fill();
   c.lineWidth = edge;
-  c.strokeStyle = visited ? accent : ground;
+  c.strokeStyle = visited ? colours.visited : colours.edge;
   c.stroke();
 
   // Lucide's 2-unit round strokes, scaled with the symbol.
@@ -62,7 +69,7 @@ function drawMarker(visited: boolean, { accent, ground }: MarkerColours, ratio: 
   c.lineWidth = 2;
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  c.strokeStyle = visited ? accent : '#ffffff';
+  c.strokeStyle = visited ? colours.visited : colours.symbol;
   for (const d of visited ? CHECK : SLIDE) c.stroke(new Path2D(d));
   return c.getImageData(0, 0, size, size);
 }

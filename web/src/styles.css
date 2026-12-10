@@ -1,8 +1,13 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
-  /* The blue of 0.x, kept at plan step 26. Used for controls and icons, not text. */
-  --accent: #4a90e2;
+  /* The Taivas palette (2026-12-10): sky blue for the app, sun yellow for playgrounds, and a
+     dark ink where neither colour has the contrast. */
+  /* Sun yellow: playgrounds, on the map and in the panels (ratings, progress, checkboxes). It is
+     1.6:1 on a white page, so in light mode its shapes have an ink edge. In dark mode the
+     yellow is its own edge. */
+  --accent: #fec601;
+  --accent-edge: #0f2a4d;
   --muted: color-mix(in srgb, CanvasText 70%, Canvas);
   /* Dividers between parts of the page. */
   --rule: rgb(128 128 128 / 40%);
@@ -10,17 +15,28 @@
      of a control that show where it is. */
   --control-edge: color-mix(in srgb, CanvasText 45%, Canvas);
   --hover: rgb(128 128 128 / 15%);
-  --focus-ring: 0 0 2px 2px #0096ff;
-  /* The panels' bars and primary buttons: a darker blue, so white text on it is 5.2:1. */
-  --brand: #2b6cc4;
-  --on-brand: #ffffff;
+  --focus: #0f2a4d;
+  /* A gap of the page's colour, so the ring also shows on blue and yellow. */
+  --focus-ring: 0 0 0 2px Canvas, 0 0 0 4px var(--focus);
+  /* Sky blue: the panels' bars, primary buttons and chosen segments. White on it is only 2.8:1,
+     so the text on it is ink, at 5.1:1. */
+  --brand: #5c9cf0;
+  --on-brand: #0f2a4d;
   /* The button that confirms losing something, such as a visit or the user's data. White text
-     on it is 5.5:1. */
-  --danger: #c92a2a;
-  /* Behind a notice that the user's data is at risk: the yellow of 0.x, faint. */
-  --notice: color-mix(in srgb, #fec601 25%, Canvas);
+     on it is 4.9:1. */
+  --danger: #d03a2f;
+  /* Behind a notice that the user's data is at risk: the sky blue, faint. Yellow means
+     playgrounds. */
+  --notice: color-mix(in srgb, var(--brand) 15%, Canvas);
   /* The map's buttons: MapLibre's are 29 px, which is small to tap. */
   --control-size: 36px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent-edge: #fec601;
+    --focus: #fec601;
+  }
 }
 
 html,
@@ -320,7 +336,7 @@ main {
   white-space: nowrap;
 }
 
-/* The page's focus ring doesn't show on the bar's blue. */
+/* The bar's buttons fill it to its edges, so their focus ring is inside them. */
 .panel-head :focus-visible {
   outline: 2px solid var(--on-brand);
   outline-offset: -3px;
@@ -469,8 +485,6 @@ main {
 .visited input {
   width: 1.375rem;
   height: 1.375rem;
-  margin: 0;
-  accent-color: var(--accent);
 }
 
 .rating {
@@ -497,7 +511,12 @@ main {
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  color: var(--accent);
+  color: var(--accent-edge);
+}
+
+/* A chosen star is yellow inside its edge. */
+.star svg[fill="currentColor"] {
+  fill: var(--accent);
 }
 
 .star input {
@@ -523,7 +542,7 @@ main {
 
   .star:hover svg,
   .star:has(~ .star:hover) svg {
-    fill: currentColor;
+    fill: var(--accent);
   }
 }
 
@@ -779,13 +798,14 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* Visited out of all. The numbers beside it say the same. */
+/* Visited out of all. The numbers beside it say the same. The edge holds the light yellow. */
 .progress progress {
   grid-column: 1 / -1;
+  box-sizing: border-box;
   width: 100%;
   height: 0.5rem;
   appearance: none;
-  border: 0;
+  border: 1px solid var(--accent-edge);
   border-radius: 4px;
   background: var(--hover);
   overflow: hidden;
@@ -844,7 +864,7 @@ main {
 }
 
 .nav-row > svg:first-child {
-  color: var(--accent);
+  color: var(--brand);
 }
 
 .nav-text {
@@ -909,7 +929,7 @@ main {
 }
 
 .segment:has(:focus-visible) {
-  box-shadow: inset 0 0 0 3px #0096ff;
+  box-shadow: inset 0 0 0 3px var(--focus);
 }
 
 .segment input {
@@ -977,8 +997,38 @@ main {
 .check input {
   width: 1.125rem;
   height: 1.125rem;
+}
+
+/* Checkboxes drawn by the app: accent-color can't give the yellow box its ink edge. A checked
+   box is yellow with an ink check, the same in both themes. */
+:is(.visited, .check) input {
+  flex: none;
+  box-sizing: border-box;
   margin: 0;
-  accent-color: var(--accent);
+  appearance: none;
+  border: 2px solid var(--control-edge);
+  border-radius: 4px;
+  background: Canvas;
+  cursor: pointer;
+}
+
+:is(.visited, .check) input:checked {
+  border-color: var(--accent-edge);
+  background:
+    var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f2a4d' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / 85% no-repeat;
+}
+
+:is(.visited, .check) input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (forced-colors: active) {
+  :is(.visited, .check) input {
+    appearance: auto;
+  }
 }
 
 .years {
@@ -1049,7 +1099,7 @@ main {
 }
 
 .panel-head .icon-button:hover {
-  background: rgb(255 255 255 / 15%);
+  background: color-mix(in srgb, var(--on-brand) 12%, transparent);
 }
 
 .edit-list p.result {
