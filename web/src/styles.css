@@ -19,6 +19,8 @@
   --danger: #c92a2a;
   /* Behind a notice that the user's data is at risk: the yellow of 0.x, faint. */
   --notice: color-mix(in srgb, #fec601 25%, Canvas);
+  /* The map's buttons: MapLibre's are 29 px, which is small to tap. */
+  --control-size: 36px;
 }
 
 html,
@@ -61,6 +63,16 @@ main {
 
 .maplibregl-ctrl-group {
   background: Canvas;
+}
+
+.maplibregl-ctrl-group button {
+  width: var(--control-size);
+  height: var(--control-size);
+}
+
+/* MapLibre's icons are drawn for its 29 px buttons. They grow with the button. */
+.maplibregl-ctrl button .maplibregl-ctrl-icon {
+  background-size: contain;
 }
 
 /* Along the top of the map: the button that opens the sidebar and a failure to load at the
@@ -109,8 +121,8 @@ main {
   align-items: center;
   gap: 0.375rem;
   /* The size of MapLibre's buttons, or taller with large text. */
-  min-width: 29px;
-  min-height: 29px;
+  min-width: var(--control-size);
+  min-height: var(--control-size);
   padding: 0 0.25rem;
   border: 0;
   cursor: pointer;
@@ -166,7 +178,7 @@ main {
 
 .base-switcher label {
   padding: 0 0.75rem;
-  line-height: 29px;
+  line-height: var(--control-size);
   border-radius: 4px;
   cursor: pointer;
 }
