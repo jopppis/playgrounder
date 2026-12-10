@@ -6,7 +6,7 @@ import { ExternalLink } from 'lucide';
 import type { ComponentChildren } from 'preact';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { openPage } from './navigation';
+import { NavRow } from './pages';
 
 const REPO = 'https://github.com/jopppis/playgrounder';
 
@@ -59,17 +59,10 @@ export function About() {
   return (
     <div class="about">
       <p>{t('aboutText')}</p>
-      <p>
-        {/* Back on the legend returns here, to this link. */}
-        <button
-          type="button"
-          class="link-button"
-          data-page="legend"
-          onClick={() => openPage('legend')}
-        >
-          {t('legendTitle')}
-        </button>
-      </p>
+      {/* A row like those on the home page. */}
+      <ul class="nav">
+        <NavRow page="legend" />
+      </ul>
       <p>{t('openSource')}</p>
       <p class="external-link">
         <OutLink href={REPO}>{t('sourceCode')}</OutLink>

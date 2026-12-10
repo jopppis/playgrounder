@@ -893,6 +893,11 @@ main {
   gap: 0.75rem;
 }
 
+/* The legend's row, as on the home page, with as much room above as below. */
+.panel .about .nav {
+  margin-block: 0.75rem;
+}
+
 .credits {
   margin: 0.75rem 0 0;
 }

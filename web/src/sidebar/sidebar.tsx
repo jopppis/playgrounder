@@ -9,20 +9,7 @@
 // the app. The about page links to the legend of the map's symbols. A page opens in the
 // sidebar, and the back button or Escape returns to where it was opened.
 
-import {
-  ArrowLeft,
-  ChartColumn,
-  ChevronRight,
-  HardDrive,
-  type IconNode,
-  Info,
-  MapPinPen,
-  Menu,
-  Search,
-  Shapes,
-  SlidersHorizontal,
-  X,
-} from 'lucide';
+import { ArrowLeft, Menu, Search, X } from 'lucide';
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { type Lang, lang, t } from '../i18n';
@@ -53,7 +40,8 @@ import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
 import { Legend } from './legend';
 import { BackupReminder, MyDataSection } from './my-data';
-import { goHome, openPage } from './navigation';
+import { goHome } from './navigation';
+import { NavRow, PAGES } from './pages';
 import { chooseResult, firstResult, query, SearchResults } from './search-results';
 import {
   FinlandSection,
@@ -62,16 +50,6 @@ import {
   VisitedSection,
   YearSection,
 } from './stats-sections';
-
-/** The pages besides home: their icons and titles. */
-const PAGES: Record<Exclude<SidebarPage, 'home'>, { icon: IconNode; title: () => string }> = {
-  filters: { icon: SlidersHorizontal, title: () => t('allFilters') },
-  stats: { icon: ChartColumn, title: () => t('stats') },
-  edits: { icon: MapPinPen, title: () => t('editsTitle') },
-  data: { icon: HardDrive, title: () => t('myData') },
-  about: { icon: Info, title: () => t('aboutTitle') },
-  legend: { icon: Shapes, title: () => t('legendTitle') },
-};
 
 export function Sidebar({ failed }: { failed: boolean }) {
   const open = sidebarOpen.value;
@@ -210,23 +188,6 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
         <p>{t('noStats')}</p>
       )}
     </>
-  );
-}
-
-/** A row that opens a page, with its icon, its title and what it holds now. */
-function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; value?: string }) {
-  const { icon, title } = PAGES[page];
-  return (
-    <li>
-      <button type="button" class="nav-row" data-page={page} onClick={() => openPage(page)}>
-        <Icon icon={icon} size={22} />
-        <span class="nav-text">
-          <span class="nav-title">{title()}</span>
-          {value && <span class="nav-value">{value}</span>}
-        </span>
-        <Icon icon={ChevronRight} size={20} />
-      </button>
-    </li>
   );
 }
 

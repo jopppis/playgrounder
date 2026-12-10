@@ -23,7 +23,7 @@ test('the about page links to the legend, which explains the symbols on the map'
   await expect(legend.getByRole('listitem')).toHaveCount(5);
   await expect(legend.getByText('5 leikkipaikkaa, osa vierailtuja')).toBeVisible();
 
-  // Back returns to the about page, at the link.
+  // Back returns to the about page, at the legend's row.
   await goHome(page);
   await expect(link).toBeFocused();
   await goHome(page);
