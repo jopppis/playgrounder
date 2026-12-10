@@ -753,17 +753,7 @@ main {
   background: var(--accent);
 }
 
-/* Finland's progress stands out, in larger numbers and a thicker bar. */
-.progress-list.main > :first-child {
-  align-items: baseline;
-}
-
-.progress-list.main > :first-child > :nth-child(2) {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
+/* Finland's progress stands out with a thicker bar. */
 .progress-list.main > :first-child progress {
   height: 0.75rem;
 }
