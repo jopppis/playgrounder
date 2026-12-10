@@ -64,7 +64,7 @@ const fi = {
     n === 0 ? 'Ei osumia' : n === 1 ? '1 osuma' : `${formatNumber(n)} osumaa`,
   firstMatches: (n: number) => `Näytetään ${n} ensimmäistä.`,
   municipalityMatch: (n: number) => `Kunta, ${countFi(n)}`,
-  visitedTitle: 'Käydyt leikkipaikat',
+  visitedTitle: 'Vieraillut leikkipaikat',
   finland: 'Koko Suomi',
   fraction,
   nearestUnvisited: 'Lähin vierailematon leikkipaikka',
