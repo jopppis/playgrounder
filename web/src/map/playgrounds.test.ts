@@ -52,7 +52,7 @@ describe('playgroundLayers', () => {
 
   it('sets visited playgrounds apart by their marker, with unvisited ones on top', () => {
     const points = playgroundLayers('light', true).find((l) => l.id === 'playground-points');
-    // Unvisited: a yellow disc. Visited: a green one (src/map/markers.ts).
+    // Unvisited: a yellow disc. Visited: a blue one with a green badge (src/map/markers.ts).
     expect(points?.layout).toMatchObject({
       'icon-image': ['case', expect.anything(), 'playground-visited', 'playground'],
       'symbol-sort-key': ['case', expect.anything(), 0, 1],

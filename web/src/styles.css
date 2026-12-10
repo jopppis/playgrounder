@@ -18,8 +18,8 @@
   --focus: #0f2a4d;
   /* A gap of the page's colour, so the ring also shows on blue and yellow. */
   --focus-ring: 0 0 0 2px Canvas, 0 0 0 4px var(--focus);
-  /* Blue: the panels' bars, primary buttons and chosen segments, and the clusters on the map.
-     White on it is 5.3:1. */
+  /* Blue: the panels' bars, primary buttons and chosen segments, and the clusters and visited
+     playgrounds on the map. White on it is 5.3:1. */
   --brand: #1468d7;
   --on-brand: #ffffff;
   /* The button that confirms losing something, such as a visit or the user's data. White text
