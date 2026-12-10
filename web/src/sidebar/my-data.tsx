@@ -69,7 +69,7 @@ export function MyDataSection() {
           {last !== undefined && unsaved > 0 && ` ${t('unsaved')(unsaved)}`}
         </p>
       )}
-      <div class="button-column">
+      <div class="actions">
         {any && (
           <button type="button" class="button" disabled={loading} onClick={exportBackup}>
             <Icon icon={Download} size={18} />
