@@ -12,11 +12,22 @@ test('app starts', async ({ page }) => {
   await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
 });
 
-test('the legend explains the symbols on the map', async ({ page }) => {
+test('the about page links to the legend, which explains the symbols on the map', async ({
+  page,
+}) => {
   await page.goto('/');
-  const legend = await openPage(page, 'Karttamerkit');
+  const about = await openPage(page, 'Tietoa Leikkipuistokartasta');
+  const link = about.getByRole('button', { name: 'Karttamerkit' });
+  await link.click();
+  const legend = sidebar(page).getByRole('region', { name: 'Karttamerkit' });
   await expect(legend.getByRole('listitem')).toHaveCount(5);
   await expect(legend.getByText('5 leikkipaikkaa, osa vierailtuja')).toBeVisible();
+
+  // Back returns to the about page, at the link.
+  await goHome(page);
+  await expect(link).toBeFocused();
+  await goHome(page);
+  await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
 });
 
 test('the home page has the main filters, and clears them', async ({ page }) => {

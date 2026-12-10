@@ -1,10 +1,12 @@
-// The page about the app, in the sidebar: what it is, its source code, and the credits and
-// licences of the data and the libraries it uses (docs/data.md, "Sources and licences").
+// The page about the app, in the sidebar: what it is, a link to the legend of the map's
+// symbols, its source code, and the credits and licences of the data and the libraries it uses
+// (docs/data.md, "Sources and licences").
 
 import { ExternalLink } from 'lucide';
 import type { ComponentChildren } from 'preact';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { openPage } from './navigation';
 
 const REPO = 'https://github.com/jopppis/playgrounder';
 
@@ -57,6 +59,17 @@ export function About() {
   return (
     <div class="about">
       <p>{t('aboutText')}</p>
+      <p>
+        {/* Back on the legend returns here, to this link. */}
+        <button
+          type="button"
+          class="link-button"
+          data-page="legend"
+          onClick={() => openPage('legend')}
+        >
+          {t('legendTitle')}
+        </button>
+      </p>
       <p>{t('openSource')}</p>
       <p class="external-link">
         <OutLink href={REPO}>{t('sourceCode')}</OutLink>

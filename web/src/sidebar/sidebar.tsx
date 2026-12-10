@@ -5,9 +5,9 @@
 // map again. A button on the map opens it.
 //
 // The home page has the search, the user's progress, the main filters and a list of the other
-// pages: all filters, statistics, the user's changes to the map, their data, the page about the
-// app and the legend of the map's symbols. A page opens in the sidebar, and the back button or
-// Escape returns home.
+// pages: all filters, statistics, the user's changes to the map, their data and the page about
+// the app. The about page links to the legend of the map's symbols. A page opens in the
+// sidebar, and the back button or Escape returns to where it was opened.
 
 import {
   ArrowLeft,
@@ -83,10 +83,14 @@ export function Sidebar({ failed }: { failed: boolean }) {
 
   useEffect(() => {
     // Opened by the user, or another page: keyboard and screen reader users start at the top.
-    // Back home, they return to the page's row.
+    // Back, they return to what opened the page: its row on the home page, or a link.
     const from = wasPage.current;
-    if (open && page === 'home' && from !== 'home') {
-      document.querySelector<HTMLElement>(`.nav-row[data-page="${from}"]`)?.focus();
+    const opener =
+      open && page !== from
+        ? panel.current?.querySelector<HTMLElement>(`[data-page="${from}"]`)
+        : undefined;
+    if (opener) {
+      opener.focus();
     } else if (open && (!wasOpen.current || page !== from)) {
       // A page opens at its top, also from far down the home page.
       if (page !== from) panel.current?.scrollTo({ top: 0 });
@@ -179,7 +183,6 @@ function Home({ failed }: { failed: boolean }) {
           {data && <NavRow page="edits" value={editsValue()} />}
           <NavRow page="data" value={dataValue()} />
           <NavRow page="about" />
-          {data && <NavRow page="legend" />}
         </ul>
       </nav>
     </>
