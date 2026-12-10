@@ -3,9 +3,9 @@
   font-family: system-ui, sans-serif;
   /* The Taivas palette (2026-12-10): blue for the app and its playgrounds, sun yellow for the
      accent, and a dark ink where yellow has too little contrast. */
-  /* Sun yellow: unvisited playgrounds on the map, and ratings, progress and checkboxes in the panels. It is
-     1.6:1 on a white page, so in light mode its shapes have an ink edge. In dark mode the
-     yellow is its own edge. */
+  /* Sun yellow: unvisited playgrounds and clusters of them on the map, and ratings, progress and
+     checkboxes in the panels. It is 1.6:1 on a white page, so in light mode its shapes have an
+     ink edge. In dark mode the yellow is its own edge. */
   --accent: #fec601;
   --accent-edge: #0f2a4d;
   --muted: color-mix(in srgb, CanvasText 70%, Canvas);

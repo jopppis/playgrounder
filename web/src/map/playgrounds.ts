@@ -42,11 +42,11 @@ const TAP_TOLERANCE = 12;
 /** How close to the map's edge, in pixels, the open playground may be before the map moves. */
 const EDGE = 40;
 
-// The Taivas palette (src/styles.css): clusters are the brand's blue with a white count, and
-// unvisited playgrounds the accent's sun yellow with an ink rider. Visited ones are blue with a
-// white rider and a green badge with a white check, and a cluster is green once all of its
-// playgrounds are visited. The green is the hue between the blue and the yellow, and white on it
-// is 4.9:1.
+// The Taivas palette (src/styles.css): unvisited playgrounds are the accent's sun yellow with an
+// ink rider, and visited ones the brand's blue with a white rider and a green badge with a white
+// check. A cluster is yellow with an ink count while none of its playgrounds are visited, blue
+// with a white one once some are, and green once all are. The green is the hue between the blue
+// and the yellow, and white on it is 4.9:1.
 const BRAND = '#1468d7';
 const ACCENT = '#fec601';
 const VISITED = '#17823b';
@@ -100,8 +100,9 @@ const SELECTED_SCALE = 1.35;
 
 /**
  * The layers, bottom to top. A single playground is a marker (src/map/markers.ts): a disc with
- * the spring rider, yellow, or blue with a green check badge once visited. A cluster is a blue
- * disc with its count, or green once all of its playgrounds are visited. Counts need the base map's glyphs.
+ * the spring rider, yellow, or blue with a green check badge once visited. A cluster is a disc
+ * with its count: yellow, blue once some of its playgrounds are visited, or green once all are.
+ * Counts need the base map's glyphs.
  */
 export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
   const { edge, contrast } = themeColours(theme);
@@ -111,6 +112,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
     ['to-number', ['get', 'visited']],
     ['to-number', ['get', 'point_count']],
   ];
+  const noneVisited: ExpressionSpecification = ['==', ['to-number', ['get', 'visited']], 0];
   const marker = (size: number | ExpressionSpecification) => ({
     'icon-image': ['case', visited, VISITED_MARKER, MARKER] as ExpressionSpecification,
     'icon-size': size,
@@ -126,7 +128,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       filter: ['has', 'point_count'],
       paint: {
         'circle-radius': ['step', ['get', 'point_count'], 17, 10, 20, 100, 24],
-        'circle-color': ['case', allVisited, VISITED, BRAND],
+        'circle-color': ['case', allVisited, VISITED, noneVisited, ACCENT, BRAND],
         'circle-stroke-width': 2,
         'circle-stroke-color': edge,
       },
@@ -145,7 +147,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
-      paint: { 'text-color': WHITE },
+      paint: { 'text-color': ['case', noneVisited, INK, WHITE] },
     });
   }
   layers.push(

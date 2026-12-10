@@ -66,13 +66,26 @@ describe('playgroundLayers', () => {
     expect(halo('dark')).toMatchObject({ 'circle-color': '#ffffff' });
   });
 
-  it('draws clusters blue, or green once all visited, edged with ink on the light map', () => {
-    const clusters = (theme: 'light' | 'dark') =>
-      playgroundLayers(theme, true).find((l) => l.id === 'playground-clusters')?.paint;
-    expect(clusters('light')).toMatchObject({
-      'circle-color': ['case', expect.anything(), '#17823b', '#1468d7'],
+  it('draws clusters yellow, blue once partly visited or green once all, edged with ink on the light map', () => {
+    const layer = (theme: 'light' | 'dark', id: string) =>
+      playgroundLayers(theme, true).find((l) => l.id === id)?.paint;
+    expect(layer('light', 'playground-clusters')).toMatchObject({
+      'circle-color': [
+        'case',
+        expect.anything(),
+        '#17823b',
+        expect.anything(),
+        '#fec601',
+        '#1468d7',
+      ],
       'circle-stroke-color': '#0f2a4d',
     });
-    expect(clusters('dark')).toMatchObject({ 'circle-stroke-color': '#121212' });
+    expect(layer('dark', 'playground-clusters')).toMatchObject({
+      'circle-stroke-color': '#121212',
+    });
+    // Ink on the yellow, white on the blue and green.
+    expect(layer('light', 'playground-cluster-counts')).toMatchObject({
+      'text-color': ['case', expect.anything(), '#0f2a4d', '#ffffff'],
+    });
   });
 });
