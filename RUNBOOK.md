@@ -4,7 +4,7 @@ How to operate Playgrounder 1.0. Sections for procedures that don't exist yet na
 
 ## Publish playground data
 
-Step 33 will run this automatically when a change to `data/` is merged to `main`. By hand:
+`.github/workflows/data.yml` does this when a push to `main` changes `data/` or the code in `tools/`, such as a merged PR. On other branches it only does a dry run. By hand:
 
 ```sh
 uv run pg build               # validates, then writes build/data/
@@ -60,7 +60,14 @@ Open a PR with the change to `data/` and close the issue from it. Once the data 
 
 ## Sync with OpenStreetMap
 
-On a new branch:
+`.github/workflows/osm-sync.yml` runs the sync every Monday at 03:17 UTC. When `data/` changes, it opens a PR from `bot/osm-sync`, or updates the open one, with the report as its description. The workflow's summary on the Actions tab shows the report too.
+
+- **Merge the PR** once the report looks right. `data.yml` then publishes the data. The PR doesn't start CI, but the sync writes nothing that fails `pg validate`.
+- **Each run starts `bot/osm-sync` again from `main`** and replaces the PR's commit, so don't add commits to the branch. To resolve the items to review, run the sync by hand as below, open a PR of your own, and close the bot's.
+- **A failed run** means Overpass was busy or nothing was written (see below). The workflow's summary has the report when there is one. Run the workflow again from the Actions tab, or wait for next week's run.
+- The workflow needs "Allow GitHub Actions to create and approve pull requests" on, in the repository's Settings, under Actions, General.
+
+By hand, on a new branch:
 
 ```sh
 uv run pg osm-sync --dry-run                       # asks Overpass, writes build/osm/report.md

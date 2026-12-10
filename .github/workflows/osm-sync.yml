@@ -1,0 +1,71 @@
+name: OSM sync
+
+# Brings the OSM playgrounds in data/ up to date with `pg osm-sync`, then opens a pull
+# request from bot/osm-sync, or updates the open one, with the report as its description.
+# RUNBOOK.md, "Sync with OpenStreetMap", has the details and how to run it by hand.
+on:
+  schedule:
+    # 03:17 UTC on Mondays. Scheduled runs use main.
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  # A change to the workflow or to pg osm-sync gets a dry run, which opens no pull request.
+  push:
+    branches: [main, rewrite]
+    paths:
+      - '.github/workflows/osm-sync.yml'
+      - 'tools/src/pgtools/osm.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: osm-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      # pg osm-sync writes nothing that fails pg validate. A pull request that GITHUB_TOKEN
+      # opens starts no CI, so this is the check the data gets.
+      - name: pg osm-sync
+        env:
+          DRY_RUN: ${{ github.event_name == 'push' }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          uv run pg osm-sync "${args[@]}"
+      - name: Add the report to the summary
+        if: always()
+        run: |
+          if [ -f build/osm/report.md ]; then cat build/osm/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+      # Each run starts bot/osm-sync again from main, so commits added to it by hand are lost.
+      - name: Open or update the pull request
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/; then
+            echo "data/ is up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c bot/osm-sync
+          git commit -m "OSM sync $(date -u +%F)" -- data/
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" bot/osm-sync
+          if [ "$(gh pr view bot/osm-sync --json state -q .state 2>/dev/null)" = OPEN ]; then
+            gh pr edit bot/osm-sync --body-file build/osm/report.md
+          else
+            gh pr create --base main --head bot/osm-sync --title 'OSM sync' \
+              --body-file build/osm/report.md
+          fi
