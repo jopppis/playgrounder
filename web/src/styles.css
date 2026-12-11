@@ -817,6 +817,17 @@ main {
   font-size: 0.875rem;
 }
 
+/* The user's rating in a list, coloured as the details' stars. */
+.result-stars {
+  display: inline-flex;
+  vertical-align: -2px;
+  color: var(--accent-edge);
+}
+
+.result-stars svg[fill="currentColor"] {
+  fill: var(--accent);
+}
+
 /* The buttons to the previous and next page of a list. */
 .pager {
   display: flex;

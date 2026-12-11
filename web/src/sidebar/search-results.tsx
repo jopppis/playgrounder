@@ -1,8 +1,11 @@
 import { computed, signal } from '@preact/signals';
+import { Star } from 'lucide';
 import { useMemo } from 'preact/hooks';
 import type { Playground, PlaygroundData } from '../data';
 import { t } from '../i18n';
-import { filters, goTo, type MapTarget, mapCentre, playgrounds, visitedIds } from '../state';
+import { Icon } from '../icon';
+import { filters, goTo, type MapTarget, mapCentre, playgrounds, visits } from '../state';
+import { isVisited } from '../store/visits';
 import { setFilters } from './filter-section';
 import { withSearchedMunicipality } from './filters';
 import { buildIndex, search } from './search';
@@ -93,7 +96,7 @@ export function SearchResults({ data }: { data: PlaygroundData }) {
 
 /**
  * A playground in a list, which opens when chosen: its name, and below it its municipality,
- * then `more`, and whether the user has visited it.
+ * then `more`, whether the user has visited it, and their rating.
  */
 export function PlaygroundResult({
   playground,
@@ -105,8 +108,11 @@ export function PlaygroundResult({
   more?: string;
 }) {
   const { name, municipality } = playground.properties;
+  const visit = visits.value.get(playground.id);
+  const visited = isVisited(visit);
+  const rating = visited ? visit?.rating : undefined;
   const meta = [data.municipalities[municipality]?.fi, more];
-  if (visitedIds.value.has(playground.id)) meta.push(t('visited'));
+  if (visited) meta.push(t('visited'));
   return (
     <li>
       <button
@@ -115,7 +121,20 @@ export function PlaygroundResult({
         onClick={() => chooseResult({ playground: playground.id })}
       >
         <span class="result-name">{name ?? t('unnamed')}</span>
-        <span class="result-meta">{meta.filter(Boolean).join(' · ')}</span>
+        <span class="result-meta">
+          {meta.filter(Boolean).join(' · ')}
+          {rating !== undefined && (
+            <>
+              {' · '}
+              <span class="result-stars" role="img" aria-label={t('stars')(rating)}>
+                {/* Filled up to the rating, as in the details, so it shows without colour. */}
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Icon key={n} icon={Star} size={14} fill={n <= rating} />
+                ))}
+              </span>
+            </>
+          )}
+        </span>
       </button>
     </li>
   );
