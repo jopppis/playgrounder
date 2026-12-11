@@ -13,8 +13,14 @@ test('ratings are saved', async ({ page }) => {
   await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
   await expect(panel.getByRole('checkbox', { name: 'Vierailtu' })).toBeChecked();
 
-  // The "my rating at least 4" filter keeps it on the map and hides the other two.
   await panel.getByRole('button', { name: 'Sulje' }).click();
+
+  // The list shows the rating.
+  const list = await openPage(page, 'Lähimmät leikkipaikat');
+  const row = list.getByRole('button', { name: /^Leikkipaikka Siltalanpuisto/ });
+  await expect(row.getByRole('img', { name: '4 tähteä' })).toBeVisible();
+
+  // The "my rating at least 4" filter keeps it on the map and hides the other two.
   const side = await openPage(page, 'Kaikki suodattimet');
   const rating = side.getByRole('combobox', { name: 'Oma arvio' });
   await rating.selectOption({ label: '5 tähteä' });
