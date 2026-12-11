@@ -46,6 +46,27 @@ main {
   margin: 0;
 }
 
+/* iOS 26 and later draw a frosted blur below the status bar of a Home Screen app, over the
+   top of the page (WebKit bug 301994). A band of the page's colour takes the blur, so the
+   map's buttons and the sidebar's bar start below it and stay sharp. Only iOS draws the blur,
+   and only iOS knows -webkit-touch-callout. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --status-blur: 24px;
+    }
+
+    body {
+      box-sizing: border-box;
+      border-top: var(--status-blur) solid Canvas;
+    }
+
+    .sidebar {
+      top: var(--status-blur);
+    }
+  }
+}
+
 /* The map, with the details panel below it on a phone and beside it on a wide screen. */
 main {
   display: flex;
