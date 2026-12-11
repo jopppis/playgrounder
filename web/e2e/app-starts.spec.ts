@@ -124,6 +124,20 @@ test('a reload keeps the sidebar page, and Back returns home without moving the 
   await expect.poll(() => storedSetting(page, 'sidebarOpen')).toBe(true);
 });
 
+test('Escape goes back home from a page, and then closes the sidebar', async ({ page }) => {
+  await page.goto('/#12/60.2/24.9');
+  const filters = await openPage(page, 'Kaikki suodattimet');
+
+  await page.keyboard.press('Escape');
+  await expect(filters).toBeHidden();
+  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(sidebar(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Haku, suodattimet ja tilastot' })).toBeFocused();
+  await expect.poll(() => storedSetting(page, 'sidebarOpen')).toBe(false);
+});
+
 test('Back returns home from a page opened after the user entered a new URL', async ({ page }) => {
   await page.goto('/#12/60.2/24.9');
   await openSidebar(page);

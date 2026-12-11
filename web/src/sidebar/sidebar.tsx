@@ -81,15 +81,14 @@ export function Sidebar({ failed }: { failed: boolean }) {
     wasPage.current = page;
   }, [open, page]);
 
-  // Escape clears the search, goes back home from a page, or closes the sidebar where it
-  // covers the map. In a dialog, it closes only the dialog.
+  // Escape clears the search, goes back home from a page, or closes the sidebar from home. In
+  // a dialog, it closes only the dialog.
   const onKeyDown = (event: TargetedKeyboardEvent<HTMLElement>) => {
     const inDialog = event.target instanceof Element && event.target.closest('dialog');
     if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
     if (page === 'home' && query.value) query.value = '';
     else if (page !== 'home') goHome();
-    else if (!wide.value) closeSidebar();
-    else return;
+    else closeSidebar();
     event.preventDefault();
   };
 
