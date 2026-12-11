@@ -49,6 +49,10 @@ Uploads of the application or map data need [rclone](https://rclone.org/install/
 
 [RUNBOOK.md](RUNBOOK.md) covers operating the live site. [AGENTS.md](AGENTS.md) describes the architecture and the project rules.
 
+## Security
+
+Report security issues by email to leikkipuistokartta@vjoe.fi, not in a public issue. [SECURITY.md](SECURITY.md) has the details.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

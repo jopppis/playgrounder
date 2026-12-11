@@ -120,6 +120,8 @@ const fi = {
   sourceCode: 'Lähdekoodi GitHubissa',
   // The build's date, followed by its commit's hash.
   version: (day: string) => `Versio ${formatDate(day)},`,
+  // Followed by the address to send them to.
+  contact: 'Lähetä palautetta ja ilmoita tietoturvaongelmista sähköpostilla:',
   'credit.playgrounds': 'Leikkipaikat',
   'credit.osm': '© OpenStreetMapin tekijät',
   'credit.helsinki':
@@ -350,6 +352,7 @@ const en: Strings = {
   openSource: 'Leikkipuistokartta is open source, under the MIT licence.',
   sourceCode: 'Source code on GitHub',
   version: (day) => `Version ${formatDate(day)},`,
+  contact: 'Send feedback and report security issues by email:',
   'credit.playgrounds': 'Playgrounds',
   'credit.osm': '© OpenStreetMap contributors',
   'credit.helsinki':

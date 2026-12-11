@@ -60,7 +60,7 @@ test('the home page has the main filters, and clears them', async ({ page }) => 
   await expect.poll(() => storedSetting(page, 'filters')).toEqual({});
 });
 
-test('the about page links to the source code and its version, and credits the data', async ({
+test('the about page links to the source code, its version and the contact address, and credits the data', async ({
   page,
 }) => {
   await page.goto('/');
@@ -78,6 +78,10 @@ test('the about page links to the source code and its version, and credits the d
   await expect(about.getByRole('link', { name: commit.slice(0, 7) })).toHaveAttribute(
     'href',
     `https://github.com/jopppis/playgrounder/commit/${commit}`,
+  );
+  await expect(about.getByRole('link', { name: 'leikkipuistokartta@vjoe.fi' })).toHaveAttribute(
+    'href',
+    'mailto:leikkipuistokartta@vjoe.fi',
   );
   await expect(about.getByText('Tampere: Tampereen kaupunki')).toBeVisible();
   await expect(about.getByText('MapLibre GL JS, BSD-3-Clause')).toBeVisible();

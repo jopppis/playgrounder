@@ -1,6 +1,7 @@
 // The page about the app, in the sidebar: what it is, a link to the legend of the map's
-// symbols, its source code, and the credits and licences of the data and the libraries it uses
-// (docs/data.md, "Sources and licences").
+// symbols, its source code, where to send feedback and report security issues (SECURITY.md),
+// and the credits and licences of the data and the libraries it uses (docs/data.md, "Sources
+// and licences").
 
 import { ExternalLink } from 'lucide';
 import type { ComponentChildren } from 'preact';
@@ -9,6 +10,7 @@ import { Icon } from '../icon';
 import { NavRow } from './pages';
 
 const REPO = 'https://github.com/jopppis/playgrounder';
+const EMAIL = 'leikkipuistokartta@vjoe.fi';
 
 const LICENCES = {
   odbl: { name: 'ODbL 1.0', url: 'https://opendatacommons.org/licenses/odbl/1-0/' },
@@ -84,6 +86,9 @@ export function About() {
           <OutLink href={`${REPO}/commit/${version.commit}`}>{version.commit.slice(0, 7)}</OutLink>
         </p>
       )}
+      <p>
+        {t('contact')} <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+      </p>
 
       <dl class="credits">
         {DATA.map(({ title, credits }) => (
