@@ -53,7 +53,7 @@ main {
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
     :root {
-      --status-blur: 24px;
+      --status-blur: 16px;
     }
 
     body {
