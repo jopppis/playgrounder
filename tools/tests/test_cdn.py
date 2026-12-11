@@ -1,9 +1,20 @@
-from pgtools import cdn
+from pgtools import bunny, cdn
+
+
+def hostname(value: str, **fields) -> dict:
+    return {
+        "Value": value,
+        "IsSystemHostname": False,
+        "HasCertificate": True,
+        "ForceSSL": True,
+    } | fields
 
 
 def matching_zone() -> dict:
     rules = [rule.body(guid=f"guid-{i}") for i, rule in enumerate(cdn.RULES)]
-    return {**cdn.SETTINGS, "EdgeRules": rules}
+    hostnames = [hostname(bunny.CDN_HOSTNAME, IsSystemHostname=True, ForceSSL=False)]
+    hostnames += [hostname(host) for host in bunny.HOSTNAMES]
+    return {**cdn.SETTINGS, "Hostnames": hostnames, "EdgeRules": rules}
 
 
 def test_matching_zone_needs_no_changes():
@@ -50,3 +61,42 @@ def test_null_referrer_list_counts_as_empty():
     zone = {**matching_zone(), "AllowedReferrers": None}
 
     assert cdn.make_plan(zone).empty()
+
+
+def test_missing_hostname_is_added_with_a_certificate_and_https_forced():
+    zone = matching_zone()
+    zone["Hostnames"] = [h for h in zone["Hostnames"] if h["Value"] != bunny.HOSTNAME]
+
+    plan = cdn.make_plan(zone)
+
+    assert plan.hostnames == plan.certificates == plan.force_ssl == [bunny.HOSTNAME]
+
+
+def test_hostname_without_certificate_or_https_gets_them():
+    zone = matching_zone()
+    zone["Hostnames"][1] |= {"HasCertificate": False, "ForceSSL": False}
+
+    plan = cdn.make_plan(zone)
+
+    assert not plan.hostnames
+    assert plan.certificates == plan.force_ssl == [zone["Hostnames"][1]["Value"]]
+
+
+def test_unlisted_hostname_is_left_alone():
+    zone = matching_zone()
+    zone["Hostnames"].append(hostname("old.example.com", HasCertificate=False))
+
+    plan = cdn.make_plan(zone)
+
+    assert plan.empty()
+    assert plan.other_hostnames == ["old.example.com"]
+
+
+def test_redirected_hostnames_go_to_the_site_with_their_path():
+    (rule,) = [rule for rule in cdn.RULES if rule.action == cdn.REDIRECT]
+
+    assert rule.param1 == f"https://{bunny.HOSTNAME}{{{{path}}}}"
+    assert rule.param2 == "301"
+    assert rule.patterns == tuple(f"*://{host}/*" for host in bunny.REDIRECTED)
+    assert bunny.HOSTNAME not in bunny.REDIRECTED
+    assert set(bunny.REDIRECTED) <= set(bunny.HOSTNAMES)

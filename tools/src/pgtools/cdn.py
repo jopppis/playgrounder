@@ -1,12 +1,14 @@
-"""`pg cdn-config`: keep the pull zone's settings and edge rules as written here.
+"""`pg cdn-config`: keep the pull zone's hostnames, settings and edge rules as written here.
 
-Without `--apply` it only prints what differs. Edge rules whose description starts
-with `pg: ` belong to this command: it rewrites them to match and deletes the ones no
-longer listed. Other edge rules are left alone and listed.
+Without `--apply` it only prints what differs. Each hostname in `bunny.HOSTNAMES` is added
+with a free certificate and HTTPS forced. Hostnames not listed are left alone and listed.
+Edge rules whose description starts with `pg: ` belong to this command: it rewrites them
+to match and deletes the ones no longer listed. Other edge rules are left alone and listed.
 """
 
 import argparse
 import json
+import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,6 +58,7 @@ SETTINGS: dict[str, Any] = {
 }
 
 # bunny.net enum values (EdgeRuleV2Model in the API reference).
+REDIRECT = 1
 OVERRIDE_CACHE_TIME = 3
 SET_RESPONSE_HEADER = 5
 URL_TRIGGER = 0
@@ -100,6 +103,14 @@ class Rule:
 
 
 RULES = (
+    Rule(
+        f"{PREFIX}redirect to {bunny.HOSTNAME}",
+        REDIRECT,
+        # {{path}} is the request's path and query string. The browser keeps the #fragment.
+        f"https://{bunny.HOSTNAME}{{{{path}}}}",
+        "301",
+        tuple(f"*://{host}/*" for host in bunny.REDIRECTED),
+    ),
     Rule(
         f"{PREFIX}browsers keep hashed and dated files",
         SET_RESPONSE_HEADER,
@@ -146,17 +157,39 @@ def current_key(rule: dict[str, Any]) -> tuple:
 
 @dataclass
 class Plan:
+    hostnames: list[str] = field(default_factory=list)
+    certificates: list[str] = field(default_factory=list)
+    force_ssl: list[str] = field(default_factory=list)
+    other_hostnames: list[str] = field(default_factory=list)
     settings: dict[str, tuple[Any, Any]] = field(default_factory=dict)
     write: list[tuple[Rule, str | None]] = field(default_factory=list)
     delete: list[dict[str, Any]] = field(default_factory=list)
     unmanaged: list[dict[str, Any]] = field(default_factory=list)
 
     def empty(self) -> bool:
-        return not (self.settings or self.write or self.delete)
+        return not (
+            self.hostnames
+            or self.certificates
+            or self.force_ssl
+            or self.settings
+            or self.write
+            or self.delete
+        )
 
 
 def make_plan(zone: dict[str, Any]) -> Plan:
     plan = Plan()
+    have = {h["Value"]: h for h in zone.get("Hostnames") or () if not h.get("IsSystemHostname")}
+    for host in bunny.HOSTNAMES:
+        current = have.get(host) or {}
+        if not current:
+            plan.hostnames.append(host)
+        if not current.get("HasCertificate"):
+            plan.certificates.append(host)
+        if not current.get("ForceSSL"):
+            plan.force_ssl.append(host)
+    plan.other_hostnames = [host for host in have if host not in bunny.HOSTNAMES]
+
     for name, wanted in SETTINGS.items():
         have = zone.get(name)
         if have != wanted and not (have is None and wanted == []):
@@ -184,6 +217,14 @@ def make_plan(zone: dict[str, Any]) -> Plan:
 
 
 def show(plan: Plan) -> None:
+    for host in plan.hostnames:
+        print(f"hostname add: {host}")
+    for host in plan.certificates:
+        print(f"certificate: {host}")
+    for host in plan.force_ssl:
+        print(f"force HTTPS: {host}")
+    for host in plan.other_hostnames:
+        print(f"hostname left alone (not in bunny.HOSTNAMES): {host}")
     for name, (have, wanted) in plan.settings.items():
         print(f"setting {name}: {json.dumps(have)} -> {json.dumps(wanted)}")
     for rule, guid in plan.write:
@@ -196,6 +237,15 @@ def show(plan: Plan) -> None:
 
 def apply(plan: Plan) -> None:
     zone_path = f"/pullzone/{bunny.PULL_ZONE_ID}"
+    for host in plan.hostnames:
+        bunny.api("POST", f"{zone_path}/addHostname", {"Hostname": host})
+    for host in plan.certificates:
+        # The domain's DNS is on Bunny DNS, so the certificate can be validated through DNS,
+        # even before the hostname points at the pull zone.
+        query = urllib.parse.urlencode({"hostname": host, "useOnlyHttp01": "false"})
+        bunny.api("GET", f"/pullzone/loadFreeCertificate?{query}")
+    for host in plan.force_ssl:
+        bunny.api("POST", f"{zone_path}/setForceSSL", {"Hostname": host, "ForceSSL": True})
     if plan.settings:
         bunny.api("POST", zone_path, {name: wanted for name, (_, wanted) in plan.settings.items()})
     for rule, guid in plan.write:
