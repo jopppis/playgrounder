@@ -224,7 +224,7 @@ On 2026-12-08 the file was 1,120 KB, and Bunny served it brotli-compressed at 13
 
 ## Backup file
 
-The app exports a user's own data as `playgrounder-backup-YYYY-MM-DD.json` and imports it again (plan step 22). `pg import-legacy --backup` writes the same format from the owner's 0.x visits.
+The app exports a user's own data as `leikkipuistokartta-backup-YYYY-MM-DD.json` and imports it again (plan step 22). `pg import-legacy --backup` writes the same format from the owner's 0.x visits. The file name uses the site's name, and `format` uses the project's.
 
 ```json
 {
@@ -314,7 +314,7 @@ A playground has at most one edit, which holds all of the user's changes to it:
 
 ## Changes file
 
-The app exports the pending edits as `playgrounder-changes-YYYY-MM-DD.json`, the input of `pg apply-changes` (plan step 29). It is a GeoJSON FeatureCollection, so it opens in QGIS or geojson.io. The extension is `.json` because GitHub issues take `.json` attachments but not `.geojson` ones.
+The app exports the pending edits as `leikkipuistokartta-changes-YYYY-MM-DD.json`, the input of `pg apply-changes` (plan step 29). It is a GeoJSON FeatureCollection, so it opens in QGIS or geojson.io. The extension is `.json` because GitHub issues take `.json` attachments but not `.geojson` ones.
 
 Users send the file by attaching it to a new issue in the [GitHub repository](https://github.com/jopppis/playgrounder/issues). The app links to the issue form for changes files, `.github/ISSUE_TEMPLATE/changes.yml`, which says where to attach the file and labels the issue `changes`.
 

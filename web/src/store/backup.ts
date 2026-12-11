@@ -56,9 +56,9 @@ export function makeBackup(
   };
 }
 
-/** playgrounder-backup-2026-12-09.json */
+/** leikkipuistokartta-backup-2026-12-09.json. The name is the site's; FORMAT inside stays. */
 export function backupName(day: string): string {
-  return `${FORMAT}-${day}.json`;
+  return `leikkipuistokartta-backup-${day}.json`;
 }
 
 /**

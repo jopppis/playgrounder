@@ -260,11 +260,11 @@ export function makeChanges(
 }
 
 /**
- * playgrounder-changes-2026-12-09.json. The content is GeoJSON, but GitHub issues take .json
- * files and not .geojson ones.
+ * leikkipuistokartta-changes-2026-12-09.json. The name is the site's; CHANGES_FORMAT inside stays.
+ * The content is GeoJSON, but GitHub issues take .json files and not .geojson ones.
  */
 export function changesName(day: string): string {
-  return `${CHANGES_FORMAT}-${day}.json`;
+  return `leikkipuistokartta-changes-${day}.json`;
 }
 
 /** Users send their changes files as attachments to new issues in the app's repository. */

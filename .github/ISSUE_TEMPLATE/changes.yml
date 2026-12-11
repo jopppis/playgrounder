@@ -11,9 +11,9 @@ body:
     attributes:
       label: Tiedosto · File
       description: |
-        Liitä tähän viemäsi tiedosto, playgrounder-changes-VVVV-KK-PP.json: vedä se tähän kenttään tai valitse se kentän alareunasta.
+        Liitä tähän viemäsi tiedosto, leikkipuistokartta-changes-VVVV-KK-PP.json: vedä se tähän kenttään tai valitse se kentän alareunasta.
 
-        Attach the file you exported, playgrounder-changes-YYYY-MM-DD.json, here: drag it into this field, or choose it at the bottom of the field.
+        Attach the file you exported, leikkipuistokartta-changes-YYYY-MM-DD.json, here: drag it into this field, or choose it at the bottom of the field.
     validations:
       required: true
   - type: textarea

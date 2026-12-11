@@ -57,7 +57,7 @@ describe('makeBackup', () => {
   });
 
   it('names the file by day', () => {
-    expect(backupName('2026-12-09')).toBe('playgrounder-backup-2026-12-09.json');
+    expect(backupName('2026-12-09')).toBe('leikkipuistokartta-backup-2026-12-09.json');
   });
 });
 

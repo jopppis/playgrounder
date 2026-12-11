@@ -26,7 +26,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   const downloading = page.waitForEvent('download');
   await myData.getByRole('button', { name: 'Vie varmuuskopio' }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe(`playgrounder-backup-${today()}.json`);
+  expect(download.suggestedFilename()).toBe(`leikkipuistokartta-backup-${today()}.json`);
   const path = await download.path();
   expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({
     format: 'playgrounder-backup',

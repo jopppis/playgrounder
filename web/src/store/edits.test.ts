@@ -213,7 +213,7 @@ describe('pendingEdits and makeChanges', () => {
   });
 
   it('names the file by day', () => {
-    expect(changesName('2026-12-09')).toBe('playgrounder-changes-2026-12-09.json');
+    expect(changesName('2026-12-09')).toBe('leikkipuistokartta-changes-2026-12-09.json');
   });
 
   it('links to a new GitHub issue on the changes form, with its title', () => {

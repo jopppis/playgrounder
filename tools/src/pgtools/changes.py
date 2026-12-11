@@ -303,7 +303,7 @@ def register(subparsers) -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("file", type=Path, help="playgrounder-changes-YYYY-MM-DD.json")
+    parser.add_argument("file", type=Path, help="leikkipuistokartta-changes-YYYY-MM-DD.json")
     parser.add_argument("--dry-run", action="store_true", help="only print the changes")
     parser.add_argument(
         "--data", type=Path, default=schema.DATA, help="data folder (default: %(default)s)"

@@ -245,7 +245,7 @@ def data(tmp_path, municipalities):
 
 
 def run(data: Path, *features: dict, dry_run: bool = False) -> int:
-    path = data / "playgrounder-changes-2026-12-10.json"
+    path = data / "leikkipuistokartta-changes-2026-12-10.json"
     path.write_text(changes_file(*features), encoding="utf-8")
     args = type("Args", (), {"file": path, "data": data, "dry_run": dry_run})
     return changes.run(args)

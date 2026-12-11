@@ -52,7 +52,7 @@ test('a moved and an added playground are in the exported changes', async ({ pag
   const downloading = page.waitForEvent('download');
   await changes.getByRole('button', { name: 'Vie muutokset' }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe(`playgrounder-changes-${today()}.json`);
+  expect(download.suggestedFilename()).toBe(`leikkipuistokartta-changes-${today()}.json`);
   const file = JSON.parse(await readFile(await download.path(), 'utf8'));
   expect(file).toMatchObject({
     type: 'FeatureCollection',
