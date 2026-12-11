@@ -2,7 +2,7 @@
 
 A map of playgrounds in Finland, where people mark the ones they have visited. The Finnish name is Leikkipuistokartta.
 
-The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/1.0-plan.md` is its plan, and it records which steps are done. There is no staging site: each push to `main` that passes CI goes live.
+The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/1.0-plan.md` is its plan, and it records which steps are done. `docs/follow-ups.md` holds what's left of it. There is no staging site: each push to `main` that passes CI goes live.
 
 ## Architecture
 
