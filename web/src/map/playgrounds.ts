@@ -47,6 +47,11 @@ const SELECTED_SOURCE = 'playgrounds-selected';
  * Leaflet's zoom 13 in 0.x.
  */
 export const CLUSTER_MAX_ZOOM = 11;
+/**
+ * How close, in pixels, playgrounds are when they cluster: a marker's width, so only those whose
+ * markers would nearly touch.
+ */
+const CLUSTER_RADIUS = 40;
 /** How far in the map goes to show a playground. */
 export const PLAYGROUND_ZOOM = 15;
 /** How far from a tap, in pixels, a playground still counts as tapped. */
@@ -219,7 +224,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
     data: EMPTY,
     cluster: true,
     clusterMaxZoom: CLUSTER_MAX_ZOOM,
-    clusterRadius: 60,
+    clusterRadius: CLUSTER_RADIUS,
     // Each cluster's number of visited playgrounds.
     clusterProperties: { visited: ['+', ['case', ['to-boolean', ['get', 'visited']], 1, 0]] },
     attribution: ATTRIBUTION,
