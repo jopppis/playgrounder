@@ -24,7 +24,7 @@ MAX_OUTSIDE_M = 2000.0
 
 
 def _describe(row: Playground) -> str:
-    name = f' "{row.name}"' if row.name else ""
+    name = f" {schema.quote(row.name)}" if row.name else ""
     return f"id {row.id}{name}"
 
 
@@ -53,8 +53,9 @@ def check_playgrounds(rows: list[Playground], municipalities: list[Municipality]
         if r.status == "excluded" and r.source != "osm":
             problems.append(f"{where}: only an osm playground can be excluded")
         problems += [f"{where}: {p}" for p in _ref_problems(r)]
-        if r.name is not None and (not r.name.strip() or r.name != r.name.strip()):
-            problems.append(f"{where}: name {r.name!r} is blank or has surrounding spaces")
+        if r.name is not None and r.name != (tidy := schema.tidy_name(r.name)):
+            stored = schema.quote(tidy) if tidy else "no name"
+            problems.append(f"{where}: the name is not tidy; tidied, it would be {stored}")
         if unknown := sorted(set(r.manual_fields) - set(schema.MANUAL_FIELDS)):
             problems.append(f"{where}: unknown manual_fields {unknown}")
         if len(set(r.manual_fields)) != len(r.manual_fields):

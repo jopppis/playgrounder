@@ -9,6 +9,7 @@ import json
 import os
 import re
 import tempfile
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,16 +46,35 @@ COORDINATE_DECIMALS = 7
 # Playgrounds added in the browser get random IDs from here up (plan decision 6).
 BROWSER_ID_START = 1_000_000_000
 
+# The longest name, as in the app (NAME_MAX_LENGTH in web/src/store/edits.ts).
+NAME_MAX_LENGTH = 120
+# Control and format characters, such as terminal escape codes and text direction marks. They
+# don't show, but they change how the text around them shows, in a terminal or in the app.
+# Anyone can send a name in a changes file.
+HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs"})
+
 
 class DataError(ValueError):
     pass
 
 
 def tidy_name(name: str | None) -> str | None:
-    """A name as stored: runs of spaces collapsed and trimmed. A blank name means no name."""
+    """A name as stored: runs of spaces collapsed and trimmed, without control and format
+    characters, and cut to NAME_MAX_LENGTH. A blank name means no name."""
     if name is None:
         return None
-    return " ".join(name.split()) or None
+    words = ("".join(c for c in word if not _hidden(c)) for word in name.split())
+    return " ".join(word for word in words if word)[:NAME_MAX_LENGTH].rstrip() or None
+
+
+def _hidden(character: str) -> bool:
+    return unicodedata.category(character) in HIDDEN_CATEGORIES
+
+
+def quote(text: str) -> str:
+    """Text in double quotes, for a terminal. If any character doesn't print, such as an escape
+    code, every character outside ASCII is escaped."""
+    return json.dumps(text, ensure_ascii=not text.isprintable())
 
 
 @dataclass

@@ -8,6 +8,27 @@ from conftest import ESPOO, HELSINKI, playground
 from pgtools import dump, schema
 
 
+@pytest.mark.parametrize(
+    ("name", "tidied"),
+    [
+        ("  Leikkipuisto \t Tähti\n", "Leikkipuisto Tähti"),
+        ("   ", None),
+        (None, None),
+        # Escape codes, a text direction mark and a zero-width space go.
+        ("\x1b[1APuisto‮ A​", "[1APuisto A"),
+        ("A \x1b B", "A B"),
+        ("x" * 119 + " y", "x" * 119),
+    ],
+)
+def test_tidy_name(name, tidied):
+    assert schema.tidy_name(name) == tidied
+
+
+def test_quote_escapes_what_does_not_print():
+    assert schema.quote('Leikkipuisto "Tähti"') == '"Leikkipuisto \\"Tähti\\""'
+    assert schema.quote("Tähti‮") == '"T\\u00e4hti\\u202e"'
+
+
 def test_playgrounds_round_trip_sorted_and_rounded(tmp_path):
     path = tmp_path / "playgrounds.parquet"
     rows = [
