@@ -13,6 +13,7 @@ import {
 test('a backup brings visits and ratings back, and deleting the data removes them', async ({
   page,
 }) => {
+  // Siltalanpuisto, in Helsinki. The home page counts Helsinki's two playgrounds.
   await page.goto('/#p=3');
   const panel = details(page);
   await panel.getByRole('checkbox', { name: 'Vierailtu' }).check();
@@ -46,7 +47,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   // The reload kept the page.
   await expect(myData.getByRole('button', { name: 'Vie varmuuskopio' })).toBeHidden();
   await goHome(page);
-  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await expect(sidebar(page).getByText('0 / 2')).toBeVisible();
   await openPage(page, 'Omat tiedot');
 
   const choosing = page.waitForEvent('filechooser');
@@ -61,7 +62,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await expect(myData.getByText('Viimeisin varmuuskopio tehtiin tänään.')).toBeVisible();
   await expect.poll(() => storedVisit(page, 3)).toMatchObject({ rating: 4 });
   await goHome(page);
-  await expect(sidebar(page).getByText('1 / 3')).toBeVisible();
+  await expect(sidebar(page).getByText('1 / 2')).toBeVisible();
 
   await page.goto('/#p=3');
   await page.reload();
@@ -77,10 +78,10 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await expect(myData.getByText('Tiedot poistettiin.')).toBeVisible();
   await expect.poll(() => storedVisit(page, 3)).toBeNull();
   await goHome(page);
-  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await expect(sidebar(page).getByText('0 / 2')).toBeVisible();
   await expect(page).not.toHaveURL(/p=3/);
   await page.reload();
-  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await expect(sidebar(page).getByText('0 / 2')).toBeVisible();
   await openPage(page, 'Omat tiedot');
   await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeHidden();
 });

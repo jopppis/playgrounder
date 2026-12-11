@@ -1,5 +1,5 @@
-// The user's progress: visited playgrounds out of all, in Finland and per municipality, and
-// visits per year (plan step 21).
+// The user's progress: visited playgrounds out of all per municipality, and visits per year
+// (plan step 21).
 
 import type { Playground, PlaygroundData } from '../data';
 import { isVisited, type Visit } from '../store/visits';
@@ -10,24 +10,20 @@ export interface Progress {
   total: number;
 }
 
-/** Visited playgrounds out of all, in total and per municipality code. */
+/** Visited playgrounds out of all, per municipality code. */
 export function progress(
   playgrounds: readonly Playground[],
   visited: ReadonlySet<number>,
-): { all: Progress; byMunicipality: Map<string, Progress> } {
-  const all = { visited: 0, total: 0 };
+): Map<string, Progress> {
   const byMunicipality = new Map<string, Progress>();
   for (const playground of playgrounds) {
     const code = playground.properties.municipality;
     const place = byMunicipality.get(code) ?? { visited: 0, total: 0 };
     byMunicipality.set(code, place);
-    const seen = visited.has(playground.id) ? 1 : 0;
-    all.total += 1;
-    all.visited += seen;
     place.total += 1;
-    place.visited += seen;
+    place.visited += visited.has(playground.id) ? 1 : 0;
   }
-  return { all, byMunicipality };
+  return byMunicipality;
 }
 
 export interface YearStats {

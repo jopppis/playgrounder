@@ -66,7 +66,6 @@ const fi = {
   firstMatches: (n: number) => `Näytetään ${n} ensimmäistä.`,
   municipalityMatch: (n: number) => `Kunta, ${countFi(n)}`,
   visitedTitle: 'Vieraillut leikkipaikat',
-  finland: 'Koko Suomi',
   fraction,
   // Under the progress on the home page, while filters are on.
   onlyFiltered: 'Vain suodattimien mukaiset leikkipaikat.',
@@ -296,7 +295,6 @@ const en: Strings = {
   firstMatches: (n) => `Showing the first ${n}.`,
   municipalityMatch: (n) => `Municipality, ${countEn(n)}`,
   visitedTitle: 'Visited playgrounds',
-  finland: 'All of Finland',
   fraction,
   onlyFiltered: 'Only playgrounds that pass the filters.',
   countOnlyFiltered: 'Use the filters',

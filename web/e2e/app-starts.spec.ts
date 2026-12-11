@@ -8,8 +8,9 @@ test('app starts', async ({ page }) => {
   await expect(sidebar(page)).toBeHidden();
   await openSidebar(page);
   await expect(page.getByRole('heading', { name: 'Leikkipuistokartta' })).toBeVisible();
-  await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
-  await expect(sidebar(page).getByText('0 / 3')).toBeVisible();
+  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  // All of Finland has no progress. Only a municipality the map is zoomed in on has.
+  await expect(sidebar(page).getByRole('region', { name: 'Vieraillut leikkipaikat' })).toBeHidden();
 });
 
 test('the about page links to the legend, which explains the symbols on the map', async ({
@@ -27,7 +28,7 @@ test('the about page links to the legend, which explains the symbols on the map'
   await goHome(page);
   await expect(link).toBeFocused();
   await goHome(page);
-  await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
+  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
 });
 
 test('the home page has the main filters, and clears them', async ({ page }) => {
@@ -93,7 +94,7 @@ test('a reload keeps the sidebar page, and Back returns home without moving the 
   await expect(filters.getByText('Kartalla 3 leikkipaikkaa')).toBeVisible();
 
   await page.goBack();
-  await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
+  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
   await expect(filters).toBeHidden();
   await expect(page).toHaveURL(/#12\/60\.2\/24\.9$/);
   // Left open beside the map, the sidebar opens at the next start too.
@@ -109,7 +110,7 @@ test('Back returns home from a page opened after the user entered a new URL', as
   });
   const filters = await openPage(page, 'Kaikki suodattimet');
   await goHome(page);
-  await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
+  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
   await expect(filters).toBeHidden();
 });
 
@@ -119,14 +120,14 @@ test('the language changes and stays', async ({ page }) => {
   await sidebar(page).getByRole('button', { name: 'In English' }).click();
 
   const english = page.getByRole('complementary', { name: 'Search, filters and statistics' });
-  await expect(english.getByText('All of Finland')).toBeVisible();
+  await expect(english.getByRole('searchbox', { name: 'Search for a playground' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   // The new map's controls are in English too.
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await expect.poll(() => storedSetting(page, 'language')).toBe('en');
 
   await page.reload();
-  await expect(english.getByText('All of Finland')).toBeVisible();
+  await expect(english.getByRole('searchbox', { name: 'Search for a playground' })).toBeVisible();
   await english.getByRole('button', { name: 'Suomeksi' }).click();
-  await expect(sidebar(page).getByText('Koko Suomi')).toBeVisible();
+  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
 });
