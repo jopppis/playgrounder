@@ -10,6 +10,8 @@ docs/data.md describes the file. This applies each change to the master data:
   highest below 1,000,000,000, so a file written by hand can add a playground too.
 - Each change raises the playground's rev and sets updated_at. The fields its patch sets go
   into manual_fields, so OSM sync leaves them alone.
+- A name is tidied as every stored name is (schema.tidy_name), so it can't hold escape codes
+  that would change the lines the dry run prints.
 
 Nothing is written unless the result passes `pg validate`. --dry-run only prints the changes.
 The command exits with status 1 when it refused any change.
@@ -129,7 +131,8 @@ def _patch_value(key: str, value: Any, point: tuple[float, float], where: str) -
             raise ChangesError(f"{where}: the patch's geometry is not the feature's")
         return point
     if key == "name" and (value is None or isinstance(value, str)):
-        return value
+        # Anyone can send a file, and the dry run prints the name.
+        return schema.tidy_name(value)
     if key == "supervised" and (value is None or isinstance(value, bool)):
         return value
     if key not in schema.MANUAL_FIELDS:
@@ -231,7 +234,7 @@ def _changed(old: Playground, change: Change, now: datetime) -> Playground:
 
 
 def _describe(op: str, old: Playground | None, new: Playground) -> str:
-    name = f' "{new.name}"' if new.name else ""
+    name = f" {schema.quote(new.name)}" if new.name else ""
     if old is None:
         lines = [f"add {new.id}{name}"]
         lines += [f"    {f}: {_show(f, new)}" for f in schema.MANUAL_FIELDS if _set(f, new)]
@@ -255,7 +258,7 @@ def _show(field_name: str, row: Playground) -> str:
         return "none" if field_name != "supervised" else "unknown"
     if isinstance(value, bool):
         return "yes" if value else "no"
-    return json.dumps(value, ensure_ascii=False)
+    return schema.quote(value)
 
 
 def run(args: argparse.Namespace) -> int:

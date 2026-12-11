@@ -49,7 +49,10 @@ export interface Fields {
 /** Playgrounds added in the browser get ids from here up. */
 export const FIRST_ADDED_ID = 1_000_000_000;
 
-/** The longest name, counted as the name field's maxlength counts it. */
+/**
+ * The longest name, counted as the name field's maxlength counts it. pg cuts names to the same
+ * length (NAME_MAX_LENGTH in tools/src/pgtools/schema.py).
+ */
 export const NAME_MAX_LENGTH = 120;
 
 /** A random id for an added playground, from 1,000,000,000 to 9,999,999,999. */

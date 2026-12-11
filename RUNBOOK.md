@@ -16,7 +16,7 @@ uv run pg publish
 
 ## Deploy the web app
 
-CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. There is no staging site. The workflow builds the app in a step without secrets, then uploads it with `pg deploy-web --no-build`, so the packages' code never sees the storage password. To deploy without a push, open Actions → Deploy → Run workflow. There is no release step: each push to `main` that passes CI goes live.
+CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. There is no staging site. The workflow builds the app in a job without secrets, then a second job, in the `production` environment, uploads the build with `pg deploy-web --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy → Run workflow. There is no release step: each push to `main` that passes CI goes live.
 
 The about page shows the version: the date and short hash of the commit the build was made from, linked to the commit on GitHub. The build writes it into `index.html` (`web/vite.config.ts`). A build with uncommitted changes shows the commit they were made on.
 

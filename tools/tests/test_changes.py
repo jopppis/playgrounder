@@ -199,6 +199,19 @@ def test_the_changes_are_described_field_by_field():
     ]
 
 
+def test_names_are_tidied_as_every_stored_name():
+    read = changes.read_changes(
+        changes_file(
+            # An escape code and a text direction mark, which don't show.
+            feature(1, "update", 1, {"name": " Puisto\x1b[2K‮  A\n"}),
+            feature(2, "update", 1, {"name": "​ "}),
+            feature(3, "update", 1, {"name": "x" * 200}),
+        )
+    )
+
+    assert [c.patch["name"] for c in read] == ["Puisto[2K A", None, "x" * 120]
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [
@@ -272,6 +285,19 @@ def test_a_dry_run_writes_nothing(data, capsys):
     assert (data / schema.PLAYGROUNDS).read_bytes() == before
 
 
+def test_a_name_cant_change_the_lines_the_dry_run_prints(data, capsys):
+    # Escape codes that move up a line and erase it, then a line break and a made-up change.
+    name = 'Puisto\x1b[1A\x1b[2K\nupdate 5 "Fake": rev 1 -> 2'
+
+    run(data, feature(2, "update", 1, {"name": name}), dry_run=True)
+
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert out.splitlines()[0] == (
+        'update 2 "Puisto[1A[2K update 5 \\"Fake\\": rev 1 -> 2": rev 1 -> 2'
+    )
+
+
 def test_run_applies_the_rest_and_fails_when_a_change_conflicts(data, capsys):
     status = run(
         data,
@@ -288,18 +314,13 @@ def test_run_applies_the_rest_and_fails_when_a_change_conflicts(data, capsys):
 def test_run_writes_nothing_when_the_result_is_invalid(data, capsys):
     before = (data / schema.PLAYGROUNDS).read_bytes()
 
-    # Moved into Sweden, and a name with a space at the end.
-    status = run(
-        data,
-        feature(1, "update", 2, {"geometry": (18.07, 59.33)}),
-        feature(2, "update", 1, {"name": "B "}),
-    )
+    # Moved into Sweden.
+    status = run(data, feature(1, "update", 2, {"geometry": (18.07, 59.33)}))
 
     out = capsys.readouterr().out
     assert status == 1
     assert "would not pass pg validate, so nothing was written" in out
     assert "outside Finland's bounding box" in out
-    assert "blank or has surrounding spaces" in out
     assert (data / schema.PLAYGROUNDS).read_bytes() == before
 
 

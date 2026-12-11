@@ -66,12 +66,24 @@ def test_source_ref_must_fit_the_source(municipalities):
     assert len([p for p in found if "source_ref" in p]) == 4
 
 
-def test_names_must_not_be_blank_or_padded(municipalities):
-    found = problems(
-        [playground(1, name=" Puisto"), playground(2, lat=60.2, name="")], municipalities
-    )
+def test_names_must_be_tidy(municipalities):
+    rows = [
+        playground(1, name=" Puisto"),
+        playground(2, lat=60.18, name=""),
+        playground(3, lat=60.19, name="Puisto  A"),
+        playground(4, lat=60.20, name="Puisto\x1b[2K"),
+        playground(5, lat=60.21, name="x" * 121),
+    ]
 
-    assert len(found) == 2
+    found = problems(rows, municipalities)
+
+    assert found[:2] == [
+        'id 1 " Puisto": the name is not tidy; tidied, it would be "Puisto"',
+        "id 2: the name is not tidy; tidied, it would be no name",
+    ]
+    assert len(found) == 5
+    # The escape code is printed escaped, so the terminal doesn't act on it.
+    assert found[3].startswith('id 4 "Puisto\\u001b[2K": ')
 
 
 def test_points_outside_finland(municipalities):

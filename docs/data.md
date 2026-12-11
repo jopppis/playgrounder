@@ -20,7 +20,7 @@ One row per playground, including deleted and excluded ones.
 | --------------- | ------------------------ | ----- |
 | `id`            | int64                    | Stable and never reused. See [IDs](#ids). |
 | `geometry`      | Point                    | Rounded to 7 decimals (about 1 cm). For an OSM area, its centroid. |
-| `name`          | string, nullable         | No surrounding spaces. Null when the playground has no name. |
+| `name`          | string, nullable         | Tidied by `schema.tidy_name`: single spaces and none around it, no control or format characters such as escape codes or text direction marks, and at most 120 characters, as in the app. Null when the playground has no name. |
 | `source`        | `osm`, `municipality` or `manual` | Where the playground came from. |
 | `source_ref`    | string, nullable         | The playground's ID in its source. See [Source references](#source-references). |
 | `supervised`    | bool, nullable           | Whether there is supervised play (*ohjattu leikkipuistotoiminta*). Null means unknown. |
