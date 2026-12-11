@@ -1,7 +1,7 @@
 name: Deploy
 
 # Deploys the web app with `pg deploy-web`. CI calls this once its web checks pass on a push
-# that changes web/: main deploys, and other branches get a dry run, which uploads nothing.
+# to main that changes web/.
 # RUNBOOK.md, "Deploy the web app", has the details and how to run it by hand.
 on:
   workflow_call:

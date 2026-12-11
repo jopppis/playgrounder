@@ -35,8 +35,8 @@ CDN_HOSTNAME = "playgrounder-web.b-cdn.net"
 # certificate and HTTPS forced, and redirects the ones in REDIRECTED to HOSTNAME.
 # next. was the staging address until the cutover (plan step 38).
 HOSTNAME = "leikkipuistokartta.fi"
-REDIRECTED = ("www.leikkipuistokartta.fi",)
-HOSTNAMES = (HOSTNAME, *REDIRECTED, "next.leikkipuistokartta.fi")
+REDIRECTED = ("www.leikkipuistokartta.fi", "next.leikkipuistokartta.fi")
+HOSTNAMES = (HOSTNAME, *REDIRECTED)
 
 # Files at least this big go through the S3 API, which uploads them in parts.
 S3_THRESHOLD = 100 * 1024 * 1024

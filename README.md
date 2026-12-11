@@ -2,7 +2,7 @@
 
 Leikkipuistokartta: a map of playgrounds in Finland, where you can mark the ones you have visited.
 
-This branch holds the 1.0 rewrite, and [docs/1.0-plan.md](docs/1.0-plan.md) is its plan. Production still runs the 0.x app from `main`.
+The site is https://leikkipuistokartta.fi. Version 1.0 replaced the 0.x app on 2026-12-11, and [docs/1.0-plan.md](docs/1.0-plan.md) is its plan.
 
 ## Layout
 
@@ -21,7 +21,7 @@ The web app needs Node 24:
 cd web
 npm ci
 npx playwright install chromium   # once, for the end-to-end tests
-npm run dev                       # dev server, with the data and base map from staging
+npm run dev                       # dev server, with the data and base map from the live site
 npm run verify                    # every check CI runs
 npm run format                    # fix formatting and import order
 ```

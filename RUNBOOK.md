@@ -4,7 +4,7 @@ How to operate Playgrounder 1.0. Sections for procedures that don't exist yet na
 
 ## Publish playground data
 
-`.github/workflows/data.yml` does this when a push to `main` changes `data/` or the code in `tools/`, such as a merged PR. On other branches it only does a dry run. By hand:
+`.github/workflows/data.yml` does this when a push to `main` changes `data/` or the code in `tools/`, such as a merged PR. By hand:
 
 ```sh
 uv run pg build               # validates, then writes build/data/
@@ -16,7 +16,7 @@ uv run pg publish
 
 ## Deploy the web app
 
-CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. A push to `rewrite` gets a dry run. To deploy without a push, open Actions → Deploy → Run workflow. There is no release step: each push to `main` that passes CI goes live.
+CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. There is no staging site. To deploy without a push, open Actions → Deploy → Run workflow. There is no release step: each push to `main` that passes CI goes live.
 
 The about page shows the version: the date and short hash of the commit the build was made from, linked to the commit on GitHub. The build writes it into `index.html` (`web/vite.config.ts`). A build with uncommitted changes shows the commit they were made on.
 
@@ -68,7 +68,7 @@ Open a PR with the change to `data/` and close the issue from it. Once the data 
 
 ### Steps
 
-1. Start a branch from `main`. Until the cutover (plan step 38), start it from `rewrite`.
+1. Start a branch from `main`.
 
    ```sh
    git switch main && git pull
@@ -101,7 +101,7 @@ Open a PR with the change to `data/` and close the issue from it. Once the data 
    git commit -m "OSM sync 2027-01-15" data/
    ```
 
-6. Open a PR with the report as its description. Once it's merged to `main`, `data.yml` publishes the data. Until the cutover, publish by hand from `rewrite` (see [Publish playground data](#publish-playground-data)).
+6. Open a PR with the report as its description. Once it's merged to `main`, `data.yml` publishes the data.
 
    ```sh
    gh pr create --base main --title "OSM sync 2027-01-15" --body-file build/osm/report.md
@@ -142,7 +142,7 @@ The command then exits with status 1 and says why. Where it got a response, the 
 
 ### Steps
 
-1. Start a branch from `main`, or use the OSM sync's. Until the cutover (plan step 38), start it from `rewrite`.
+1. Start a branch from `main`, or use the OSM sync's.
 
 2. Do a dry run. It reads the three datasets, writes `build/municipal/report.md` and keeps what it read as `build/municipal/units.json`. `data/` stays as it is.
 
@@ -185,7 +185,7 @@ Oulu's playgrounds are in layer `gis:leikkipaikat` of `https://e-kartta.ouka.fi/
 
 ## Refresh the base map
 
-The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. GitHub runs scheduled and manual workflows only from `main`, so both start at cutover (plan step 38). Until then, and after it too, a push that changes the workflow or `pg basemap` runs a dry run.
+The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. A push to `main` that changes the workflow or `pg basemap` runs a dry run.
 
 By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
 
@@ -203,14 +203,29 @@ It takes about 10 minutes, most of it downloading from Protomaps and uploading t
 
 ## CDN settings
 
-The pull zone's settings and edge rules are code in `tools/src/pgtools/cdn.py`. Change them there, not in the Bunny dashboard:
+The pull zone's hostnames, settings and edge rules are code in `tools/src/pgtools/cdn.py`, and the hostnames are listed in `tools/src/pgtools/bunny.py`. Change them there, not in the Bunny dashboard:
 
 ```sh
 uv run pg cdn-config          # show what differs
 uv run pg cdn-config --apply  # make the pull zone match
 ```
 
-Edge rules whose description starts with `pg: ` belong to the command: it rewrites them, and deletes the ones it no longer lists. It leaves other edge rules alone and lists them. Changes reach the edge servers within about a minute.
+- **Hostnames:** `leikkipuistokartta.fi` is the site. `www.leikkipuistokartta.fi` and `next.leikkipuistokartta.fi`, the staging address until the cutover, redirect to it with 301, keeping the path. The command adds a missing hostname, gets it a free certificate and forces HTTPS. The domain's DNS is on Bunny DNS, so the certificate is validated through DNS, and works before the hostname points at the pull zone. It leaves hostnames it doesn't list alone.
+- **Edge rules** whose description starts with `pg: ` belong to the command: it rewrites them, and deletes the ones it no longer lists. It leaves other edge rules alone and lists them.
+
+Changes reach the edge servers within about a minute, a new certificate within a few.
+
+### DNS
+
+The domain's DNS is in the Bunny dashboard, under DNS → `leikkipuistokartta.fi`. The scoped API key can't change it, so edit the records there:
+
+| Name | Type | Value |
+| ---- | ---- | ----- |
+| (the apex) | Pull Zone | `playgrounder-web` |
+| `www` | CNAME | `playgrounder-web.b-cdn.net` |
+| `next` | CNAME | `playgrounder-web.b-cdn.net` |
+
+Leave the other records, such as MX and TXT, as they are.
 
 ## Rotate keys
 

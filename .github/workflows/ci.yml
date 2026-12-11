@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, rewrite]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -73,13 +73,11 @@ jobs:
           path: web/playwright-report/
           retention-days: 7
 
-  # Deploys the app once the web checks pass: from main, and as a dry run from rewrite.
+  # Deploys the app once the web checks pass on a push to main.
   deploy:
     needs: [changes, web]
     if: github.event_name == 'push' && needs.changes.outputs.web == 'true'
     uses: ./.github/workflows/deploy.yml
-    with:
-      dry-run: ${{ github.ref != 'refs/heads/main' }}
     # Without it, the called job gets no secrets, not even those of its own environment.
     secrets: inherit
     permissions:

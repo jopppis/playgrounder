@@ -5,7 +5,7 @@ name: Data
 # RUNBOOK.md, "Publish playground data", has the details and how to run it by hand.
 on:
   push:
-    branches: [main, rewrite]
+    branches: [main]
     paths:
       - '.github/workflows/data.yml'
       - 'data/**'
@@ -33,7 +33,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
       - run: uv run pg build
-      # Only main publishes. Other branches get a dry run, which uploads nothing.
+      # Only main publishes. A manual run from another branch gets a dry run.
       - name: pg publish
         env:
           BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}

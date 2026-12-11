@@ -11,7 +11,7 @@ const BASEMAP: Basemap = {
   glyphs: '/basemap/028c18f713ba/fonts/{fontstack}/{range}.pbf',
   sprite: '/basemap/028c18f713ba/sprites/v4',
 };
-const ORIGIN = 'https://next.leikkipuistokartta.fi';
+const ORIGIN = 'https://leikkipuistokartta.fi';
 
 const OPTIONS = { theme: 'light', lang: 'fi', origin: ORIGIN, base: 'map' } as const;
 const style = buildStyle(BASEMAP, OPTIONS);

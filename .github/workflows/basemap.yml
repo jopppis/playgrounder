@@ -18,7 +18,7 @@ on:
         default: false
   # A change to the workflow or to pg basemap gets a dry run, which uploads nothing.
   push:
-    branches: [main, rewrite]
+    branches: [main]
     paths:
       - '.github/workflows/basemap.yml'
       - 'tools/src/pgtools/basemap.py'
