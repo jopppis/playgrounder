@@ -138,7 +138,7 @@ The command then exits with status 1 and says why. Where it got a response, the 
 
 ## Sync municipal data
 
-`pg municipal-sync` brings the playgrounds of Helsinki, Espoo, Vantaa, Kauniainen, Turku and Tampere up to date with the cities' open data. Run it by hand, at the same time as the OSM sync, every month or two. It takes a few seconds. Oulu's data isn't synced, because Oulu's WFS service doesn't answer (see below). `docs/data.md`, "Municipal data sync", has the rules it follows.
+`pg municipal-sync` brings the playgrounds of Helsinki, Espoo, Vantaa, Kauniainen, Turku and Tampere up to date with the cities' open data. Run it by hand, at the same time as the OSM sync, every month or two. It takes a few seconds. `docs/data.md`, "Municipal data sync", has the rules it follows.
 
 ### Steps
 
@@ -178,10 +178,6 @@ The command then exits with status 1 and says why.
 - **A dataset can't be read:** the message names the URL. Wait and run again. If a city has moved its service, find the new address on avoindata.suomi.fi and change it in `tools/src/pgtools/municipal.py`.
 - **Too many removals:** more than 5% of a dataset's active playgrounds would go. Check the "Gone from the dataset" list. If the changes are real, run again with `--allow-removals`.
 - **Invalid result:** as for the OSM sync.
-
-### Oulu
-
-Oulu's playgrounds are in layer `gis:leikkipaikat` of `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, which refused connections on 2026-12-11. Plan step 48 adds them. When the service answers again, add a reader for it to `DATASETS` in `tools/src/pgtools/municipal.py`. Its `Tunnus` is the ID, such as `564 PORKKANAKUJAN LEIKKIPAIKKA`, and 0.x made the name from it: `Porkkanakujan leikkipaikka`.
 
 ## Refresh the base map
 
