@@ -60,7 +60,7 @@ test('the home page has the main filters, and clears them', async ({ page }) => 
   await expect.poll(() => storedSetting(page, 'filters')).toEqual({});
 });
 
-test('the about page links to the source code, its version and the contact address, and credits the data', async ({
+test('the about page links to the source code, its version and the contact address', async ({
   page,
 }) => {
   await page.goto('/');
@@ -83,8 +83,27 @@ test('the about page links to the source code, its version and the contact addre
     'href',
     'mailto:leikkipuistokartta@vjoe.fi',
   );
-  await expect(about.getByText('Tampere: Tampereen kaupunki')).toBeVisible();
-  await expect(about.getByText('MapLibre GL JS, BSD-3-Clause')).toBeVisible();
+});
+
+test('the about page links to the sources and licences of the data and the libraries', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const about = await openPage(page, 'Tietoa Leikkipuistokartasta');
+  const link = about.getByRole('button', { name: 'Lähteet ja lisenssit' });
+  await link.click();
+  const licences = sidebar(page).getByRole('region', { name: 'Lähteet ja lisenssit' });
+  await expect(licences.getByText('Tampere: Tampereen kaupunki')).toBeVisible();
+  await expect(licences.getByRole('link', { name: 'ODbL 1.0' }).first()).toHaveAttribute(
+    'href',
+    'https://opendatacommons.org/licenses/odbl/1-0/',
+  );
+  await expect(licences.getByText('MapLibre GL JS, BSD-3-Clause')).toBeVisible();
+
+  // Back returns to the about page, at the row of the sources and licences.
+  await goHome(page);
+  await expect(link).toBeFocused();
+  await expect(about.getByText('Tampere: Tampereen kaupunki')).toBeHidden();
 });
 
 test('a reload keeps the sidebar page, and Back returns home without moving the map', async ({

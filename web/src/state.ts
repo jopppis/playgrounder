@@ -105,6 +105,7 @@ export type SidebarPage =
   | 'edits'
   | 'data'
   | 'legend'
+  | 'licences'
   | 'about';
 
 /** The page the sidebar shows. It stays while the sidebar is closed, and a reload keeps it. */

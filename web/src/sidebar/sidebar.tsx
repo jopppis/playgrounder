@@ -6,8 +6,9 @@
 //
 // The home page has the search, the user's progress, the main filters and a list of the other
 // pages: the playgrounds nearest to the map's centre, all filters, statistics, the user's
-// changes to the map, their data and the page about the app. The about page links to the legend of the map's symbols. A page opens in the
-// sidebar, and the back button or Escape returns to where it was opened.
+// changes to the map, their data and the page about the app. The about page links to the legend
+// of the map's symbols and to the sources and licences. A page opens in the sidebar, and the back
+// button or Escape returns to where it was opened.
 
 import { ArrowLeft, Menu, Search, X } from 'lucide';
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
@@ -39,6 +40,7 @@ import { FilterSection, HomeFilters } from './filter-section';
 import { isFiltered } from './filters';
 import { InstallReminder } from './install-hint';
 import { Legend } from './legend';
+import { Licences } from './licences';
 import { BackupReminder, MyDataSection } from './my-data';
 import { goHome } from './navigation';
 import { NearestSection } from './nearest-section';
@@ -176,6 +178,7 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
   const data = playgrounds.value;
   if (page === 'data') return <MyDataSection />;
   if (page === 'legend') return <Legend />;
+  if (page === 'licences') return <Licences />;
   if (page === 'about') return <About />;
   if (!data) return failed ? null : <p role="status">{t('loading')}</p>;
   if (page === 'nearest') return <NearestSection data={data} />;

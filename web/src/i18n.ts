@@ -122,6 +122,8 @@ const fi = {
   version: (day: string) => `Versio ${formatDate(day)},`,
   // Followed by the address to send them to.
   contact: 'Lähetä palautetta ja ilmoita tietoturvaongelmista sähköpostilla:',
+  // The credits and licences of the data and the libraries, a page the about page links to.
+  licencesTitle: 'Lähteet ja lisenssit',
   'credit.playgrounds': 'Leikkipaikat',
   'credit.osm': '© OpenStreetMapin tekijät',
   'credit.helsinki':
@@ -354,6 +356,7 @@ const en: Strings = {
   version: (day) => `Version ${formatDate(day)},`,
   contact: 'Send feedback and report security issues by email:',
   'credit.playgrounds': 'Playgrounds',
+  licencesTitle: 'Sources and licences',
   'credit.osm': '© OpenStreetMap contributors',
   'credit.helsinki':
     'Helsinki, Espoo, Vantaa and Kauniainen: Helsinki region service map, maintained by the City of Helsinki Executive Office',

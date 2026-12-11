@@ -1,5 +1,5 @@
 // The sidebar's pages besides home, and the row that opens one. The home page lists them in
-// rows, and the about page has the legend's row.
+// rows, and the about page has the rows of the legend and the licences.
 
 import {
   ChartColumn,
@@ -9,6 +9,7 @@ import {
   Info,
   List,
   MapPinPen,
+  Scale,
   Shapes,
   SlidersHorizontal,
 } from 'lucide';
@@ -29,6 +30,7 @@ export const PAGES: Record<
   data: { icon: HardDrive, title: () => t('myData') },
   about: { icon: Info, title: () => t('aboutTitle') },
   legend: { icon: Shapes, title: () => t('legendTitle') },
+  licences: { icon: Scale, title: () => t('licencesTitle') },
 };
 
 /**
