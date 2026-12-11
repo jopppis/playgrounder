@@ -15,7 +15,7 @@ The site is https://leikkipuistokartta.fi. Version 1.0 replaced the 0.x app on 2
 
 ## Develop
 
-The web app needs Node 24:
+The web app needs Node 26:
 
 ```sh
 cd web

@@ -29,7 +29,7 @@ This is the target. Check the plan for what exists so far.
 Run these before calling a change done:
 
 - web: `cd web && npm run verify`. It runs Biome, `tsc`, Vitest, the build, the size budget and Playwright. `npm run format` fixes formatting.
-  It needs Node 24 (`web/.node-version`).
+  It needs Node 26 (`web/.node-version`).
 - tools: `uv run ruff check && uv run ruff format --check && uv run pytest && uv run pg validate`, from the repo root. The uv project (`pyproject.toml`, `uv.lock`, `.venv`) is at the root, and the code is in `tools/`.
 
 CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and `tools/` changed. Once the web checks pass on `main`, it deploys the app (`deploy.yml`), and `data.yml` publishes changes to `data/`.
