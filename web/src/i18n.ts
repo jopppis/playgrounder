@@ -188,6 +188,7 @@ const fi = {
   'map.search': 'Hae Google Mapsista',
   'map.osm': 'Näytä OpenStreetMapissa',
 
+  editMode: 'Muokkaustila',
   edit: 'Muokkaa tietoja',
   move: 'Muuta sijaintia',
   addedHere: 'Lisäsit tämän leikkipaikan. Se näkyy vain tässä selaimessa.',
@@ -355,8 +356,8 @@ const en: Strings = {
   sourceCode: 'Source code on GitHub',
   version: (day) => `Version ${formatDate(day)},`,
   contact: 'Send feedback and report security issues by email:',
-  'credit.playgrounds': 'Playgrounds',
   licencesTitle: 'Sources and licences',
+  'credit.playgrounds': 'Playgrounds',
   'credit.osm': '© OpenStreetMap contributors',
   'credit.helsinki':
     'Helsinki, Espoo, Vantaa and Kauniainen: Helsinki region service map, maintained by the City of Helsinki Executive Office',
@@ -419,6 +420,7 @@ const en: Strings = {
   'map.search': 'Search Google Maps',
   'map.osm': 'Show in OpenStreetMap',
 
+  editMode: 'Edit mode',
   edit: 'Edit details',
   move: 'Change location',
   addedHere: 'You added this playground. It shows only in this browser.',

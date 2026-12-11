@@ -5,6 +5,7 @@
 // To place a playground, the user moves the map under a pin at its centre (src/app.tsx), by
 // dragging it, tapping it or with the keyboard.
 
+import { signal } from '@preact/signals';
 import { Move, Pencil } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -33,7 +34,16 @@ function pinned(): [number, number] | undefined {
   return view && [view.lon, view.lat];
 }
 
-/** Below a playground's details: whether the user has changed it, and the buttons to change it. */
+/**
+ * Whether the details show the buttons that change a playground. It starts off, so the details
+ * stay short for the many who only look, and stays as the user left it until a reload.
+ */
+const editMode = signal(false);
+
+/**
+ * Below a playground's details: whether the user has changed it, and the edit mode switch with
+ * the buttons to change it.
+ */
 export function EditActions({
   playground,
   onEdit,
@@ -64,22 +74,34 @@ export function EditActions({
           </ConfirmDialog>
         </div>
       )}
-      <div class="actions">
-        <button type="button" class="button" onClick={onEdit}>
-          <Icon icon={Pencil} size={18} />
-          {t('edit')}
-        </button>
-        <button
-          type="button"
-          class="button"
-          onClick={() => {
-            placing.value = 'move';
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={editMode.value}
+          onChange={(event) => {
+            editMode.value = event.currentTarget.checked;
           }}
-        >
-          <Icon icon={Move} size={18} />
-          {t('move')}
-        </button>
-      </div>
+        />
+        {t('editMode')}
+      </label>
+      {editMode.value && (
+        <div class="actions">
+          <button type="button" class="button" onClick={onEdit}>
+            <Icon icon={Pencil} size={18} />
+            {t('edit')}
+          </button>
+          <button
+            type="button"
+            class="button"
+            onClick={() => {
+              placing.value = 'move';
+            }}
+          >
+            <Icon icon={Move} size={18} />
+            {t('move')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

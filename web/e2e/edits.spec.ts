@@ -4,7 +4,11 @@ import { details, expect, openPage, storedEdit, test, today } from './fixtures.t
 test('a moved and an added playground are in the exported changes', async ({ page }) => {
   await page.goto('/#17/60.23195/24.778303&p=1');
   const panel = details(page);
-  await panel.getByRole('button', { name: 'Muuta sijaintia' }).click();
+  // The buttons that change a playground show only in edit mode.
+  const move = panel.getByRole('button', { name: 'Muuta sijaintia' });
+  await expect(move).toBeHidden();
+  await panel.getByRole('checkbox', { name: 'Muokkaustila' }).check();
+  await move.click();
   await expect(panel.getByText('Vedä tai napauta karttaa')).toBeVisible();
   // The map moves under the pin, as dragging it would. The tests never touch the map itself.
   await page.evaluate(
