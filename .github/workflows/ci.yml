@@ -80,6 +80,8 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       dry-run: ${{ github.ref != 'refs/heads/main' }}
+    # Without it, the called job gets no secrets, not even those of its own environment.
+    secrets: inherit
     permissions:
       contents: read
 
