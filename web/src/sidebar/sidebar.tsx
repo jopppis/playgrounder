@@ -280,13 +280,8 @@ function SearchField() {
   );
 }
 
-/**
- * The button on the map that opens the sidebar. While filters hide playgrounds, it says how
- * many show, so that a filter saved long ago doesn't go unnoticed.
- */
+/** The button on the map that opens the sidebar. */
 export function SidebarButton() {
-  const total = playgrounds.value?.features.length;
-  const filtered = total !== undefined && isFiltered(filters.value);
   return (
     <button
       type="button"
@@ -297,7 +292,6 @@ export function SidebarButton() {
     >
       <Icon icon={Menu} size={24} />
       <span class="visually-hidden">{t('sidebar')}</span>
-      {filtered && <span>{t('showing')(shown.value.length, total)}</span>}
     </button>
   );
 }

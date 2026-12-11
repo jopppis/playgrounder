@@ -167,12 +167,10 @@ summary,
 .sidebar-button {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
   /* The size of MapLibre's buttons, or taller with large text. */
   min-width: var(--control-size);
   min-height: var(--control-size);
-  /* The 24 px icon is in the middle of a square as wide as the map's other buttons, whether
-     or not the count follows it. */
+  /* The 24 px icon is in the middle of a square as wide as the map's other buttons. */
   padding: 0 calc((var(--control-size) - 24px) / 2);
   border: 0;
   cursor: pointer;
@@ -181,10 +179,6 @@ summary,
 /* MapLibre's icons are #333, and light grey in dark mode. */
 .sidebar-button svg {
   color: color-mix(in srgb, CanvasText 80%, Canvas);
-}
-
-.sidebar-button span:last-child:not(.visually-hidden) {
-  padding-right: 0.375rem;
 }
 
 .sidebar-button[hidden] {
