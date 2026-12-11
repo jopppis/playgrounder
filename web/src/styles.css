@@ -852,6 +852,11 @@ main {
   background: var(--accent);
 }
 
+/* Finland's progress stands out with a thicker bar. */
+.progress-list.main > :first-child progress {
+  height: 0.75rem;
+}
+
 /* The home page's list of the other pages, one row each, between rules. */
 .panel .nav {
   margin: 1.5rem calc(-1 * var(--pad-x)) 0;

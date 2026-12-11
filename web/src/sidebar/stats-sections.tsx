@@ -27,14 +27,15 @@ const statsVisits = computed(() => {
 /**
  * Visited out of the playgrounds on the map, which pass the filters, in the municipality at
  * the map's centre. It shows only when the map is zoomed in on a municipality where some
- * playgrounds pass the filters. All of Finland is too many playgrounds for anyone to visit.
+ * playgrounds pass the filters. All of Finland is only on the statistics page: nobody visits
+ * every playground there.
  */
 export function VisitedSection({ data }: { data: PlaygroundData }) {
   const view = mapView.value;
   const centre = view && ([view.lon, view.lat] as const);
   const here = centre && view.zoom >= MUNICIPALITY_ZOOM ? municipalityAt(data, centre) : undefined;
   const herePlace = here === undefined ? undefined : data.municipalities[here];
-  const hereProgress = here === undefined ? undefined : shownTotals.value.get(here);
+  const hereProgress = here === undefined ? undefined : shownTotals.value.byMunicipality.get(here);
   if (!herePlace || !hereProgress) return null;
 
   return (
@@ -65,9 +66,21 @@ export function StatsFilterToggle() {
   );
 }
 
+/** Visited out of all in Finland, at the top of the statistics. */
+export function FinlandSection() {
+  return (
+    <section aria-labelledby="finland-title">
+      <h2 id="finland-title">{t('visitedTitle')}</h2>
+      <ul class="progress-list main">
+        <ProgressItem label={t('finland')} progress={statsTotals.value.all} />
+      </ul>
+    </section>
+  );
+}
+
 /** The municipalities where the user has visited a playground, by name. */
 export function MunicipalitySection({ data }: { data: PlaygroundData }) {
-  const rows = [...statsTotals.value]
+  const rows = [...statsTotals.value.byMunicipality]
     .filter(([, p]) => p.visited > 0)
     .map(([code, p]) => ({ code, name: data.municipalities[code]?.fi ?? code, progress: p }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fi'));

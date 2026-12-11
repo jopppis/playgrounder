@@ -20,10 +20,13 @@ test('the progress counts the playgrounds on the map, and the statistics can', a
     '0 / 1',
   );
 
-  // The statistics count both of Helsinki's until the user applies the filters.
+  // The statistics count all three, in Finland too, until the user applies the filters.
   const stats = await openPage(page, 'Tilastot');
+  const finland = stats.getByRole('listitem').filter({ hasText: 'Koko Suomi' });
+  await expect(finland).toContainText('1 / 3');
   await expect(stats.getByRole('region', { name: 'Kunnittain' })).toContainText('1 / 2');
   await stats.getByRole('checkbox', { name: 'Käytä suodattimia' }).check();
+  await expect(finland).toContainText('0 / 2');
   await expect(stats.getByRole('region', { name: 'Kunnittain' })).toBeHidden();
   await expect(stats.getByRole('region', { name: 'Vuosittain' })).toBeHidden();
 });

@@ -9,8 +9,10 @@ import { byYear, municipalityAt, nearest, progress } from './stats';
 const data = parsePlaygrounds(fixture, 'fixture');
 
 describe('progress', () => {
-  it('counts visited playgrounds per municipality', () => {
-    expect(Object.fromEntries(progress(data.features, new Set([3, 99])))).toEqual({
+  it('counts visited playgrounds in total and per municipality', () => {
+    const { all, byMunicipality } = progress(data.features, new Set([3, 99]));
+    expect(all).toEqual({ visited: 1, total: 3 });
+    expect(Object.fromEntries(byMunicipality)).toEqual({
       '049': { visited: 0, total: 1 },
       '091': { visited: 1, total: 2 },
     });

@@ -44,6 +44,7 @@ import { goHome } from './navigation';
 import { NavRow, PAGES } from './pages';
 import { chooseResult, firstResult, query, SearchResults } from './search-results';
 import {
+  FinlandSection,
   MunicipalitySection,
   StatsFilterToggle,
   VisitedSection,
@@ -180,6 +181,7 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
   return (
     <>
       <StatsFilterToggle />
+      <FinlandSection />
       {visitedIds.value.size > 0 ? (
         <>
           <MunicipalitySection data={data} />
