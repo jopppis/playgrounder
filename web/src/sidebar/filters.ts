@@ -1,4 +1,4 @@
-// The map's filters (plan step 21). They hide playgrounds from the map and are saved in the
+// The map's filters. They hide playgrounds from the map and are saved in the
 // browser. Some look at the playground, others at the user's own visit.
 
 import type { Playground, Source } from '../data';

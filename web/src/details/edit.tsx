@@ -1,4 +1,4 @@
-// Changing a playground (plan step 23): its name and supervised state, its place on the map,
+// Changing a playground: its name and supervised state, its place on the map,
 // or deleting it. The changes show only in this browser until the user exports them
 // from the sidebar (src/sidebar/edits-section.tsx).
 //

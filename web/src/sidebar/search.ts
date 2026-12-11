@@ -1,4 +1,4 @@
-// Search by playground name and municipality, ignoring case and accents (plan step 21).
+// Search by playground name and municipality, ignoring case and accents.
 
 import type { Playground, PlaygroundData } from '../data';
 import { distance, type LonLat } from './geo';

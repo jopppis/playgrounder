@@ -390,7 +390,7 @@ function forget(connection: Promise<Database>): void {
 }
 
 /**
- * Asks the browser to keep the data when it runs short of space (plan decision 5). Asked with
+ * Asks the browser to keep the data when it runs short of space. Asked with
  * the first visit, edit or import, because browsers grant it to sites the user has done
  * something on.
  */

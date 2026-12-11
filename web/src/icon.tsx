@@ -1,4 +1,4 @@
-// Lucide icons (plan decision 4). The lucide package gives each icon as plain SVG elements,
+// Lucide icons. The lucide package gives each icon as plain SVG elements,
 // which this draws with Lucide's own attributes, but with a stroke of 3 units instead of 2. That
 // matches the weight of MapLibre's map controls, which look better beside them. Its Preact
 // package cost 2 KB more.

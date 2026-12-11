@@ -1,4 +1,4 @@
-// The browser database (plan decision 5). docs/data.md describes it.
+// The browser database. docs/data.md describes it.
 //
 // To change the schema, add a migration to the end of MIGRATIONS. Never edit one that has
 // shipped: browsers that ran it won't run it again.
@@ -26,7 +26,7 @@ export interface Settings {
   view?: View;
   /** The filters on the map. readFilters drops what this version doesn't know. */
   filters?: Filters;
-  /** When the user last exported a backup (plan step 22). */
+  /** When the user last exported a backup. */
   lastBackupAt?: string;
   /** The UI language the user chose. Without it, the browser's language. */
   language?: Lang;
@@ -57,7 +57,7 @@ export const MIGRATIONS: Migration[] = [
     db.createObjectStore('edits', { keyPath: 'id' }).createIndex('playgroundId', 'playgroundId');
     db.createObjectStore('settings');
   },
-  // Version 2: one edit per playground (plan step 23). Nothing stored edits in version 1.
+  // Version 2: one edit per playground. Nothing stored edits in version 1.
   (db) => {
     db.deleteObjectStore('edits');
     db.createObjectStore('edits', { keyPath: 'playgroundId' });

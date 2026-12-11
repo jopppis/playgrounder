@@ -1,6 +1,6 @@
 # Changes test cases
 
-Each file is one case for applying a changes file to the master data (`docs/data.md`). The app's overlay (`web/src/store/edits.test.ts`) and `pg apply-changes` (plan step 29) both run every case, so both are shown to give the same result.
+Each file is one case for applying a changes file to the master data (`docs/data.md`). The app's overlay (`web/src/store/edits.test.ts`) and `pg apply-changes` both run every case, so both are shown to give the same result.
 
 - `master`: master rows as GeoJSON features, with the columns as properties: `name`, `source`, `source_ref`, `supervised` and `rev`. Every row is active.
 - `changes`: a changes file, exactly as the app writes it.

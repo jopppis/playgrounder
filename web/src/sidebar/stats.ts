@@ -1,5 +1,5 @@
 // The user's progress: visited playgrounds out of all, in Finland and per municipality, and
-// visits per year (plan step 21).
+// visits per year.
 
 import type { Playground, PlaygroundData } from '../data';
 import { isVisited, type Visit } from '../store/visits';

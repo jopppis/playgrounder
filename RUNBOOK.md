@@ -1,6 +1,6 @@
 # Runbook
 
-How to operate Playgrounder 1.0. Sections for procedures that don't exist yet name the step in [docs/1.0-plan.md](docs/1.0-plan.md) that adds it.
+How to operate Playgrounder 1.0.
 
 ## Publish playground data
 

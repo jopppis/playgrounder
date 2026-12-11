@@ -33,7 +33,7 @@ S3_ENDPOINT = "https://se-s3.storage.bunnycdn.com"
 CDN_HOSTNAME = "playgrounder-web.b-cdn.net"
 # The site's address. `pg cdn-config` keeps every hostname here on the pull zone, with a
 # certificate and HTTPS forced, and redirects the ones in REDIRECTED to HOSTNAME.
-# next. was the staging address until the cutover (plan step 38).
+# next. was the staging address until 1.0 went live on 2026-12-11.
 HOSTNAME = "leikkipuistokartta.fi"
 REDIRECTED = ("www.leikkipuistokartta.fi", "next.leikkipuistokartta.fi")
 HOSTNAMES = (HOSTNAME, *REDIRECTED)

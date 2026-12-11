@@ -1,4 +1,4 @@
-// The sidebar: search, filters and the user's progress (plan step 21).
+// The sidebar: search, filters and the user's progress.
 //
 // On a wide screen it is a column beside the map, which the details panel takes over while a
 // playground is open. On a phone it covers the map, and choosing a playground in it shows the

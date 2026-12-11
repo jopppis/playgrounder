@@ -224,7 +224,7 @@ On 2026-12-08 the file was 1,120 KB, and Bunny served it brotli-compressed at 13
 
 ## Backup file
 
-The app exports a user's own data as `leikkipuistokartta-backup-YYYY-MM-DD.json` and imports it again (plan step 22). `pg import-legacy --backup` writes the same format from the owner's 0.x visits. The file name uses the site's name, and `format` uses the project's.
+The app exports a user's own data as `leikkipuistokartta-backup-YYYY-MM-DD.json` and imports it again. `pg import-legacy --backup` writes the same format from the owner's 0.x visits. The file name uses the site's name, and `format` uses the project's.
 
 ```json
 {
@@ -250,7 +250,7 @@ The app exports a user's own data as `leikkipuistokartta-backup-YYYY-MM-DD.json`
 - `dates` are the days of the visits in Finnish time, sorted, without repeats. A visit has at least one: the app removes the last day only with the visit.
 - `rating` (1–5) and `note` are left out when not set. The app trims the note and keeps it to 1,000 characters.
 - A removed visit stays as a tombstone, `{ "playgroundId": 9, "dates": [], "updatedAt": "…", "deleted": true }`, so a merge removes it from the other copy too.
-- `edits` holds the user's changes to the playgrounds, sorted by `playgroundId`, as described in [Edits](#edits). Files from before plan step 23 have it empty.
+- `edits` holds the user's changes to the playgrounds, sorted by `playgroundId`, as described in [Edits](#edits).
 - `settings` is empty. The filters, the base map, the map view and the language belong to the browser, and import leaves them as they are.
 - `version` goes up only for a change that older versions of the app can't read. The app refuses a file with a newer version and asks the user to reload the page.
 
@@ -283,7 +283,7 @@ The service worker (`web/sw/sw.ts`) keeps copies of public files in the browser'
 
 ## Edits
 
-The user can add, move, change and delete playgrounds in the app (plan step 23). The changes show only in that browser, which keeps them in the `edits` store and in backups, until the user exports them as a [changes file](#changes-file) and the maintainer merges it. `web/src/store/edits.ts` defines them.
+The user can add, move, change and delete playgrounds in the app. The changes show only in that browser, which keeps them in the `edits` store and in backups, until the user exports them as a [changes file](#changes-file) and the maintainer merges it. `web/src/store/edits.ts` defines them.
 
 A playground has at most one edit, which holds all of the user's changes to it:
 
@@ -314,7 +314,7 @@ A playground has at most one edit, which holds all of the user's changes to it:
 
 ## Changes file
 
-The app exports the pending edits as `leikkipuistokartta-changes-YYYY-MM-DD.json`, the input of `pg apply-changes` (plan step 29). It is a GeoJSON FeatureCollection, so it opens in QGIS or geojson.io. The extension is `.json` because GitHub issues take `.json` attachments but not `.geojson` ones.
+The app exports the pending edits as `leikkipuistokartta-changes-YYYY-MM-DD.json`, the input of `pg apply-changes`. It is a GeoJSON FeatureCollection, so it opens in QGIS or geojson.io. The extension is `.json` because GitHub issues take `.json` attachments but not `.geojson` ones.
 
 Users send the file by attaching it to a new issue in the [GitHub repository](https://github.com/jopppis/playgrounder/issues). The app links to the issue form for changes files, `.github/ISSUE_TEMPLATE/changes.yml`, which says where to attach the file and labels the issue `changes`.
 

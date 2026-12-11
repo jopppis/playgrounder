@@ -1,4 +1,4 @@
-// The base map style: two Protomaps archives layered in one style (plan decision 2).
+// The base map style: two Protomaps archives layered in one style.
 //
 // - Up to zoom 8, the world archive draws everything.
 // - From zoom 9, the Finland archive draws everything inside its region. The world archive

@@ -1,4 +1,4 @@
-// The service worker (plan step 24). The app opens offline, with the playgrounds it last had.
+// The service worker. The app opens offline, with the playgrounds it last had.
 //
 // - The page and /data/manifest.json come from the network while it answers, so an online
 //   visitor always gets the newest version. Offline they come from the cache.

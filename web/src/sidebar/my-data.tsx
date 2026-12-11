@@ -1,4 +1,4 @@
-// The user's own data (plan step 22): where it is kept, exporting a backup and importing one.
+// The user's own data: where it is kept, exporting a backup and importing one.
 // The data lives only in this browser, so a reminder shows at the top of the sidebar once
 // enough has changed since the last backup.
 

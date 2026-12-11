@@ -1,4 +1,4 @@
-// The playgrounds on the map: clusters, single playgrounds and the open one (plan decision 1).
+// The playgrounds on the map: clusters, single playgrounds and the open one.
 //
 // MapLibre clusters the playgrounds in its worker. Visits live only in the browser, so the
 // app marks each feature visited before handing the data over, and the clusters count them.

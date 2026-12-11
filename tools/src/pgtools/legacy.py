@@ -1,6 +1,6 @@
 """`pg import-legacy EXPORT`: build data/playgrounds.parquet from a 0.x export.
 
-EXPORT is the folder of CSV files from plan step 2. The 0.x database stored no source IDs,
+EXPORT is the folder of CSV files exported from 0.x. The 0.x database stored no source IDs,
 so each row's source_ref is recovered by matching its point with the raw files 0.x was
 built from, which git keeps at tag v0.27.0.
 
@@ -435,7 +435,7 @@ def run(args: argparse.Namespace) -> int:
     try:
         rows, pending = read_export(args.export)
         if pending:
-            # 1.0 has no changes file format yet (plan step 29) to carry them over in.
+            # The import doesn't carry pending proposals over.
             raise LegacyError(
                 f"{len(pending)} 0.x proposals are pending. Approve or reject them in 0.x,"
                 " then export again."

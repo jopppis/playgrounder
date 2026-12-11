@@ -69,7 +69,7 @@ OUT = schema.REPO / "build" / "osm"
 RESPONSE = "overpass.json"
 REPORT = "report.md"
 
-# Municipal data comes first in these cities (plan, open decision 2), so new OSM elements
+# Municipal data comes first in these cities, so new OSM elements
 # in them are skipped, as in 0.x.
 MUNICIPAL_DATA_CITIES = {
     "091": "Helsinki",

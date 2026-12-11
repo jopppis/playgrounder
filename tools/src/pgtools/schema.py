@@ -42,7 +42,7 @@ MUNICIPAL_REF = re.compile(rf"({'|'.join(MUNICIPAL_DATASETS)}):\S.*")
 # Stored coordinates are rounded to 7 decimals, about 1 cm.
 COORDINATE_DECIMALS = 7
 
-# Playgrounds added in the browser get random IDs from here up (plan decision 6).
+# Playgrounds added in the browser get random IDs from here up.
 BROWSER_ID_START = 1_000_000_000
 
 

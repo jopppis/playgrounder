@@ -1,4 +1,4 @@
-// The user's changes to the playgrounds (plan step 23): adding a playground, the list of
+// The user's changes to the playgrounds: adding a playground, the list of
 // changes, each of which can be discarded, and exporting them as a changes file. The user
 // attaches the file to a new GitHub issue, and the maintainer merges it with
 // `pg apply-changes`.

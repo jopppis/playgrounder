@@ -1,4 +1,4 @@
-// Changes to the playground data made in this browser (plan step 23): playgrounds the user
+// Changes to the playground data made in this browser: playgrounds the user
 // added, moved, changed or deleted. They show only here until the user exports them as a
 // changes file, which `pg apply-changes` merges into the master data. docs/data.md describes
 // the edits and the file.
@@ -46,7 +46,7 @@ export interface Fields {
   supervised?: boolean;
 }
 
-/** Playgrounds added in the browser get ids from here up (plan decision 6). */
+/** Playgrounds added in the browser get ids from here up. */
 export const FIRST_ADDED_ID = 1_000_000_000;
 
 /** The longest name, counted as the name field's maxlength counts it. */

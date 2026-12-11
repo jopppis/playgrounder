@@ -1,4 +1,4 @@
-// The hint to add the app to the Home Screen of an iPhone or iPad (plan step 24).
+// The hint to add the app to the Home Screen of an iPhone or iPad.
 //
 // There the browser deletes a site's data after a week without use, but an app on the Home
 // Screen counts its own days of use. That app doesn't share the browser's data, so a user who
