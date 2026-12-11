@@ -85,6 +85,18 @@ main {
   inset: 0;
 }
 
+/* Two quick taps on a control are two taps. Safari on iOS would otherwise zoom the page into
+   it, as the zoom buttons invite quick taps. Pinching still zooms the page. */
+a,
+button,
+input,
+label,
+select,
+summary,
+.maplibregl-ctrl {
+  touch-action: manipulation;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
