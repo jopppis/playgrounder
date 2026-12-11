@@ -181,7 +181,7 @@ The command then exits with status 1 and says why.
 
 ### Oulu
 
-Oulu's playgrounds are in layer `gis:leikkipaikat` of `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, which refused connections on 2026-12-11. When it answers again, add a reader for it to `DATASETS` in `tools/src/pgtools/municipal.py`. Its `Tunnus` is the ID, such as `564 PORKKANAKUJAN LEIKKIPAIKKA`, and 0.x made the name from it: `Porkkanakujan leikkipaikka`.
+Oulu's playgrounds are in layer `gis:leikkipaikat` of `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, which refused connections on 2026-12-11. Plan step 48 adds them. When the service answers again, add a reader for it to `DATASETS` in `tools/src/pgtools/municipal.py`. Its `Tunnus` is the ID, such as `564 PORKKANAKUJAN LEIKKIPAIKKA`, and 0.x made the name from it: `Porkkanakujan leikkipaikka`.
 
 ## Refresh the base map
 
