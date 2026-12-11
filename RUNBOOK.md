@@ -47,7 +47,7 @@ If nothing changed, the file comes out byte for byte the same and there is nothi
 
 ## Apply edits made in the browser
 
-Users export their edits as `playgrounder-changes-YYYY-MM-DD.json` and attach it to a GitHub issue (`docs/data.md` describes the file). Download the attachment, then on a new branch:
+Users export their edits as `playgrounder-changes-YYYY-MM-DD.json` and attach it to a GitHub issue, on the form for changes files (`docs/data.md` describes the file). The form labels the issue `changes`, so `gh issue list --label changes` lists the open ones. Download the attachment, then on a new branch:
 
 ```sh
 uv run pg apply-changes ~/Downloads/playgrounder-changes-2026-12-10.json --dry-run

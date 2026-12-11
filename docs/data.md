@@ -316,7 +316,7 @@ A playground has at most one edit, which holds all of the user's changes to it:
 
 The app exports the pending edits as `playgrounder-changes-YYYY-MM-DD.json`, the input of `pg apply-changes` (plan step 29). It is a GeoJSON FeatureCollection, so it opens in QGIS or geojson.io. The extension is `.json` because GitHub issues take `.json` attachments but not `.geojson` ones.
 
-Users send the file by attaching it to a new issue in the [GitHub repository](https://github.com/jopppis/playgrounder/issues). The app links to a new issue with its title and instructions filled in.
+Users send the file by attaching it to a new issue in the [GitHub repository](https://github.com/jopppis/playgrounder/issues). The app links to the issue form for changes files, `.github/ISSUE_TEMPLATE/changes.yml`, which says where to attach the file and labels the issue `changes`.
 
 ```json
 {

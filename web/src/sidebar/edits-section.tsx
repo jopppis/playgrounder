@@ -93,11 +93,7 @@ export function EditsSection() {
             </button>
           </div>
           <p class="external-link">
-            <a
-              href={newIssueUrl(t('issueTitle'), t('issueBody')(changesName(today())))}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a href={newIssueUrl(t('issueTitle'))} target="_blank" rel="noreferrer">
               {t('newIssue')}
               <Icon icon={ExternalLink} size={16} />
             </a>

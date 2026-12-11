@@ -40,14 +40,14 @@ test('a moved and an added playground are in the exported changes', async ({ pag
   await panel.getByRole('button', { name: 'Sulje' }).click();
   await expect(changes.getByRole('listitem')).toHaveCount(2);
 
-  // The file goes to a new GitHub issue, whose title and text the link fills in.
+  // The file goes to a new GitHub issue, on the form for changes files.
   const issue = new URL(
     (await changes.getByRole('link', { name: 'Tee ilmoitus GitHubissa' }).getAttribute('href')) ??
       '',
   );
   expect(issue.origin + issue.pathname).toBe('https://github.com/jopppis/playgrounder/issues/new');
+  expect(issue.searchParams.get('template')).toBe('changes.yml');
   expect(issue.searchParams.get('title')).toBe('Muutoksia leikkipaikkoihin');
-  expect(issue.searchParams.get('body')).toContain(`playgrounder-changes-${today()}.json`);
 
   const downloading = page.waitForEvent('download');
   await changes.getByRole('button', { name: 'Vie muutokset' }).click();

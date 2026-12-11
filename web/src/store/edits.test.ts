@@ -216,9 +216,9 @@ describe('pendingEdits and makeChanges', () => {
     expect(changesName('2026-12-09')).toBe('playgrounder-changes-2026-12-09.json');
   });
 
-  it('links to a new GitHub issue with its title and text filled in', () => {
-    expect(newIssueUrl('Muutoksia leikkipaikkoihin', 'Liitä tähän\n')).toBe(
-      'https://github.com/jopppis/playgrounder/issues/new?title=Muutoksia+leikkipaikkoihin&body=Liit%C3%A4+t%C3%A4h%C3%A4n%0A',
+  it('links to a new GitHub issue on the changes form, with its title', () => {
+    expect(newIssueUrl('Changes to playgrounds')).toBe(
+      'https://github.com/jopppis/playgrounder/issues/new?template=changes.yml&title=Changes+to+playgrounds',
     );
   });
 });

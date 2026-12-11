@@ -206,10 +206,8 @@ const fi = {
     'Jotta muutokset päivittyvät kartalle kaikille, vie ne tiedostoon ja liitä tiedosto uuteen ilmoitukseen (issue) Leikkipuistokartan GitHub-sivulla. Siihen tarvitset GitHub-tunnuksen.',
   exportChanges: 'Vie muutokset',
   newIssue: 'Tee ilmoitus GitHubissa',
-  // The new issue's title and text.
+  // The new issue's title.
   issueTitle: 'Muutoksia leikkipaikkoihin',
-  issueBody: (file: string) =>
-    `Liitä tähän viemäsi tiedosto ${file}: vedä se tähän kenttään tai valitse se kentän alareunasta.\n\nVoit myös kertoa muutoksista lisää.\n`,
   'change.add': 'Lisätty',
   'change.delete': 'Poistettu',
   // Muutettu: sijainti ja nimi
@@ -430,8 +428,6 @@ const en: Strings = {
   exportChanges: 'Export changes',
   newIssue: 'Open an issue on GitHub',
   issueTitle: 'Changes to playgrounds',
-  issueBody: (file) =>
-    `Attach the file you exported, ${file}, here: drag it into this field, or choose it at the bottom of the field.\n\nYou can also tell more about the changes.\n`,
   'change.add': 'Added',
   'change.delete': 'Deleted',
   'change.update': (fields) => `Changed: ${formatList(fields)}`,

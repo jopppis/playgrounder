@@ -270,7 +270,10 @@ export function changesName(day: string): string {
 /** Users send their changes files as attachments to new issues in the app's repository. */
 const NEW_ISSUE = 'https://github.com/jopppis/playgrounder/issues/new';
 
-/** A link to a new issue with this title and text filled in. */
-export function newIssueUrl(title: string, body: string): string {
-  return `${NEW_ISSUE}?${new URLSearchParams({ title, body })}`;
+/**
+ * A link to a new issue on the form for changes files, .github/ISSUE_TEMPLATE/changes.yml,
+ * with this title. The form sets the label and says where to attach the file.
+ */
+export function newIssueUrl(title: string): string {
+  return `${NEW_ISSUE}?${new URLSearchParams({ template: 'changes.yml', title })}`;
 }

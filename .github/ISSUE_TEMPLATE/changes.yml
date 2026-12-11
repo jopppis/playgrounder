@@ -1,0 +1,25 @@
+# The app's "Tee ilmoitus GitHubissa" link opens this form, with the title in the user's
+# language (web/src/store/edits.ts). RUNBOOK.md, "Apply edits made in the browser", says what
+# to do with the file.
+name: Muutoksia leikkipaikkoihin · Changes to playgrounds
+description: Lähetä Leikkipuistokartasta viemäsi muutokset. · Send the changes you exported from Leikkipuistokartta.
+title: Muutoksia leikkipaikkoihin
+labels: [changes]
+body:
+  - type: textarea
+    id: file
+    attributes:
+      label: Tiedosto · File
+      description: |
+        Liitä tähän viemäsi tiedosto, playgrounder-changes-VVVV-KK-PP.json: vedä se tähän kenttään tai valitse se kentän alareunasta.
+
+        Attach the file you exported, playgrounder-changes-YYYY-MM-DD.json, here: drag it into this field, or choose it at the bottom of the field.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Lisätietoja · More about the changes
+      description: Voit kertoa muutoksista lisää. · You can tell more about the changes.
+    validations:
+      required: false
