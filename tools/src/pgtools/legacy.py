@@ -52,7 +52,7 @@ class RawFile:
 
 
 RAW_FILES = (
-    RawFile("helsinki.gpkg", "municipality", "hel", "ID", "Name_fi"),
+    RawFile("helsinki.gpkg", "municipality", "hel", "PKS_ID", "Name_fi"),
     RawFile("turku.gpkg", "municipality", "tku", "Id", "Leikkipaikkanimi"),
     RawFile("tampere.json", "municipality", "tre", "ID", None),
     RawFile("oulu.gpkg", "municipality", "oulu", "Tunnus", None),

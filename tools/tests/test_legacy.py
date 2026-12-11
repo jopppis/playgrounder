@@ -292,7 +292,7 @@ def test_run_end_to_end(export, tmp_path, monkeypatch, capsys):
     raw = tmp_path / "raw"
     raw.mkdir()
     gpd.GeoDataFrame(
-        {"ID": [10, 11], "Name_fi": ["Leikkipuisto", "Perhetalo"]},
+        {"PKS_ID": [10, 11], "Name_fi": ["Leikkipuisto", "Perhetalo"]},
         geometry=[shapely.Point(24.94, 60.17)] * 2,
         crs=4326,
     ).to_file(raw / "helsinki.gpkg")
