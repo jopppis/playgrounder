@@ -5,8 +5,8 @@
 // map again. A button on the map opens it.
 //
 // The home page has the search, the user's progress, the main filters and a list of the other
-// pages: all filters, statistics, the user's changes to the map, their data and the page about
-// the app. The about page links to the legend of the map's symbols. A page opens in the
+// pages: the playgrounds nearest to the map's centre, all filters, statistics, the user's
+// changes to the map, their data and the page about the app. The about page links to the legend of the map's symbols. A page opens in the
 // sidebar, and the back button or Escape returns to where it was opened.
 
 import { ArrowLeft, Menu, Search, X } from 'lucide';
@@ -41,6 +41,7 @@ import { InstallReminder } from './install-hint';
 import { Legend } from './legend';
 import { BackupReminder, MyDataSection } from './my-data';
 import { goHome } from './navigation';
+import { NearestSection } from './nearest-section';
 import { NavRow, PAGES } from './pages';
 import { chooseResult, firstResult, query, SearchResults } from './search-results';
 import {
@@ -159,6 +160,7 @@ function Home({ failed }: { failed: boolean }) {
       <nav class="nav" aria-label={t('sidebar')}>
         <ul>
           {/* Only the user's data shows when the playgrounds failed to load. */}
+          {data && <NavRow page="nearest" />}
           {data && <NavRow page="filters" value={filtersValue()} />}
           {data && <NavRow page="stats" />}
           {data && <NavRow page="edits" value={editsValue()} />}
@@ -176,6 +178,7 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
   if (page === 'legend') return <Legend />;
   if (page === 'about') return <About />;
   if (!data) return failed ? null : <p role="status">{t('loading')}</p>;
+  if (page === 'nearest') return <NearestSection data={data} />;
   if (page === 'filters') return <FilterSection data={data} />;
   if (page === 'edits') return <EditsSection />;
   return (

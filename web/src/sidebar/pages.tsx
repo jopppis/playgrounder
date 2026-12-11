@@ -7,6 +7,7 @@ import {
   HardDrive,
   type IconNode,
   Info,
+  List,
   MapPinPen,
   Shapes,
   SlidersHorizontal,
@@ -21,6 +22,7 @@ export const PAGES: Record<
   Exclude<SidebarPage, 'home'>,
   { icon: IconNode; title: () => string }
 > = {
+  nearest: { icon: List, title: () => t('nearestTitle') },
   filters: { icon: SlidersHorizontal, title: () => t('allFilters') },
   stats: { icon: ChartColumn, title: () => t('stats') },
   edits: { icon: MapPinPen, title: () => t('editsTitle') },

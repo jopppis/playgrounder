@@ -1,8 +1,8 @@
 import { computed, signal } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
-import type { PlaygroundData } from '../data';
+import type { Playground, PlaygroundData } from '../data';
 import { t } from '../i18n';
-import { filters, goTo, type MapTarget, mapView, playgrounds, visitedIds } from '../state';
+import { filters, goTo, type MapTarget, mapCentre, playgrounds, visitedIds } from '../state';
 import { setFilters } from './filter-section';
 import { withSearchedMunicipality } from './filters';
 import { buildIndex, search } from './search';
@@ -21,9 +21,8 @@ const index = computed(() => {
 /** Nearest to the map's centre first, as it was when the query changed. */
 const results = computed(() => {
   const searchIndex = index.value;
-  const view = mapView.peek();
   if (!searchIndex) return undefined;
-  return search(searchIndex, query.value, view ? [view.lon, view.lat] : [25, 64], LIMIT);
+  return search(searchIndex, query.value, mapCentre.peek(), LIMIT);
 });
 
 /**
@@ -49,7 +48,6 @@ export function firstResult(): MapTarget | undefined {
 
 export function SearchResults({ data }: { data: PlaygroundData }) {
   const found = results.value;
-  const visited = visitedIds.value;
   const counts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const p of data.features) {
@@ -85,24 +83,40 @@ export function SearchResults({ data }: { data: PlaygroundData }) {
             )
           );
         })}
-        {found.playgrounds.map((playground) => {
-          const { name, municipality } = playground.properties;
-          const meta = [data.municipalities[municipality]?.fi];
-          if (visited.has(playground.id)) meta.push(t('visited'));
-          return (
-            <li key={playground.id}>
-              <button
-                type="button"
-                class="result"
-                onClick={() => chooseResult({ playground: playground.id })}
-              >
-                <span class="result-name">{name ?? t('unnamed')}</span>
-                <span class="result-meta">{meta.filter(Boolean).join(' · ')}</span>
-              </button>
-            </li>
-          );
-        })}
+        {found.playgrounds.map((playground) => (
+          <PlaygroundResult key={playground.id} playground={playground} data={data} />
+        ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * A playground in a list, which opens when chosen: its name, and below it its municipality,
+ * then `more`, and whether the user has visited it.
+ */
+export function PlaygroundResult({
+  playground,
+  data,
+  more,
+}: {
+  playground: Playground;
+  data: PlaygroundData;
+  more?: string;
+}) {
+  const { name, municipality } = playground.properties;
+  const meta = [data.municipalities[municipality]?.fi, more];
+  if (visitedIds.value.has(playground.id)) meta.push(t('visited'));
+  return (
+    <li>
+      <button
+        type="button"
+        class="result"
+        onClick={() => chooseResult({ playground: playground.id })}
+      >
+        <span class="result-name">{name ?? t('unnamed')}</span>
+        <span class="result-meta">{meta.filter(Boolean).join(' · ')}</span>
+      </button>
+    </li>
   );
 }

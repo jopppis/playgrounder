@@ -31,9 +31,24 @@ describe('onMap', () => {
   it('follows the language', () => {
     lang.value = 'en';
     expect(t('onMap')(6688, 6688)).toBe('6,688 playgrounds on the map');
+    expect(t('range')(1001, 1020, 6400)).toBe('1,001–1,020 of 6,400');
+    expect(t('distance')(1.24)).toBe('1.2 km');
     expect(t('onMap')(1, 1)).toBe('1 playground on the map');
     expect(formatDate('2026-06-03')).toBe('3 Jun 2026');
     lang.value = 'fi';
     expect(formatDate('2026-06-03')).toBe('3.6.2026');
+  });
+});
+
+describe('distance', () => {
+  it('gives metres to the nearest 10 below 1 km, and one decimal below 10 km', () => {
+    lang.value = 'fi';
+    const distance = t('distance');
+    expect(distance(0.004)).toBe('0 m');
+    expect(distance(0.347)).toBe('350 m');
+    expect(distance(0.996)).toBe('1,0 km');
+    expect(distance(1.24)).toBe('1,2 km');
+    expect(distance(15.4)).toBe('15 km');
+    expect(distance(1234.5).replace(/\s/g, ' ')).toBe('1 235 km');
   });
 });

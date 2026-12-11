@@ -5,6 +5,7 @@ import type { Playground, PlaygroundData } from './data';
 import type { View } from './hash';
 import type { Base } from './map/style';
 import { type Filters, filterPlaygrounds } from './sidebar/filters';
+import type { LonLat } from './sidebar/geo';
 import { applyEdits, type Edit } from './store/edits';
 import { isVisited, type Visit } from './store/visits';
 
@@ -68,6 +69,12 @@ export const shown = computed(() =>
 /** The map's centre and zoom, updated when the map stops moving. */
 export const mapView = signal<View | undefined>(undefined);
 
+/** The map's centre, or the middle of Finland before the map has started. */
+export const mapCentre = computed<LonLat>(() => {
+  const view = mapView.value;
+  return view ? [view.lon, view.lat] : [25, 64];
+});
+
 /** A playground, which then opens, or a municipality, whose playgrounds the map fits. */
 export type MapTarget = { playground: number } | { municipality: string };
 
@@ -90,7 +97,15 @@ WIDE?.addEventListener('change', (event) => {
 export const sidebarOpen = signal(false);
 
 /** The sidebar's pages. The home page has the search and the user's progress. */
-export type SidebarPage = 'home' | 'filters' | 'stats' | 'edits' | 'data' | 'legend' | 'about';
+export type SidebarPage =
+  | 'home'
+  | 'nearest'
+  | 'filters'
+  | 'stats'
+  | 'edits'
+  | 'data'
+  | 'legend'
+  | 'about';
 
 /** The page the sidebar shows. It stays while the sidebar is closed, and a reload keeps it. */
 export const sidebarPage = signal<SidebarPage>('home');

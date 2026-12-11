@@ -65,6 +65,16 @@ const fi = {
     n === 0 ? 'Ei osumia' : n === 1 ? '1 osuma' : `${formatNumber(n)} osumaa`,
   firstMatches: (n: number) => `Näytetään ${n} ensimmäistä.`,
   municipalityMatch: (n: number) => `Kunta, ${countFi(n)}`,
+  // The page that lists the playgrounds on the map, nearest to the map's centre first.
+  nearestTitle: 'Lähimmät leikkipaikat',
+  nearestText: 'Kartan keskikohtaa lähimmät ensin.',
+  noneShown: 'Suodattimet piilottavat kaikki leikkipaikat.',
+  // 21–40 / 6 400
+  range: (first: number, last: number, total: number) =>
+    `${formatNumber(first)}–${formatNumber(last)} / ${formatNumber(total)}`,
+  previousPage: 'Edelliset',
+  nextPage: 'Seuraavat',
+  distance: formatDistance,
   visitedTitle: 'Vieraillut leikkipaikat',
   finland: 'Koko Suomi',
   fraction,
@@ -293,6 +303,14 @@ const en: Strings = {
   matches: (n) => (n === 0 ? 'No matches' : n === 1 ? '1 match' : `${formatNumber(n)} matches`),
   firstMatches: (n) => `Showing the first ${n}.`,
   municipalityMatch: (n) => `Municipality, ${countEn(n)}`,
+  nearestTitle: 'Nearest playgrounds',
+  nearestText: 'Nearest to the map’s centre first.',
+  noneShown: 'The filters hide all playgrounds.',
+  range: (first, last, total) =>
+    `${formatNumber(first)}–${formatNumber(last)} of ${formatNumber(total)}`,
+  previousPage: 'Previous',
+  nextPage: 'Next',
+  distance: formatDistance,
   visitedTitle: 'Visited playgrounds',
   finland: 'All of Finland',
   fraction,
@@ -521,6 +539,19 @@ function daysAgo(days: number): string {
 
 function formatNumber(n: number): string {
   return n.toLocaleString(LOCALES[lang.value]);
+}
+
+/** 350 m below 1 km, to the nearest 10 m, then 1,0 km, and 15 km from 10 km. */
+function formatDistance(km: number): string {
+  const metres = Math.round(km * 100) * 10;
+  const [value, unit, digits] =
+    metres < 1000 ? [metres, 'meter', 0] : [km, 'kilometer', km < 10 ? 1 : 0];
+  return new Intl.NumberFormat(LOCALES[lang.value], {
+    style: 'unit',
+    unit,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 /** 23 / 6 688 */

@@ -804,14 +804,24 @@ main {
   cursor: pointer;
 }
 
-.result:hover {
-  background: var(--hover);
+/* Only with a mouse: on a phone, the row that comes under the finger would stay highlighted. */
+@media (hover: hover) {
+  .result:hover {
+    background: var(--hover);
+  }
 }
 
 .result-meta,
 .results [role="status"] {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* The buttons to the previous and next page of a list. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .panel .progress-list {
