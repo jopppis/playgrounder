@@ -14,6 +14,13 @@
       "automerge": true
     },
     {
+      "description": "Dev dependencies that run in npm run build: vite.config.ts loads Vite, the Preact preset and vitest/config. A bad release could change the app that deploys, so they're merged by hand with the dependencies.",
+      "matchPackageNames": ["vite", "@preact/preset-vite", "vitest"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dependencies",
+      "automerge": false
+    },
+    {
       "description": "What the app and pg run with. Merged by hand.",
       "matchDepTypes": ["dependencies", "project.dependencies"],
       "matchUpdateTypes": ["minor", "patch"],

@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
+    "@protomaps/basemaps": "^5.7.2",
     "idb": "^8.0.4",
     "lucide": "^1.89.0",
     "maplibre-gl": "^6.21.0",
@@ -30,7 +31,6 @@
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
-    "@protomaps/basemaps": "^5.7.2",
     "@types/node": "^24.19.4",
     "fake-indexeddb": "^6.2.9",
     "typescript": "^7.0.2",
