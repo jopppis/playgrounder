@@ -115,7 +115,7 @@ const fi = {
   'credit.helsinki':
     'Helsinki, Espoo, Vantaa ja Kauniainen: pääkaupunkiseudun palvelukartta, ylläpitäjä Helsingin kaupunginkanslia',
   'credit.tampere': 'Tampere: Tampereen kaupunki',
-  'credit.turku': 'Turku ja Kaarina: Turun kaupunki',
+  'credit.turku': 'Turku: Turun kaupunki',
   'credit.oulu': 'Oulu: Oulun kaupunki',
   'credit.boundaries': 'Kuntarajat',
   'credit.statFi': 'Tilastokeskus',
@@ -339,7 +339,7 @@ const en: Strings = {
   'credit.helsinki':
     'Helsinki, Espoo, Vantaa and Kauniainen: Helsinki region service map, maintained by the City of Helsinki Executive Office',
   'credit.tampere': 'Tampere: City of Tampere',
-  'credit.turku': 'Turku and Kaarina: City of Turku',
+  'credit.turku': 'Turku: City of Turku',
   'credit.oulu': 'Oulu: City of Oulu',
   'credit.boundaries': 'Municipal boundaries',
   'credit.statFi': 'Statistics Finland',

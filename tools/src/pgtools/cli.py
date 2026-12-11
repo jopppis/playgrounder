@@ -17,6 +17,7 @@ from pgtools import (
     deploy,
     dump,
     legacy,
+    municipal,
     municipalities,
     osm,
     publish,
@@ -36,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate.register(subparsers)
     changes.register(subparsers)
     osm.register(subparsers)
+    municipal.register(subparsers)
     legacy.register(subparsers)
     municipalities.register(subparsers)
     dump.register(subparsers)

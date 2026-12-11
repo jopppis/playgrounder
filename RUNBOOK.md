@@ -136,6 +136,53 @@ The command then exits with status 1 and says why. Where it got a response, the 
 | `--allow-removals` | writes even if more than 5% of the active OSM playgrounds would go |
 | `--data`, `--out` | other folders for the data and for the report and response |
 
+## Sync municipal data
+
+`pg municipal-sync` brings the playgrounds of Helsinki, Espoo, Vantaa, Kauniainen, Turku and Tampere up to date with the cities' open data. Run it by hand, at the same time as the OSM sync, every month or two. It takes a few seconds. Oulu's data isn't synced, because Oulu's WFS service doesn't answer (see below). `docs/data.md`, "Municipal data sync", has the rules it follows.
+
+### Steps
+
+1. Start a branch from `main`, or use the OSM sync's. Until the cutover (plan step 38), start it from `rewrite`.
+
+2. Do a dry run. It reads the three datasets, writes `build/municipal/report.md` and keeps what it read as `build/municipal/units.json`. `data/` stays as it is.
+
+   ```sh
+   uv run pg municipal-sync --dry-run
+   ```
+
+3. Read `build/municipal/report.md`. Helsinki region items link to the unit on palvelukartta.hel.fi. A unit that is gone has no page there, so search the city's website for the name.
+   - **To review:** a new unit within 30 m of another playground. Add it with `--add` if it's a separate playground, or keep it out for good with `--ignore`, as for the OSM sync.
+   - **Gone from the dataset:** these leave the map for good. A playground park the city closes, such as Leikkipuisto Unikko in 2026, goes too, even if its yard is still there. To keep one, add it back as a new playground in the app and apply the changes file ([Apply edits made in the browser](#apply-edits-made-in-the-browser)).
+   - **Moved:** the list starts with the longest moves. Check the long ones on the aerial view.
+   - **New IDs:** a record whose unit is gone, taken over by the one new unit near it. It keeps its ID, so visits to it stay.
+
+4. Write the result. `--from` reuses what the dry run read.
+
+   ```sh
+   uv run pg municipal-sync --from build/municipal/units.json --add hel:123 --ignore tre:456
+   ```
+
+5. Check the data, commit it, and open a PR with the report as its description, as in steps 5 and 6 of the OSM sync.
+
+   ```sh
+   uv run pg validate
+   git diff data/
+   git commit -m "Municipal data sync 2027-01-15" data/
+   gh pr create --base main --title "Municipal data sync 2027-01-15" --body-file build/municipal/report.md
+   ```
+
+### When nothing is written
+
+The command then exits with status 1 and says why.
+
+- **A dataset can't be read:** the message names the URL. Wait and run again. If a city has moved its service, find the new address on avoindata.suomi.fi and change it in `tools/src/pgtools/municipal.py`.
+- **Too many removals:** more than 5% of a dataset's active playgrounds would go. Check the "Gone from the dataset" list. If the changes are real, run again with `--allow-removals`.
+- **Invalid result:** as for the OSM sync.
+
+### Oulu
+
+Oulu's playgrounds are in layer `gis:leikkipaikat` of `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, which refused connections on 2026-12-11. When it answers again, add a reader for it to `DATASETS` in `tools/src/pgtools/municipal.py`. Its `Tunnus` is the ID, such as `564 PORKKANAKUJAN LEIKKIPAIKKA`, and 0.x made the name from it: `Porkkanakujan leikkipaikka`.
+
 ## Refresh the base map
 
 The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. GitHub runs scheduled and manual workflows only from `main`, so both start at cutover (plan step 38). Until then, and after it too, a push that changes the workflow or `pg basemap` runs a dry run.

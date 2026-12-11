@@ -104,6 +104,11 @@ class Element:
         tags = self.tags
         return schema.tidy_name(tags.get("name:fi")) or schema.tidy_name(tags.get("name"))
 
+    @property
+    def supervised(self) -> None:
+        """Unknown: OSM sync doesn't read supervised=*, which one element in Finland has."""
+        return None
+
 
 # Overpass
 
@@ -211,14 +216,14 @@ def sync(
         else:
             new.append(e)
     gone = [r for r in osm if r.source_ref not in by_ref]
-    remapped = _pairs(gone, [e for e in new if e.ref not in add | ignore])
+    remapped = mapped_again(gone, [e for e in new if e.ref not in add | ignore])
     new = [e for e in new if e.ref not in set(remapped.values())]
     outcome.unknown = sorted((add | ignore) - {e.ref for e in new})
 
     matched = [(r, by_ref[ref]) for r in osm if (ref := remapped.get(r.id, r.source_ref)) in by_ref]
     changed = {
         row.id: _update(row, element, gap, now, outcome)
-        for (row, element), gap in zip(matched, _gaps(matched), strict=True)
+        for (row, element), gap in zip(matched, distances(matched), strict=True)
     }
     vanished = [r for r in osm if r.id not in changed]
     for row, m in zip(vanished, _municipalities(vanished, municipalities), strict=True):
@@ -226,7 +231,10 @@ def sync(
         outcome.vanished.append(row)
         outcome.removed += row.active
         outcome.place[row.source_ref or ""] = m.name_fi
-    outcome.rows = _add([changed.get(r.id, r) for r in rows], new, now, add, ignore, outcome)
+    rows = [changed.get(r.id, r) for r in rows]
+    outcome.rows, outcome.added, outcome.review, outcome.ignored = add_new(
+        rows, new, now, add, ignore, "osm"
+    )
     return outcome
 
 
@@ -241,8 +249,9 @@ def _municipalities(
     return build.assign_municipalities(things, municipalities) if things else []
 
 
-def _gaps(pairs: list[tuple[Playground, Element]]) -> list[float]:
-    """The distance in metres between each record and its element."""
+def distances(pairs: list[tuple[Playground, Any]]) -> list[float]:
+    """The distance in metres between each record and its element, or anything else with
+    lon and lat."""
     if not pairs:
         return []
     records = geo.to_tm35([r.lon for r, _ in pairs], [r.lat for r, _ in pairs])
@@ -250,9 +259,10 @@ def _gaps(pairs: list[tuple[Playground, Element]]) -> list[float]:
     return shapely.distance(records, points).tolist()
 
 
-def _pairs(gone: list[Playground], new: list[Element]) -> dict[int, str]:
+def mapped_again(gone: list[Playground], new: list[Any]) -> dict[int, str]:
     """Records whose element is gone, each paired with the one new element within NEAR_M of
-    it and of no other such record: record ID to the element's source_ref."""
+    it and of no other such record: record ID to the element's source_ref. Elements are
+    anything with ref, lon and lat."""
     if not gone or not new:
         return {}
     records = geo.to_tm35([r.lon for r in gone], [r.lat for r in gone])
@@ -297,19 +307,28 @@ def _update(
     return new
 
 
-def _add(
+# A new element near a record: the element, the nearest record or added element, and metres.
+type Review = tuple[Any, Playground, float]
+
+
+def add_new(
     rows: list[Playground],
-    new: list[Element],
+    new: list[Any],
     now: datetime,
     add: set[str],
     ignore: set[str],
-    outcome: Outcome,
-) -> list[Playground]:
+    source: str,
+) -> tuple[list[Playground], list[Playground], list[Review], list[Playground]]:
     """The rows with the new elements added, except those within NEAR_M of a record or of
-    an element added before them, which go to review."""
+    an element added before them, which go to review. Elements are anything with ref, lon,
+    lat, name and supervised. Returns the rows, the added, the ones to review and the
+    ignored."""
     rows = list(rows)
+    added: dict[int, Playground] = {}
+    review: list[Review] = []
+    ignored: list[Playground] = []
     if not new:
-        return rows
+        return rows, [], review, ignored
     next_id = max((r.id for r in rows if r.id < schema.BROWSER_ID_START), default=0) + 1
     existing = geo.to_tm35([r.lon for r in rows], [r.lat for r in rows])
     tree = shapely.STRtree(existing)
@@ -317,7 +336,6 @@ def _add(
     earlier: dict[int, list[tuple[int, float]]] = {}
     for i, j, gap in geo.close_pairs(points, NEAR_M):
         earlier.setdefault(j, []).append((i, gap))
-    added: dict[int, Playground] = {}
     for k, element in enumerate(new):
         if element.ref not in add | ignore:
             near = [(gap, added[i].id, added[i]) for i, gap in earlier.get(k, []) if i in added]
@@ -325,26 +343,26 @@ def _add(
                 near.append((float(shapely.distance(points[k], existing[i])), rows[i].id, rows[i]))
             if near:
                 gap, _, record = min(near)
-                outcome.review.append((element, record, gap))
+                review.append((element, record, gap))
                 continue
         record = Playground(
             id=next_id,
             lon=element.lon,
             lat=element.lat,
             name=element.name,
-            source="osm",
+            source=source,
             source_ref=element.ref,
+            supervised=element.supervised,
             updated_at=now,
             status="deleted" if element.ref in ignore else "active",
         )
         next_id += 1
         rows.append(record)
         if element.ref in ignore:
-            outcome.ignored.append(record)
+            ignored.append(record)
         else:
-            outcome.added.append(record)
             added[k] = record
-    return sorted(rows, key=lambda r: r.id)
+    return sorted(rows, key=lambda r: r.id), list(added.values()), review, ignored
 
 
 def problems(
@@ -391,7 +409,7 @@ def summary(outcome: Outcome) -> list[str]:
     return lines
 
 
-def _link(ref: str | None) -> str:
+def link(ref: str | None) -> str:
     if ref is None:
         return "added by hand"
     if not ref.startswith("osm:"):
@@ -400,11 +418,11 @@ def _link(ref: str | None) -> str:
     return f"[{path}](https://www.openstreetmap.org/{path})"
 
 
-def _label(row: Playground) -> str:
+def label(row: Playground) -> str:
     return f'id {row.id} "{row.name}"' if row.name else f"id {row.id}, no name"
 
 
-def _section(title: str, lines: list[str], intro: str = "") -> list[str]:
+def section(title: str, lines: list[str], intro: str = "") -> list[str]:
     if not lines:
         return []
     shown = lines[:REPORT_LIMIT]
@@ -417,48 +435,46 @@ def report(outcome: Outcome, timestamp: str, problem: list[str]) -> str:
     o = outcome
 
     def where(row: Playground) -> str:
-        return f"{_link(row.source_ref)}, {o.place.get(row.source_ref or '', '?')}"
+        return f"{link(row.source_ref)}, {o.place.get(row.source_ref or '', '?')}"
 
     lines = ["# OSM sync", "", f"OpenStreetMap data from {timestamp}, through Overpass."]
     if problem:
         lines += ["", f"**Nothing was written.** {problem[0]}", *(f"- {p}" for p in problem[1:])]
     lines += ["", *(f"- {line}" for line in summary(o))]
-    lines += _section(
+    lines += section(
         "To review",
         [
-            f"- {_link(e.ref)} {_quote(e.name)}, {o.place[e.ref]}:"
-            f" {gap:.0f} m from {_label(r)}, {_link(r.source_ref)}"
+            f"- {link(e.ref)} {quote(e.name)}, {o.place[e.ref]}:"
+            f" {gap:.0f} m from {label(r)}, {link(r.source_ref)}"
             for e, r, gap in o.review
         ],
         "Each is within 30 m of another playground, so it may be the same one."
         " To add some anyway, run `pg osm-sync --add osm:way/123 osm:node/456`. To keep them"
         " out for good, use `--ignore` instead, which records them as tombstones.",
     )
-    lines += _section("Added", [f"- {_label(r)}, {where(r)}" for r in o.added])
-    lines += _section(
+    lines += section("Added", [f"- {label(r)}, {where(r)}" for r in o.added])
+    lines += section(
         "Mapped again",
         [
-            f"- {_label(new)}, {where(new)}: was {_link(old.source_ref)}, {gap:.0f} m away"
+            f"- {label(new)}, {where(new)}: was {link(old.source_ref)}, {gap:.0f} m away"
             for old, new, gap in o.remapped
         ],
         "The element is gone from OSM, and one new element is near it, so the record takes"
         " the new element and keeps its ID.",
     )
-    lines += _section(
+    lines += section(
         "Renamed",
         [
-            f"- id {new.id}, {where(new)}: {_quote(old.name)} → {_quote(new.name)}"
+            f"- id {new.id}, {where(new)}: {quote(old.name)} → {quote(new.name)}"
             for old, new in o.renamed
         ],
     )
-    lines += _section("Moved", [f"- {_label(r)}, {where(r)}: {gap:.0f} m" for r, gap in o.moved])
-    lines += _section(
-        "Left out now", [f"- {_label(r)}, {where(r)}: {why}" for r, why in o.excluded]
-    )
-    lines += _section("Back on the map", [f"- {_label(r)}, {where(r)}" for r in o.back])
-    lines += _section("Gone from OSM", [f"- {_label(r)}, {where(r)}" for r in o.vanished])
-    lines += _section("Ignored", [f"- {_label(r)}, {where(r)}" for r in o.ignored])
-    lines += _section(
+    lines += section("Moved", [f"- {label(r)}, {where(r)}: {gap:.0f} m" for r, gap in o.moved])
+    lines += section("Left out now", [f"- {label(r)}, {where(r)}: {why}" for r, why in o.excluded])
+    lines += section("Back on the map", [f"- {label(r)}, {where(r)}" for r in o.back])
+    lines += section("Gone from OSM", [f"- {label(r)}, {where(r)}" for r in o.vanished])
+    lines += section("Ignored", [f"- {label(r)}, {where(r)}" for r in o.ignored])
+    lines += section(
         "Not new elements",
         [f"- {ref}" for ref in o.unknown],
         "--add and --ignore name these, but none of them is a new element to review.",
@@ -466,7 +482,7 @@ def report(outcome: Outcome, timestamp: str, problem: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _quote(name: str | None) -> str:
+def quote(name: str | None) -> str:
     return f'"{name}"' if name else "no name"
 
 

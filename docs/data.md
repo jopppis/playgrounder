@@ -74,24 +74,46 @@ The map shows playgrounds anyone may use for free. An OSM playground is `exclude
 
 It writes `build/osm/report.md`, which lists the changes, and keeps the Overpass response as `build/osm/overpass.json`. `--from FILE` reads a saved response instead of asking Overpass again.
 
+### Municipal data sync
+
+`uv run pg municipal-sync` brings the `municipality` rows up to date with the cities' open data. In Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, the playgrounds come from the cities, and OSM sync skips new elements there. It reads each dataset whole:
+
+| dataset | where | notes |
+| ------- | ----- | ----- |
+| `hel` | The service register's REST API, `https://www.hel.fi/palvelukarttaws/rest/v4/unit/?ontologytree=<node>` | Node 68, *Leikkipuistot*, has two children: 69 for playgrounds with supervised play (*Ohjattu leikkipuistotoiminta*) and 70 for the others (*Leikkipaikat (ei ohjattua toimintaa)*). The unit's `name_fi`, `longitude` and `latitude`. The register places a staffed playground park at its building's address, often 50–200 m from the middle of the yard. |
+| `tku` | Turku's OGC API, collection `GIS:Leikkipaikat`, 100 features a page | `Leikkipaikkanimi` |
+| `tre` | Tampere's WFS, layer `locus:Leikkipaikat_t_RpaParkPart_Point_gsview`, in EPSG:3878 | The name is made from the park's name and code as 0.x made it: `837IHAISTENPUISTO 2582-005` gives `Ihaistenpuisto`. A playground whose `toimenpide` is *Uusi rakennettava leikkipaikka* isn't built yet, and isn't added. |
+| `oulu` | Not read. Its WFS service, `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, refused connections on 2026-12-11. | |
+
+For each dataset's rows:
+
+- **Found units:** a row whose `source_ref` names a unit takes the unit's name, its point if it moved 5 m or more, and in the `hel` data whether there is supervised play, unless `manual_fields` lists the field. A unit without a point leaves the row's point as it is. Tombstones stay as they are.
+- **Gone units:** a row whose unit is gone from the dataset becomes a tombstone, unless the city gave the playground a new ID. That shows as one new unit of the same dataset within 30 m of the row and of no other row whose unit is gone. The row then takes the new unit's `source_ref` and keeps its ID, so visits to it stay.
+- **New units** become `active` rows with new IDs, except:
+  - those outside the dataset's cities. Turku's dataset also has Kaarina's playgrounds, which come from OSM, as in 0.x;
+  - those not built yet, and those without a point;
+  - those within 30 m of a row of any status, or of a new unit added before them. These are listed for review. `--add REF` adds one anyway, and `--ignore REF` records it as a tombstone, so that it isn't listed again.
+- A row that changes gets `rev` one higher and the sync's time as `updated_at`.
+- **Nothing is written** if more than 5% of a dataset's active rows would go, because a broken response looks like that. `--allow-removals` lifts the limit. Nor is anything written if a dataset can't be read, is empty or lists a unit twice, or if the result fails `pg validate`.
+
+It writes `build/municipal/report.md`, which lists the changes, and keeps what it read as `build/municipal/units.json`. `--from FILE` reads that file instead of asking the cities again.
+
 ### Source references
 
 | source         | `source_ref`                     | example                     |
 | -------------- | -------------------------------- | --------------------------- |
 | `osm`          | `osm:<node, way or relation>/<id>` | `osm:way/131511488`       |
-| `municipality` | `<dataset>:<id in the dataset>`  | `hel:78680`                 |
+| `municipality` | `<dataset>:<id in the dataset>`  | `hel:20268`                 |
 | `manual`       | none                             |                             |
-
-The municipal datasets are frozen at what the 0.x app imported in 2025:
 
 | prefix | dataset | ID |
 | ------ | ------- | -- |
-| `hel`  | Helsinki region service map (*palvelukartta*): Helsinki, Espoo, Vantaa and Kauniainen | `ID` |
-| `tku`  | Turku and Kaarina playgrounds | `Id` |
-| `tre`  | Tampere playgrounds | `ID` |
+| `hel`  | Helsinki region service register (TPR), behind the service map palvelukartta.hel.fi: Helsinki, Espoo, Vantaa and Kauniainen | the unit's `id`. 0.x's copy came from a map layer with IDs of its own, and its `PKS_ID` is the unit's. |
+| `tku`  | Turku and Kaarina playgrounds (`GIS:Leikkipaikat`). Only Turku's are used. | `Id` |
+| `tre`  | Tampere playgrounds (`locus:Leikkipaikat_t_RpaParkPart_Point_gsview`) | `ID` |
 | `oulu` | Oulu playgrounds (`gis:leikkipaikat`) | `Tunnus`, which is unique in that dataset |
 
-The raw files are in git at tag `v0.27.0`, under `data/playgrounds/`.
+`pg municipal-sync` keeps `hel`, `tku` and `tre` up to date. `oulu` stays as 0.x imported it in 2025, because Oulu's WFS service doesn't answer (see below). 0.x's raw files are in git at tag `v0.27.0`, under `data/playgrounds/`.
 
 ### Rules
 
@@ -123,16 +145,16 @@ The file's metadata records the boundaries' year and source.
 | data | source | licence |
 | ---- | ------ | ------- |
 | OSM playgrounds | © OpenStreetMap contributors | ODbL 1.0 |
-| `hel` | Helsinki, Espoo, Vantaa and Kauniainen, service map | not yet confirmed |
-| `tku` | Turun kaupunki | not yet confirmed |
+| `hel` | Helsinki, Espoo, Vantaa and Kauniainen, service map; maintained by Helsingin kaupunginkanslia | CC BY 4.0 (avoindata.suomi.fi, "Pääkaupunkiseudun Palvelukartan rajapinnat", checked 2026-12-11) |
+| `tku` | Turun kaupunki | CC BY 4.0 (avoindata.suomi.fi, "Turun ja Kaarinan leikkipaikat", checked 2026-12-11) |
 | `tre` | Tampereen kaupunki | CC BY 4.0 (data.tampere.fi, checked 2026-12-08) |
-| `oulu` | Oulun kaupunki | not yet confirmed |
+| `oulu` | Oulun kaupunki | CC BY 4.0 (avoindata.suomi.fi, Oulu's datasets from the same WFS service, checked 2026-12-11) |
 | Municipal boundaries | Tilastokeskus (Statistics Finland) | CC BY 4.0 (Statistics Finland's terms for its open data, stat.fi, checked 2026-12-10) |
 | Base map | © OpenStreetMap contributors, through Protomaps' daily builds. Natural Earth at low zoom levels. | ODbL 1.0. Natural Earth is public domain. |
 | Base map fonts | Noto Sans, from protomaps/basemaps-assets | SIL Open Font License 1.1 (`fonts/OFL.txt` in `/basemap/<commit>/`) |
 | Base map icons | protomaps/basemaps-assets, derived from tangrams/icons | MIT |
 
-Finnish municipal open data is usually CC BY 4.0, which requires credit. The sidebar's about page credits all of these (`web/src/sidebar/about.tsx`). It gives CC BY 4.0 for `hel`, `tku` and `oulu`, as 0.x's credits did. Confirm those on their dataset pages, which refused automated requests on 2026-12-10.
+CC BY 4.0 requires credit, and none of the datasets asks for particular wording. The sidebar's about page credits all of these (`web/src/sidebar/about.tsx`). Oulu has no dataset page of its own for playgrounds. Its other datasets from the same WFS service, such as "Oulun kaupungin kalastusalueet", which 0.x's notes pointed to, are CC BY 4.0.
 
 ## Published files
 
