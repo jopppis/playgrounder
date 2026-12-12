@@ -1,5 +1,8 @@
 """`pg deploy-web`: build the web app and upload it (web/dist/) to the root of Bunny storage.
 
+With --staging it goes to the staging storage zone, which next.leikkipuistokartta.fi
+serves with production's data and base map. Otherwise it goes to production.
+
 1. Builds the app with `npm run build` in web/, unless --no-build is given. So the upload is
    always the app as the repo holds it now, uncommitted changes too.
 2. Uploads the files in assets/ that storage doesn't hold yet. Their names carry a hash of
@@ -36,7 +39,7 @@ def build() -> bool:
     try:
         result = subprocess.run(["npm", "run", "build"], cwd=WEB, check=False)
     except FileNotFoundError:
-        print("pg deploy-web: npm is missing; install Node 24 (web/.node-version)")
+        print("pg deploy-web: npm is missing; install Node 26 (web/.node-version)")
         return False
     if result.returncode != 0:
         print("pg deploy-web: the build failed, so nothing was uploaded")
@@ -45,6 +48,9 @@ def build() -> bool:
 
 
 def run(args: argparse.Namespace) -> int:
+    site = bunny.STAGING if args.staging else bunny.PRODUCTION
+    bunny.use_site(site)
+    print(f"pg deploy-web: to {site.name}, https://{site.hostname}/", flush=True)
     if args.build and not build():
         return 1
     dist: Path = args.dist
@@ -87,6 +93,11 @@ def register(subparsers) -> None:
         dest="build",
         action="store_false",
         help="upload the build in --dist as it is, without npm run build",
+    )
+    parser.add_argument(
+        "--staging",
+        action="store_true",
+        help="deploy to staging (next.leikkipuistokartta.fi), not production",
     )
     parser.add_argument("--dry-run", action="store_true", help="only show what would change")
     parser.set_defaults(run=run)
