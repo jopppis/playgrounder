@@ -20,8 +20,10 @@ def dist(tmp_path):
     return folder
 
 
-def run(folder, dry_run=False, build=False):
-    return deploy.run(argparse.Namespace(dist=folder, dry_run=dry_run, build=build))
+def run(folder, dry_run=False, build=False, staging=False):
+    return deploy.run(
+        argparse.Namespace(dist=folder, dry_run=dry_run, build=build, staging=staging)
+    )
 
 
 def test_deploy_builds_the_app_first(dist, storage, monkeypatch):
@@ -87,3 +89,24 @@ def test_deploy_refuses_to_overwrite_what_pg_publishes(dist, storage, capsys):
 
     assert "data/" in capsys.readouterr().out
     assert storage == {}
+
+
+def test_deploy_goes_to_production_unless_told_staging(dist, storage):
+    assert run(dist) == 0
+    assert bunny._site is bunny.PRODUCTION
+
+    assert run(dist, staging=True) == 0
+    assert bunny._site is bunny.STAGING
+
+
+def test_storage_calls_use_the_chosen_sites_zone_and_password(monkeypatch):
+    requests = []
+    monkeypatch.setenv("BUNNY_STAGING_STORAGE_PASSWORD", "staging-password")
+    monkeypatch.setattr(bunny, "_request", lambda request, what: requests.append(request) or b"[]")
+
+    bunny.use_site(bunny.STAGING)
+    bunny.list_folder("assets")
+
+    (request,) = requests
+    assert request.full_url == f"https://{bunny.STORAGE_HOST}/playgrounder-staging/assets/"
+    assert request.get_header("Accesskey") == "staging-password"

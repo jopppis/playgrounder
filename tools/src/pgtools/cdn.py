@@ -1,9 +1,11 @@
-"""`pg cdn-config`: keep the pull zone's hostnames, settings and edge rules as written here.
+"""`pg cdn-config`: keep the pull zones' hostnames, settings and edge rules as written here.
 
-Without `--apply` it only prints what differs. Each hostname in `bunny.HOSTNAMES` is added
-with a free certificate and HTTPS forced. Hostnames not listed are left alone and listed.
-Edge rules whose description starts with `pg: ` belong to this command: it rewrites them
-to match and deletes the ones no longer listed. Other edge rules are left alone and listed.
+It goes through the sites in `bunny.SITES`, production first. Without `--apply` it only
+prints what differs. Each hostname of a site is added with a free certificate and HTTPS
+forced. A hostname of another site is removed, so that it can move. Other hostnames are
+left alone and listed. Edge rules whose description starts with `pg: ` belong to this
+command: it rewrites them to match and deletes the ones no longer listed. Other edge rules
+are left alone and listed.
 """
 
 import argparse
@@ -59,6 +61,7 @@ SETTINGS: dict[str, Any] = {
 
 # bunny.net enum values (EdgeRuleV2Model in the API reference).
 REDIRECT = 1
+ORIGIN_URL = 2
 OVERRIDE_CACHE_TIME = 3
 SET_RESPONSE_HEADER = 5
 URL_TRIGGER = 0
@@ -102,42 +105,66 @@ class Rule:
         return rule
 
 
-RULES = (
-    Rule(
-        f"{PREFIX}redirect to {bunny.HOSTNAME}",
-        REDIRECT,
-        # {{path}} is the request's path and query string. The browser keeps the #fragment.
-        f"https://{bunny.HOSTNAME}{{{{path}}}}",
-        "301",
-        tuple(f"*://{host}/*" for host in bunny.REDIRECTED),
-    ),
-    Rule(
-        f"{PREFIX}browsers keep hashed and dated files",
-        SET_RESPONSE_HEADER,
-        "Cache-Control",
-        "public, max-age=31536000, immutable",
-        IMMUTABLE,
-    ),
-    Rule(
-        f"{PREFIX}edge does not cache other files",
-        OVERRIDE_CACHE_TIME,
-        "0",
-        patterns=IMMUTABLE,
-        match_none=True,
-    ),
-    Rule(
-        f"{PREFIX}browsers revalidate other files",
-        SET_RESPONSE_HEADER,
-        "Cache-Control",
-        "no-cache",
-        IMMUTABLE,
-        match_none=True,
-    ),
-    *(
-        Rule(f"{PREFIX}header {name}", SET_RESPONSE_HEADER, name, value)
-        for name, value in SECURITY_HEADERS.items()
-    ),
-)
+# Staging takes these from production, so it runs on the same data and base map.
+SHARED = ("*/data/*", "*/tiles/*", "*/basemap/*")
+
+
+def rules(site: bunny.Site) -> tuple[Rule, ...]:
+    """The site's edge rules."""
+    own: list[Rule] = []
+    if site.redirected:
+        own.append(
+            Rule(
+                f"{PREFIX}redirect to {site.hostname}",
+                REDIRECT,
+                # {{path}} is the request's path and query string. The browser keeps the
+                # #fragment.
+                f"https://{site.hostname}{{{{path}}}}",
+                "301",
+                tuple(f"*://{host}/*" for host in site.redirected),
+            )
+        )
+    if site is not bunny.PRODUCTION:
+        own += [
+            # The request's path is kept. Production's edge rules set the headers that come
+            # back, and staging's own rules below set them again.
+            Rule(
+                f"{PREFIX}data and base map from {bunny.HOSTNAME}",
+                ORIGIN_URL,
+                f"https://{bunny.HOSTNAME}",
+                patterns=SHARED,
+            ),
+            Rule(f"{PREFIX}header X-Robots-Tag", SET_RESPONSE_HEADER, "X-Robots-Tag", "noindex"),
+        ]
+    return (
+        *own,
+        Rule(
+            f"{PREFIX}browsers keep hashed and dated files",
+            SET_RESPONSE_HEADER,
+            "Cache-Control",
+            "public, max-age=31536000, immutable",
+            IMMUTABLE,
+        ),
+        Rule(
+            f"{PREFIX}edge does not cache other files",
+            OVERRIDE_CACHE_TIME,
+            "0",
+            patterns=IMMUTABLE,
+            match_none=True,
+        ),
+        Rule(
+            f"{PREFIX}browsers revalidate other files",
+            SET_RESPONSE_HEADER,
+            "Cache-Control",
+            "no-cache",
+            IMMUTABLE,
+            match_none=True,
+        ),
+        *(
+            Rule(f"{PREFIX}header {name}", SET_RESPONSE_HEADER, name, value)
+            for name, value in SECURITY_HEADERS.items()
+        ),
+    )
 
 
 def current_key(rule: dict[str, Any]) -> tuple:
@@ -158,6 +185,7 @@ def current_key(rule: dict[str, Any]) -> tuple:
 @dataclass
 class Plan:
     hostnames: list[str] = field(default_factory=list)
+    remove_hostnames: list[str] = field(default_factory=list)
     certificates: list[str] = field(default_factory=list)
     force_ssl: list[str] = field(default_factory=list)
     other_hostnames: list[str] = field(default_factory=list)
@@ -169,6 +197,7 @@ class Plan:
     def empty(self) -> bool:
         return not (
             self.hostnames
+            or self.remove_hostnames
             or self.certificates
             or self.force_ssl
             or self.settings
@@ -177,10 +206,17 @@ class Plan:
         )
 
 
-def make_plan(zone: dict[str, Any]) -> Plan:
+def make_plan(zone: dict[str, Any], site: bunny.Site = bunny.PRODUCTION) -> Plan:
     plan = Plan()
     have = {h["Value"]: h for h in zone.get("Hostnames") or () if not h.get("IsSystemHostname")}
-    for host in bunny.HOSTNAMES:
+    # Another site's hostname moves only once that site has a pull zone to take it.
+    elsewhere = {
+        host
+        for other in bunny.SITES
+        if other is not site and other.pull_zone_id is not None
+        for host in other.hostnames
+    }
+    for host in site.hostnames:
         current = have.get(host) or {}
         if not current:
             plan.hostnames.append(host)
@@ -188,7 +224,10 @@ def make_plan(zone: dict[str, Any]) -> Plan:
             plan.certificates.append(host)
         if not current.get("ForceSSL"):
             plan.force_ssl.append(host)
-    plan.other_hostnames = [host for host in have if host not in bunny.HOSTNAMES]
+    plan.remove_hostnames = [host for host in have if host in elsewhere]
+    plan.other_hostnames = [
+        host for host in have if host not in site.hostnames and host not in elsewhere
+    ]
 
     for name, wanted in SETTINGS.items():
         have = zone.get(name)
@@ -205,8 +244,9 @@ def make_plan(zone: dict[str, Any]) -> Plan:
         else:
             existing[description] = rule
 
-    wanted_descriptions = {rule.description for rule in RULES}
-    for rule in RULES:
+    wanted = rules(site)
+    wanted_descriptions = {rule.description for rule in wanted}
+    for rule in wanted:
         have = existing.get(rule.description)
         if have is None:
             plan.write.append((rule, None))
@@ -219,12 +259,14 @@ def make_plan(zone: dict[str, Any]) -> Plan:
 def show(plan: Plan) -> None:
     for host in plan.hostnames:
         print(f"hostname add: {host}")
+    for host in plan.remove_hostnames:
+        print(f"hostname remove (it belongs to another site): {host}")
     for host in plan.certificates:
         print(f"certificate: {host}")
     for host in plan.force_ssl:
         print(f"force HTTPS: {host}")
     for host in plan.other_hostnames:
-        print(f"hostname left alone (not in bunny.HOSTNAMES): {host}")
+        print(f"hostname left alone (not in bunny.SITES): {host}")
     for name, (have, wanted) in plan.settings.items():
         print(f"setting {name}: {json.dumps(have)} -> {json.dumps(wanted)}")
     for rule, guid in plan.write:
@@ -235,8 +277,11 @@ def show(plan: Plan) -> None:
         print(f"edge rule left alone (not managed by pg): {rule.get('Description')!r}")
 
 
-def apply(plan: Plan) -> None:
-    zone_path = f"/pullzone/{bunny.PULL_ZONE_ID}"
+def apply(plan: Plan, site: bunny.Site = bunny.PRODUCTION) -> None:
+    zone_path = f"/pullzone/{site.pull_zone_id}"
+    # A hostname can be on one pull zone only, so it leaves the old one first.
+    for host in plan.remove_hostnames:
+        bunny.api("DELETE", f"{zone_path}/removeHostname", {"Hostname": host})
     for host in plan.hostnames:
         bunny.api("POST", f"{zone_path}/addHostname", {"Hostname": host})
     for host in plan.certificates:
@@ -254,21 +299,25 @@ def apply(plan: Plan) -> None:
         bunny.api("DELETE", f"{zone_path}/edgerules/{rule['Guid']}")
 
 
-def fetch_zone() -> dict[str, Any]:
-    return bunny.api("GET", f"/pullzone/{bunny.PULL_ZONE_ID}")
+def fetch_zone(site: bunny.Site) -> dict[str, Any]:
+    return bunny.api("GET", f"/pullzone/{site.pull_zone_id}")
 
 
-def run(args: argparse.Namespace) -> int:
-    plan = make_plan(fetch_zone())
+def configure(site: bunny.Site, *, apply_changes: bool) -> int:
+    print(f"{site.name} ({site.hostname}):")
+    if site.pull_zone_id is None:
+        print('  no pull zone yet; RUNBOOK.md, "Staging", says how to make one')
+        return 0
+    plan = make_plan(fetch_zone(site), site)
     show(plan)
     if plan.empty():
         print("The pull zone matches.")
         return 0
-    if not args.apply:
+    if not apply_changes:
         print("Run with --apply to make these changes.")
         return 0
-    apply(plan)
-    remaining = make_plan(fetch_zone())
+    apply(plan, site)
+    remaining = make_plan(fetch_zone(site), site)
     if not remaining.empty():
         print("Still different after applying:")
         show(remaining)
@@ -277,10 +326,18 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
+def run(args: argparse.Namespace) -> int:
+    # Production goes first, so that a hostname moving to staging is free when staging adds it.
+    status = 0
+    for site in bunny.SITES:
+        status = max(status, configure(site, apply_changes=args.apply))
+    return status
+
+
 def register(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "cdn-config",
-        help="check or apply the pull zone's settings and edge rules",
+        help="check or apply the pull zones' settings and edge rules",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

@@ -1,8 +1,10 @@
 name: Deploy
 
 # Deploys the web app with `pg deploy-web`. CI calls this once its web checks pass on a push
-# to main that changes web/.
-# RUNBOOK.md, "Deploy the web app", has the details and how to run it by hand.
+# to main that changes web/, and deploys to production.
+# Run by hand, it deploys the chosen branch to staging (next.leikkipuistokartta.fi), or main
+# to production. Production refuses any other branch.
+# RUNBOOK.md, "Deploy the web app" and "Staging", has the details.
 #
 # The packages' code runs only in the build job, which has no environment and so no secrets.
 # The deploy job, which has the storage password, never runs npm. In one job, a package could
@@ -10,11 +12,19 @@ name: Deploy
 on:
   workflow_call:
     inputs:
+      target:
+        type: string
+        default: production
       dry-run:
         type: boolean
         default: false
   workflow_dispatch:
     inputs:
+      target:
+        description: 'Where to deploy. Production takes main only.'
+        type: choice
+        options: [staging, production]
+        default: staging
       dry-run:
         description: 'Only show what would change'
         type: boolean
@@ -31,6 +41,11 @@ jobs:
       run:
         working-directory: web
     steps:
+      - name: Production takes main only
+        if: inputs.target == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production deploys come from main. Choose staging for $GITHUB_REF_NAME."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -53,11 +68,11 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: production
-    # One deploy at a time. A deploy that CI cancels is safe to stop: the assets go first
-    # and index.html last, so the site keeps serving the previous build until the end.
+    environment: ${{ inputs.target }}
+    # One deploy at a time to each site. A deploy that CI cancels is safe to stop: the assets
+    # go first and index.html last, so the site keeps serving the previous build until the end.
     concurrency:
-      group: deploy-web
+      group: deploy-web-${{ inputs.target }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,12 +86,15 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
       # Files under 100 MB go through the storage HTTP API, which needs only the storage
-      # password.
+      # password. Each environment holds only its own site's password.
       - name: pg deploy-web
         env:
           BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
+          BUNNY_STAGING_STORAGE_PASSWORD: ${{ secrets.BUNNY_STAGING_STORAGE_PASSWORD }}
+          TARGET: ${{ inputs.target }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
           args=(--no-build)
+          if [ "$TARGET" = staging ]; then args+=(--staging); fi
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
           uv run pg deploy-web "${args[@]}"

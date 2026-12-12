@@ -28,6 +28,12 @@ def municipalities() -> list[Municipality]:
     return [HELSINKI, ESPOO]
 
 
+@pytest.fixture(autouse=True)
+def production_storage(monkeypatch):
+    """Each test starts on production's storage zone, whatever an earlier test chose."""
+    monkeypatch.setattr(bunny, "_site", bunny.PRODUCTION)
+
+
 @pytest.fixture
 def storage(monkeypatch):
     """A fake storage zone: path to bytes. Pruning is a no-op."""

@@ -25,18 +25,63 @@ from typing import Any
 
 API = "https://api.bunny.net"
 
-PULL_ZONE_ID = 7154837
-STORAGE_ZONE = "playgrounder-web"
-STORAGE_ZONE_ID = 2114582
 STORAGE_HOST = "se.storage.bunnycdn.com"
 S3_ENDPOINT = "https://se-s3.storage.bunnycdn.com"
-CDN_HOSTNAME = "playgrounder-web.b-cdn.net"
-# The site's address. `pg cdn-config` keeps every hostname here on the pull zone, with a
-# certificate and HTTPS forced, and redirects the ones in REDIRECTED to HOSTNAME.
-# next. was the staging address until 1.0 went live on 2026-12-11.
-HOSTNAME = "leikkipuistokartta.fi"
-REDIRECTED = ("www.leikkipuistokartta.fi", "next.leikkipuistokartta.fi")
-HOSTNAMES = (HOSTNAME, *REDIRECTED)
+
+
+@dataclass(frozen=True)
+class Site:
+    """A pull zone, the storage zone it serves the app from, and its hostnames.
+
+    `pg cdn-config` keeps each hostname on the pull zone, with a certificate and HTTPS
+    forced, and redirects the ones in `redirected` to `hostname`.
+    """
+
+    name: str
+    pull_zone_id: int | None  # None until the zone is created (RUNBOOK, "Staging")
+    cdn_hostname: str
+    storage_zone: str
+    # The environment variable that holds the storage zone's password.
+    storage_password: str
+    hostname: str
+    redirected: tuple[str, ...] = ()
+
+    @property
+    def hostnames(self) -> tuple[str, ...]:
+        return (self.hostname, *self.redirected)
+
+
+PRODUCTION = Site(
+    name="production",
+    pull_zone_id=7154837,
+    cdn_hostname="playgrounder-web.b-cdn.net",
+    storage_zone="playgrounder-web",
+    storage_password="BUNNY_STORAGE_PASSWORD",
+    hostname="leikkipuistokartta.fi",
+    redirected=("www.leikkipuistokartta.fi",),
+)
+# The app from any branch, on production's data and base map: the staging pull zone takes
+# /data/, /tiles/ and /basemap/ from production (pg cdn-config). Its own storage zone holds
+# only the app. Being another origin, it has its own IndexedDB, so testing never touches
+# anyone's visits on the site.
+STAGING = Site(
+    name="staging",
+    pull_zone_id=None,
+    cdn_hostname="playgrounder-staging.b-cdn.net",
+    storage_zone="playgrounder-staging",
+    storage_password="BUNNY_STAGING_STORAGE_PASSWORD",
+    hostname="next.leikkipuistokartta.fi",
+)
+SITES = (PRODUCTION, STAGING)
+
+# Production's zones, which pg publish and pg basemap use.
+PULL_ZONE_ID = PRODUCTION.pull_zone_id
+STORAGE_ZONE = PRODUCTION.storage_zone
+STORAGE_ZONE_ID = 2114582
+CDN_HOSTNAME = PRODUCTION.cdn_hostname
+HOSTNAME = PRODUCTION.hostname
+REDIRECTED = PRODUCTION.redirected
+HOSTNAMES = PRODUCTION.hostnames
 
 # Files at least this big go through the S3 API, which uploads them in parts.
 S3_THRESHOLD = 100 * 1024 * 1024
@@ -120,13 +165,24 @@ class StoredFile:
     changed: datetime
 
 
+# The site whose storage zone the storage functions use. Only pg deploy-web --staging
+# changes it.
+_site = PRODUCTION
+
+
+def use_site(site: Site) -> None:
+    global _site
+    _site = site
+
+
 def _storage(method: str, path: str, data: Any = None, headers: dict | None = None) -> bytes:
     """One storage API call, tried again after a network error or a STORAGE_RETRY status.
 
     `data` may be an open file, which is rewound before each try.
     """
-    url = f"https://{STORAGE_HOST}/{STORAGE_ZONE}/{urllib.parse.quote(path.lstrip('/'))}"
-    headers = {"AccessKey": secret("BUNNY_STORAGE_PASSWORD"), **(headers or {})}
+    zone = _site.storage_zone
+    url = f"https://{STORAGE_HOST}/{zone}/{urllib.parse.quote(path.lstrip('/'))}"
+    headers = {"AccessKey": secret(_site.storage_password), **(headers or {})}
     what = f"storage {method} /{path.lstrip('/')}"
     for attempt in range(1, STORAGE_TRIES + 1):
         if hasattr(data, "seek"):
@@ -179,9 +235,10 @@ def upload(local: Path, path: str) -> None:
 
     Files of S3_THRESHOLD or more go through the S3 API with rclone, which uploads them
     in parts. Smaller files, and big ones when S3 is unavailable or fails, use the HTTP API.
+    Only production's storage zone has an S3 secret.
     """
     path = path.lstrip("/")
-    if local.stat().st_size >= S3_THRESHOLD:
+    if local.stat().st_size >= S3_THRESHOLD and _site is PRODUCTION:
         try:
             _rclone("copyto", "--stats-one-line", "--stats=30s", str(local), _s3(path))
             # The HTTP listing's checksum is not the file's SHA-256 after a multipart
