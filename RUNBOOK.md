@@ -16,7 +16,7 @@ uv run pg publish
 
 ## Deploy the web app
 
-CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. There is no staging site. The workflow builds the app in a job without secrets, then a second job, in the `production` environment, uploads the build with `pg deploy-web --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy → Run workflow. There is no release step: each push to `main` that passes CI goes live.
+CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the `production` environment, uploads the build with `pg deploy-web --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. There is no release step: each push to `main` that passes CI goes live.
 
 The about page shows the version: the date and short hash of the commit the build was made from, linked to the commit on GitHub. The build writes it into `index.html` (`web/vite.config.ts`). A build with uncommitted changes shows the commit they were made on.
 
@@ -32,6 +32,31 @@ uv run pg deploy-web
 The app has a service worker, `/sw.js` (`web/sw/sw.ts`). It takes the page from the network whenever it can, so visitors still get the new app on their next page load, and offline they get the version they last loaded. Browsers look for a new `/sw.js` on every page load. Never delete it from storage: browsers keep running the one they have. To take it out of use, deploy a `sw.js` that calls `self.registration.unregister()`.
 
 To go back to an older version, read [Restore](#restore) first.
+
+## Staging
+
+`https://next.leikkipuistokartta.fi/` runs the app from any branch on production's data and base map, so a change to the app can be tried before it goes live.
+
+To deploy a branch: Actions → Deploy → Run workflow, choose the branch and `staging`. By hand: `uv run pg deploy-web --staging`, which deploys the working tree as it is. Staging shows whatever was deployed there last, so say in the PR which branch is on it.
+
+How it works:
+
+- Staging has its own pull zone, `playgrounder-staging`, and storage zone, `playgrounder-staging`, which holds only the app. `bunny.STAGING` in `tools/src/pgtools/bunny.py` describes them.
+- An edge rule on the staging pull zone takes `/data/`, `/tiles/` and `/basemap/` from `https://leikkipuistokartta.fi`, so staging always has the same manifest, playgrounds and base map as the site. `pg publish` and `pg basemap` need nothing for staging. Production's pull zone and storage are not touched.
+- Staging is another origin, so its IndexedDB, service worker and backups are its own. Testing there never changes anyone's visits on the site. A backup file from the site can be imported there to test with real visits.
+- Staging sends `X-Robots-Tag: noindex`, and otherwise the same headers as the site.
+
+### Setting staging up
+
+Done once, in this order:
+
+1. In the Bunny dashboard, add a storage zone `playgrounder-staging` in the same region as `playgrounder-web` (Stockholm, `se.storage.bunnycdn.com`), and a pull zone `playgrounder-staging` whose origin is that storage zone.
+2. Put the pull zone's ID in `bunny.STAGING.pull_zone_id`, and check that `cdn_hostname` matches its `b-cdn.net` name. Merge that.
+3. Let the scoped API key (`BUNNY_API_KEY`) manage the new pull zone too, if it is limited to certain zones.
+4. In DNS, point `next` at `playgrounder-staging.b-cdn.net` (see [DNS](#dns)).
+5. Run `uv run pg cdn-config`, then `uv run pg cdn-config --apply`. It removes `next.leikkipuistokartta.fi` from production's pull zone, which no longer redirects it, and adds it to staging's with a certificate.
+6. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to deploy by hand.
+7. Deploy `main` to staging and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
 
 ## Update municipal boundaries
 
@@ -199,14 +224,14 @@ It takes about 10 minutes, most of it downloading from Protomaps and uploading t
 
 ## CDN settings
 
-The pull zone's hostnames, settings and edge rules are code in `tools/src/pgtools/cdn.py`, and the hostnames are listed in `tools/src/pgtools/bunny.py`. Change them there, not in the Bunny dashboard:
+The pull zones' hostnames, settings and edge rules are code in `tools/src/pgtools/cdn.py`, and the hostnames are listed in `tools/src/pgtools/bunny.py`. Change them there, not in the Bunny dashboard:
 
 ```sh
 uv run pg cdn-config          # show what differs
-uv run pg cdn-config --apply  # make the pull zone match
+uv run pg cdn-config --apply  # make the pull zones match
 ```
 
-- **Hostnames:** `leikkipuistokartta.fi` is the site. `www.leikkipuistokartta.fi` and `next.leikkipuistokartta.fi`, the staging address until the cutover, redirect to it with 301, keeping the path. The command adds a missing hostname, gets it a free certificate and forces HTTPS. The domain's DNS is on Bunny DNS, so the certificate is validated through DNS, and works before the hostname points at the pull zone. It leaves hostnames it doesn't list alone.
+- **Hostnames:** `leikkipuistokartta.fi` is the site. `www.leikkipuistokartta.fi` redirects to it with 301, keeping the path. `next.leikkipuistokartta.fi` is [staging](#staging), on its own pull zone. A hostname listed for one site is removed from the other's pull zone. The command adds a missing hostname, gets it a free certificate and forces HTTPS. The domain's DNS is on Bunny DNS, so the certificate is validated through DNS, and works before the hostname points at the pull zone. It leaves hostnames it doesn't list alone.
 - **Edge rules** whose description starts with `pg: ` belong to the command: it rewrites them, and deletes the ones it no longer lists. It leaves other edge rules alone and lists them.
 
 Changes reach the edge servers within about a minute, a new certificate within a few.
@@ -219,19 +244,20 @@ The domain's DNS is in the Bunny dashboard, under DNS → `leikkipuistokartta.fi
 | ---- | ---- | ----- |
 | (the apex) | Pull Zone | `playgrounder-web` |
 | `www` | CNAME | `playgrounder-web.b-cdn.net` |
-| `next` | CNAME | `playgrounder-web.b-cdn.net` |
+| `next` | CNAME | `playgrounder-staging.b-cdn.net` |
 
 Leave the other records, such as MX and TXT, as they are.
 
 ## Rotate keys
 
-Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD` and `BUNNY_S3_SECRET` for the base map workflow. After rotating a key, update it there too (Settings → Environments → production).
+Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD` and `BUNNY_S3_SECRET` for the base map workflow. The `staging` environment holds `BUNNY_STAGING_STORAGE_PASSWORD`. After rotating a key, update it there too (Settings → Environments).
 
 | Variable | What it is | How to rotate |
 | --- | --- | --- |
 | `BUNNY_API_KEY` | Scoped API key: pull zone settings, hostnames, purges | Account → Scoped API keys: create a new key, put it in `.env`, then delete the old one. A key can't be edited once made. |
 | `BUNNY_STORAGE_PASSWORD` | Storage zone password for the HTTP storage API | Storage → `playgrounder-web` → API/HTTP: reset the password. |
 | `BUNNY_S3_SECRET` | Storage zone secret for the S3 API, used by rclone | Storage → `playgrounder-web` → S3. |
+| `BUNNY_STAGING_STORAGE_PASSWORD` | Staging's storage zone password | Storage → `playgrounder-staging` → API/HTTP: reset the password. |
 
 After rotating, `uv run pg cdn-config` checks the API key.
 
