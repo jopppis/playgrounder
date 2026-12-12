@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { details, expect, goHome, openPage, sidebar, test } from './fixtures.ts';
 
 test('the list starts from the playground nearest to the map’s centre', async ({ page }) => {
@@ -30,8 +31,8 @@ test('the list starts from the playground nearest to the map’s centre', async 
   await expect(rows.first()).toHaveText('Leikkipuisto SoihtuHelsinki · 0 m');
 });
 
-test('the list goes a page at a time', async ({ page }) => {
-  // 45 playgrounds, one a kilometre further north than the one before.
+/** 45 playgrounds, one a kilometre further north than the one before. */
+async function routeRow(page: Page) {
   await page.route('/data/playgrounds.test.json', (route) =>
     route.fulfill({
       json: {
@@ -48,6 +49,10 @@ test('the list goes a page at a time', async ({ page }) => {
       },
     }),
   );
+}
+
+test('the list goes a page at a time', async ({ page }) => {
+  await routeRow(page);
   await page.goto('/#14/60.17/24.94');
   const list = await openPage(page, 'Lähimmät leikkipaikat');
   const rows = list.getByRole('listitem');
@@ -72,4 +77,30 @@ test('the list goes a page at a time', async ({ page }) => {
 
   await previous.click();
   await expect(list.getByRole('status')).toHaveText('21–40 / 45');
+});
+
+test('the list keeps its page while the map follows the user’s location', async ({
+  page,
+  context,
+}) => {
+  await routeRow(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 60.17, longitude: 24.94 });
+  await page.goto('/#14/60.17/24.94');
+  const list = await openPage(page, 'Lähimmät leikkipaikat');
+  const status = list.getByRole('status');
+  // The map follows the location from here on.
+  await page.getByRole('button', { name: 'Näytä sijaintini' }).click();
+  await expect(page).toHaveURL(/#14\/60\.17\/24\.94$/);
+  await list.getByRole('button', { name: 'Seuraavat' }).click();
+  await expect(status).toHaveText('21–40 / 45');
+
+  // A new position 300 m north moves the map, and the list stays on its page.
+  await context.setGeolocation({ latitude: 60.1727, longitude: 24.94 });
+  await expect(page).toHaveURL(/60\.172/);
+  await expect(status).toHaveText('21–40 / 45');
+
+  // A move of kilometres starts the list from its first page.
+  await context.setGeolocation({ latitude: 60.2, longitude: 24.94 });
+  await expect(status).toHaveText('1–20 / 45');
 });
