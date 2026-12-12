@@ -6,24 +6,36 @@ import { t } from '../i18n';
 import { Icon } from '../icon';
 import { filters, mapCentre, shown } from '../state';
 import { isFiltered } from './filters';
+import { distance } from './geo';
 import { nearestFirst } from './nearest';
 import { PlaygroundResult } from './search-results';
 
 /** How many playgrounds a page of the list has. */
 const PAGE_SIZE = 20;
 
+/**
+ * How far the map's centre may move, in kilometres, before the list goes back to its first
+ * page. Following the user's location moves the map a little with each position, and a
+ * resize ends in a move too, so a smaller move keeps the page the user went to.
+ */
+const KEEP_PAGE_KM = 0.5;
+
 /** The playgrounds that pass the filters, nearest to the map's centre first. */
 const nearest = computed(() => nearestFirst(shown.value, mapCentre.value));
 
 /**
  * The playgrounds on the map, nearest to the map's centre first, a page at a time. When the
- * map moves or the filters change, the list starts again from the first page.
+ * map moves further than KEEP_PAGE_KM or the filters change, the list starts again from the
+ * first page.
  */
 export function NearestSection({ data }: { data: PlaygroundData }) {
   const all = nearest.value;
-  // The page the user went to in this list. Another list starts at the first page.
-  const [paging, setPaging] = useState({ list: all, page: 0 });
-  const page = paging.list === all ? paging.page : 0;
+  const playgrounds = shown.value;
+  const centre = mapCentre.value;
+  // The page the user went to, and the playgrounds and centre it was for.
+  const [paging, setPaging] = useState({ playgrounds, centre, page: 0 });
+  const kept = paging.playgrounds === playgrounds && distance(paging.centre, centre) < KEEP_PAGE_KM;
+  const page = kept ? paging.page : 0;
   const list = useRef<HTMLUListElement>(null);
 
   if (all.length === 0) return <p>{t('noneShown')}</p>;
@@ -32,7 +44,7 @@ export function NearestSection({ data }: { data: PlaygroundData }) {
   const items = all.slice(first, first + PAGE_SIZE);
   const pages = Math.ceil(all.length / PAGE_SIZE);
   const goToPage = (next: number) => {
-    setPaging({ list: all, page: next });
+    setPaging({ playgrounds, centre: kept ? paging.centre : centre, page: next });
     // The new page shows from its top, with the focus on its first playground, as the button
     // may now be disabled.
     setTimeout(() => {

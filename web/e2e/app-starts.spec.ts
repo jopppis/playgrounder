@@ -127,6 +127,8 @@ test('a reload keeps the sidebar page, and Back returns home without moving the 
 test('Escape goes back home from a page, and then closes the sidebar', async ({ page }) => {
   await page.goto('/#12/60.2/24.9');
   const filters = await openPage(page, 'Kaikki suodattimet');
+  // The sidebar hears Escape once the focus has moved from the removed row to the page.
+  await expect(sidebar(page).getByRole('heading', { name: 'Kaikki suodattimet' })).toBeFocused();
 
   await page.keyboard.press('Escape');
   await expect(filters).toBeHidden();
