@@ -127,9 +127,9 @@ export function PlaygroundResult({
             <>
               {' · '}
               <span class="result-stars" role="img" aria-label={t('stars')(rating)}>
-                {/* Filled up to the rating, as in the details, so it shows without colour. */}
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Icon key={n} icon={Star} size={14} fill={n <= rating} />
+                {/* Only the given stars, filled as in the details. */}
+                {Array.from({ length: rating }, (_, i) => (
+                  <Icon key={i} icon={Star} size={14} fill />
                 ))}
               </span>
             </>

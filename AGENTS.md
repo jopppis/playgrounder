@@ -36,6 +36,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and
 
 ## Rules
 
+- Deliver changes as pull requests to `main`, not as direct pushes, unless the owner says otherwise. A push to `main` goes live.
 - Keep dependencies few. The plan lists the intended ones (decision 4). App JS has a 40 KB gzip budget, not counting the map libraries (MapLibre, pmtiles and `@protomaps/basemaps`).
 - Prefer European providers.
 - Never overwrite a published PMTiles file in place. Upload it under a new dated name.
