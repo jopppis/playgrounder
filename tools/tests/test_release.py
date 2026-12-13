@@ -115,13 +115,23 @@ class Fake:
     """Answers the git and gh commands `pg release` runs, and records them."""
 
     def __init__(
-        self, releases=(), edited=(), tags=(), behind=False, dirty=False, rejected=False, fail=None
+        self,
+        releases=(),
+        edited=(),
+        tags=(),
+        behind=False,
+        diverged=False,
+        dirty=False,
+        rejected=False,
+        fail=None,
     ):
         # The releases on GitHub, with the changelog's notes, or the edited ones.
         self.releases = {tag: NOTES[tag] for tag in releases} | dict(edited)
         self.tags = set(tags)
         self.head = "abc123"
-        self.github_head = "fff999" if behind else "abc123"
+        # Behind: main has moved on from this commit. Diverged: this commit isn't main's.
+        self.github_head = "fff999" if behind or diverged else "abc123"
+        self.behind = behind
         self.dirty = dirty
         self.rejected = rejected
         self.fail = fail
@@ -142,6 +152,8 @@ class Fake:
                     return answer(out=self.github_head if args[1] == "FETCH_HEAD" else self.head)
                 case "diff":
                     return answer(1 if self.dirty else 0)
+                case "merge-base":
+                    return answer(0 if self.behind else 1)
                 case "commit":
                     self.head = "def456"
                     return answer()
@@ -273,13 +285,22 @@ def test_release_stops_when_main_has_moved_on(changelog, fake, capsys):
     assert run(changelog) == 0
     assert commands.ran("git", "reset") == [(["git", "reset", "--quiet", "--keep", "HEAD~1"], None)]
     assert commands.created() == []
-    assert "main has moved on" in capsys.readouterr().out
+    assert "main has moved on past this commit" in capsys.readouterr().out
+
+
+def test_release_does_nothing_on_an_older_commit_of_main(changelog, fake, capsys):
+    commands = fake(releases={"v1.0.0"}, behind=True)
+    assert run(changelog) == 0
+    assert commands.ran("git", "commit") == []
+    assert commands.created() == []
+    assert changelog.read_text() == CHANGELOG
+    assert "main has moved on past this commit" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     ("state", "error"),
     [
-        ({"behind": True}, "check out main as it is on GitHub first"),
+        ({"diverged": True}, "check out main as it is on GitHub first"),
         ({"dirty": True}, "CHANGELOG.md has uncommitted changes"),
     ],
 )

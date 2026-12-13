@@ -8,9 +8,12 @@ on:
 permissions:
   contents: read
 
+# A pull request's newer push cancels its older run. On main, runs wait for each other, so that
+# a newer push doesn't stop a release or a deploy halfway. GitHub keeps one waiting run, and
+# cancels an older waiting one.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Decides which jobs below run. A skipped job counts as passed for required checks.
@@ -73,11 +76,26 @@ jobs:
           path: web/playwright-report/
           retention-days: 7
 
-  # Deploys the app once the web checks pass on a push to main.
+  # Releases what CHANGELOG.md lists under Unreleased once the checks pass on a push to main,
+  # before the app deploys, so that the app's build has the version (RUNBOOK, "Releases").
+  release:
+    needs: [changes, web, tools]
+    if: ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') }}
+    uses: ./.github/workflows/release.yml
+    # Pushes the changelog commit to main, and creates the tag and the release.
+    permissions:
+      contents: write
+
+  # Deploys the app once the web checks pass on a push to main. It builds the commit the release
+  # gives back, which has the version: the release's commit, or the push's commit if there was
+  # nothing to release. A failed release doesn't stop the deploy, which then builds the push's
+  # commit, and the about page says its version is unreleased.
   deploy-app:
-    needs: [changes, web]
-    if: github.event_name == 'push' && needs.changes.outputs.web == 'true'
+    needs: [changes, web, release]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.web.result == 'success' }}
     uses: ./.github/workflows/deploy-app.yml
+    with:
+      ref: ${{ needs.release.outputs.sha || github.sha }}
     # Without it, the called job gets no secrets, not even those of its own environment.
     secrets: inherit
     permissions:

@@ -69,12 +69,21 @@ test('the about page links to the source code, its version and the contact addre
     'href',
     'https://github.com/jopppis/playgrounder',
   );
-  // The build's commit, as the build wrote it into index.html.
+  // The build's version and commit, as the build wrote them into index.html. A build with
+  // changes under Unreleased in CHANGELOG.md, such as a pull request's, is `unreleased`.
   const build = (await page.locator('meta[name="build"]').getAttribute('content')) ?? '';
-  expect(build).toMatch(/^\d{4}-\d{2}-\d{2} [0-9a-f]{40}$/);
-  const [date = '', commit = ''] = build.split(' ');
-  const [year, month, day] = date.split('-').map(Number);
-  await expect(about.getByText(`Versio ${day}.${month}.${year},`)).toBeVisible();
+  expect(build).toMatch(/^(unreleased|\d+(\.\d+)+) [0-9a-f]{40}$/);
+  const [version = '', commit = ''] = build.split(' ');
+  if (version === 'unreleased') {
+    await expect(about.getByText('Julkaisematon versio,')).toBeVisible();
+    await expect(about.getByRole('link', { name: /^\d+(\.\d+)+$/ })).toHaveCount(0);
+  } else {
+    await expect(about.getByText(`Versio ${version},`)).toBeVisible();
+    await expect(about.getByRole('link', { name: version, exact: true })).toHaveAttribute(
+      'href',
+      `https://github.com/jopppis/playgrounder/releases/tag/v${version}`,
+    );
+  }
   await expect(about.getByRole('link', { name: commit.slice(0, 7) })).toHaveAttribute(
     'href',
     `https://github.com/jopppis/playgrounder/commit/${commit}`,
