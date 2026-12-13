@@ -47,7 +47,7 @@ uv run ruff check && uv run ruff format --check
 
 `pg deploy-basemap` needs [rclone](https://rclone.org/install/) and [pmtiles](https://github.com/protomaps/go-pmtiles/releases).
 
-[RUNBOOK.md](RUNBOOK.md) covers operating the live site. [AGENTS.md](AGENTS.md) describes the architecture and the project rules.
+[RUNBOOK.md](RUNBOOK.md) covers operating the live site. [AGENTS.md](AGENTS.md) describes the architecture and the project rules. [CHANGELOG.md](CHANGELOG.md) lists the changes in each release.
 
 ## Security
 

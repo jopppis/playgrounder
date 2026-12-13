@@ -16,7 +16,7 @@ Each command deploys to production, or with `--staging` to [staging](#staging), 
 
 ## Deploy the app
 
-CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy-app` job runs `.github/workflows/deploy-app.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the target's environment (`production` or `staging`), uploads the build with `pg deploy-app --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy app → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. There is no release step: each push to `main` that passes CI goes live.
+CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy-app` job runs `.github/workflows/deploy-app.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the target's environment (`production` or `staging`), uploads the build with `pg deploy-app --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy app → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. Each push to `main` that passes CI goes live. A [release](#releases) deploys nothing.
 
 The about page shows the version: the date and short hash of the commit the build was made from, linked to the commit on GitHub. The build writes it into `index.html` (`web/vite.config.ts`). A build with uncommitted changes shows the commit they were made on.
 
@@ -97,6 +97,18 @@ Done once, in this order:
 5. Run `uv run pg cdn-config`, then `uv run pg cdn-config --apply`. It removes `next.leikkipuistokartta.fi` from production's pull zone, which no longer redirects it, and adds it to staging's with a certificate.
 6. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to deploy by hand.
 7. Deploy `main`'s app, playgrounds and base map to staging, as above, and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
+
+## Releases
+
+[CHANGELOG.md](CHANGELOG.md) lists the changes in each release, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. A release deploys nothing, because each push to `main` goes live on its own. It names what `main` holds at one point, and its notes say what changed since the last release.
+
+- **Changes:** a pull request with a change that people using the site or working on the repo would notice adds a line under `## [Unreleased]`, in the subsection that fits: Added, Changed, Deprecated, Removed, Fixed or Security. A dependency update gets a line only if it changes something people see.
+- **Releasing:** open a pull request that renames `## [Unreleased]` to the new version and the day, such as `## [1.1.0] - 2026-12-20`, and puts a new, empty `## [Unreleased]` above it. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html): the minor version goes up for new features, the patch version for fixes only, and the major version for a change as big as a rewrite.
+- **Workflow:** the Release workflow (`.github/workflows/release.yml`) runs `pg release --dry-run` on each pull request that changes the changelog. It checks the changelog's form and shows the release that merging would publish. Once the pull request is merged, `pg release` tags the merge commit `v1.1.0` and publishes the release on GitHub, with the version's section as its notes. A push whose newest version is on GitHub already publishes nothing, so one that only adds to Unreleased is safe.
+- **If the run fails:** run Actions → Release → Run workflow on `main`. It publishes the newest version if GitHub doesn't have it yet, but tags `main`'s head, which may be later than the merge. To tag the merge commit itself, run `uv run pg release --target <commit>` locally, with `gh` signed in. `uv run pg release --dry-run` shows what it would do.
+- **Corrections:** `pg release` never changes a published release. Edit the release on GitHub, and fix the changelog in a pull request, so the two agree.
+
+`v1.0.0` was tagged by hand at the cutover. Versions before it are the 0.x app, whose changelog is `CHANGELOG.md` at tag `v0.27.0`.
 
 ## Update municipal boundaries
 

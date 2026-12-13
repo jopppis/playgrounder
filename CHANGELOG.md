@@ -1,0 +1,64 @@
+# Changelog
+
+The changes in each release of Leikkipuistokartta. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Each push to `main` goes live, so the changes under Unreleased are already on the site. A release names what `main` holds at one point: once a pull request that turns Unreleased into a version is merged, the Release workflow tags the merge and publishes the version's notes on GitHub. RUNBOOK.md, "Releases", has the details.
+
+Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in [CHANGELOG.md at v0.27.0](https://github.com/jopppis/playgrounder/blob/v0.27.0/CHANGELOG.md).
+
+## [Unreleased]
+
+### Added
+
+- The sidebar's list starts with the playgrounds nearest to the map's centre that pass the filters, 20 to a page.
+- The about page gives an address for feedback and security reports. SECURITY.md says how to report a vulnerability.
+- A staging site, https://next.leikkipuistokartta.fi, with its own playgrounds and base map. A pull request's `staging` label or its "Deploy to staging" box puts the pull request there, merged with `main`, and the deploy comments on the pull request.
+- This changelog, and the Release workflow, which publishes each version in it on GitHub.
+
+### Changed
+
+- A playground's buttons to edit its details and move it show only while "Edit mode", at the end of its details, is ticked.
+- The sources and licences moved from the about page to a page of their own.
+- Playgrounds cluster only when their markers would nearly touch.
+- Lists show only the stars the user gave, with no empty ones.
+- The menu button shows only its icon. It no longer counts the playgrounds that the filters leave on the map.
+- Exported files are named `leikkipuistokartta-backup-YYYY-MM-DD.json` and `leikkipuistokartta-changes-YYYY-MM-DD.json`. Files with the old names still import.
+- The three deploys are named alike: the workflows Deploy app, Deploy playgrounds and Deploy base map, and the commands `pg deploy-app`, `pg deploy-playgrounds` and `pg deploy-basemap`. Each command takes `--staging` and `--dry-run`.
+- The app needs Node 26 to build.
+
+### Fixed
+
+- Escape closes the sidebar from its home page on a wide screen too.
+- Tapping a map control twice quickly no longer zooms the page in Safari on iOS.
+- The nearest list keeps its page while the map follows the user's location, until the map's centre has moved 500 m.
+
+### Security
+
+- Names in a changes file are tidied like names from OpenStreetMap, and `pg` escapes the names it prints. A name in a changes file can no longer move the terminal's cursor or print made-up changes while the file is reviewed.
+- The app is built in a job without secrets, and npm runs no install scripts. Packages that run in the build or ship in the app are updated by hand, not merged by Renovate.
+
+## [1.0.0] - 2026-12-11
+
+A rewrite, which replaced the 0.x app at https://leikkipuistokartta.fi.
+
+### Changed
+
+- There is no backend: the app, the playgrounds and the base map are static files on bunny.net.
+- Visits, ratings, notes and edits stay in the browser's IndexedDB. A backup file exports them, and an import shows what it would merge first.
+- The base map is vector tiles from Protomaps, hosted with the site: Finland up to zoom 15, and the rest of the world up to zoom 8. The aerial view stays.
+- A new UI in Finnish and English: the map on one page, and everything else in a sidebar, or on a phone a sheet below the map.
+- The master playground data is GeoParquet in `data/`, in git. `pg` builds, checks and deploys it.
+
+### Added
+
+- Search by name and municipality, filters that are saved, and statistics per municipality and per year.
+- A playground's visit dates, a rating from 1 to 5, a note, and directions in the device's map app, Google Maps or OpenStreetMap.
+- Edits in the browser: move, rename, add or delete a playground, then export the changes as a file to send through an issue form.
+- The map view and the open playground in the URL.
+- The app installs on a phone and works offline.
+- `pg osm-sync` and `pg municipal-sync` update the playgrounds from OpenStreetMap and the cities' open data.
+
+### Removed
+
+- Accounts and sign-in, and public ratings.
+- The OpenStreetMap and Carto raster base maps, which the vector base map replaces.

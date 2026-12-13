@@ -23,6 +23,7 @@ This is the target. Check the plan for what exists so far.
 - `fixtures/`: test cases that `web/` and `tools/` share.
 - `docs/`: the plan and data documentation.
 - `RUNBOOK.md`: operating procedures.
+- `CHANGELOG.md`: the changes in each release.
 
 ## Checks
 
@@ -56,6 +57,7 @@ Staging holds one deploy at a time: the last one. The label leaves the base map 
 ## Rules
 
 - Deliver changes as pull requests to `main`, not as direct pushes, unless the owner says otherwise. A push to `main` goes live.
+- Add a line under `## [Unreleased]` in `CHANGELOG.md` for each change that people using the site or working on the repo would notice, in the same pull request. A release is a pull request that turns Unreleased into a version. Merging it publishes the GitHub release (RUNBOOK, "Releases").
 - Keep dependencies few. The plan lists the intended ones (decision 4). App JS has a 40 KB gzip budget, not counting the map libraries (MapLibre, pmtiles and `@protomaps/basemaps`).
 - Prefer European providers.
 - Never overwrite a published PMTiles file in place. Upload it under a new dated name.
