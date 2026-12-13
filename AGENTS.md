@@ -46,7 +46,7 @@ Once a pull request that changes `web/`, `data/` or the code that builds the dat
    gh pr checks <number> --watch
    ```
 
-   `--watch` stops as soon as nothing is pending, so started any earlier it can stop before the run's checks appear, or on the passed checks of the last run. The jobs are `reset`, `app / build`, `app / deploy` and `data / publish`.
+   `--watch` stops as soon as nothing is pending, so started any earlier it can stop before the run's checks appear, or on the passed checks of the last run. The jobs are `reset`, `app / build`, `app / deploy`, `data / publish` and `comment`, which comments on the pull request what went to staging, or that the deploy failed.
 3. Check the change at https://next.leikkipuistokartta.fi/, in a browser if you have one, and say in the pull request what you checked.
 
 The workflow adds a "Deploy to staging" box to the end of each new pull request's description, which does the same as the label for people on GitHub. Keep it when you change the description.
