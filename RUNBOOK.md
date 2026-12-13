@@ -39,7 +39,7 @@ To go back to an older version, read [Restore](#restore) first.
 
 `https://next.leikkipuistokartta.fi/` is a second, separate site, so a change can be tried before it goes live. It runs whatever app, data and base map were last published to it.
 
-To put a pull request on staging, tick "Deploy to staging" at the end of its description, or add the label `staging` to it. The Staging workflow (`.github/workflows/staging.yml`) adds the box to each new pull request. It deploys the app and data of the pull request merged with `main`, which is what would go live, then clears the box or takes the label off, so either works again. A pull request opened before the workflow existed has no box: add the line `- [ ] Deploy to staging` to its description, or use the label. The about page on staging shows that merge commit, not the branch's last commit. The pull request shows the deployment, with a link to the site. The base map stays as it is. GitHub runs no pull request workflows while a pull request has conflicts, so resolve them first, or use Run workflow on its branch. A pull request from a fork can't deploy, because GitHub gives its runs no secrets.
+To put a pull request on staging, tick "Deploy to staging" at the end of its description, or add the label `staging` to it. The Staging workflow (`.github/workflows/staging.yml`) adds the box to each new pull request. It deploys the app and data of the pull request merged with `main`, which is what would go live, then clears the box or takes the label off, so either works again. A pull request opened before the workflow existed has no box: add the line `- [ ] Deploy to staging` to its description, or use the label. The about page on staging shows that merge commit, not the branch's last commit. Each deploy comments on the pull request what went to staging, or that it failed, with a link to the run. The base map stays as it is. GitHub runs no pull request workflows while a pull request has conflicts, so resolve them first, or use Run workflow on its branch. A pull request from a fork can't deploy, because GitHub gives its runs no secrets.
 
 Each `pg` command that publishes goes to one site: production, or staging with `--staging`. The workflows that publish take the same choice when run by hand, with `staging` as the default, and take production from `main` only:
 
@@ -49,7 +49,7 @@ Each `pg` command that publishes goes to one site: production, or staging with `
 | The playground data | Data, the branch and `staging` | `uv run pg build && uv run pg publish --staging` |
 | The base map | Base map, the branch and `staging` | `uv run pg basemap --publish --staging` |
 
-Pushes to `main` and the scheduled base map refresh publish to production only, so staging's data and base map stay as they were last published there. Publish `main`'s to staging when a test needs the current ones. Staging shows whatever was deployed there last. A deploy from the label shows on its pull request. After a deploy by hand, say in the PR which branch is on staging.
+Pushes to `main` and the scheduled base map refresh publish to production only, so staging's data and base map stay as they were last published there. Publish `main`'s to staging when a test needs the current ones. Staging shows whatever was deployed there last. A deploy from the box or the label comments on its pull request. After a deploy by hand, say in the PR which branch is on staging.
 
 How it works:
 
