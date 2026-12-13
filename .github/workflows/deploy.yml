@@ -1,8 +1,8 @@
 name: Deploy
 
 # Deploys the web app with `pg deploy-web`. CI calls this once its web checks pass on a push
-# to main that changes web/, and deploys to production. Staging calls it for a pull request
-# with the `staging` label.
+# to main that changes web/, and deploys to production. Staging calls it to deploy a pull
+# request.
 # Run by hand, it deploys the chosen branch to staging (next.leikkipuistokartta.fi), or main
 # to production. Production refuses any other branch.
 # RUNBOOK.md, "Deploy the web app" and "Staging", has the details.

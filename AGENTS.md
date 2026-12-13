@@ -2,7 +2,7 @@
 
 A map of playgrounds in Finland, where people mark the ones they have visited. The Finnish name is Leikkipuistokartta.
 
-The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/1.0-plan.md` is its plan, and it records which steps are done. `docs/follow-ups.md` holds what's left of it. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows publish to with `--staging` or the `staging` target: the app, data and base map from any branch, by hand or with the `staging` label on a pull request (RUNBOOK, "Staging").
+The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/1.0-plan.md` is its plan, and it records which steps are done. `docs/follow-ups.md` holds what's left of it. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows publish to with `--staging` or the `staging` target: the app, data and base map from any branch, by hand, or from a pull request with its `staging` label or "Deploy to staging" box (RUNBOOK, "Staging").
 
 ## Architecture
 
@@ -46,8 +46,10 @@ Once a pull request that changes `web/`, `data/` or the code that builds the dat
    gh pr checks <number> --watch
    ```
 
-   `--watch` stops as soon as nothing is pending, so started any earlier it can stop before the run's checks appear, or on the passed checks of the last run. The jobs are `unlabel`, `app / build`, `app / deploy` and `data / publish`.
+   `--watch` stops as soon as nothing is pending, so started any earlier it can stop before the run's checks appear, or on the passed checks of the last run. The jobs are `reset`, `app / build`, `app / deploy` and `data / publish`.
 3. Check the change at https://next.leikkipuistokartta.fi/, in a browser if you have one, and say in the pull request what you checked.
+
+The workflow adds a "Deploy to staging" box to the end of each new pull request's description, which does the same as the label for people on GitHub. Keep it when you change the description.
 
 Staging holds one deploy at a time: the last one. The label leaves the base map as it is. For a change to the base map, also run `gh workflow run basemap.yml --ref <branch> -f target=staging`, which takes about 25 minutes.
 

@@ -4,8 +4,8 @@ name: Data
 # changes it, or changes the code that builds it. Publishing what is already stored changes
 # nothing.
 # Run by hand, it publishes the chosen branch's data to staging (next.leikkipuistokartta.fi),
-# or main's to production. Production refuses any other branch. Staging calls it for a pull
-# request with the `staging` label.
+# or main's to production. Production refuses any other branch. Staging calls it to deploy a
+# pull request.
 # RUNBOOK.md, "Publish playground data" and "Staging", has the details.
 on:
   push:

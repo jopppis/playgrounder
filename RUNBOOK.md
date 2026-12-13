@@ -39,7 +39,7 @@ To go back to an older version, read [Restore](#restore) first.
 
 `https://next.leikkipuistokartta.fi/` is a second, separate site, so a change can be tried before it goes live. It runs whatever app, data and base map were last published to it.
 
-To put a pull request on staging, add the label `staging` to it. The Staging workflow (`.github/workflows/staging.yml`) deploys the app and data of the pull request merged with `main`, which is what would go live, then takes the label off, so adding it again deploys again. The about page on staging shows that merge commit, not the branch's last commit. The pull request shows the deployment, with a link to the site. The base map stays as it is. GitHub runs no pull request workflows while a pull request has conflicts, so resolve them first, or use Run workflow on its branch. A pull request from a fork can't deploy, because GitHub gives its runs no secrets.
+To put a pull request on staging, tick "Deploy to staging" at the end of its description, or add the label `staging` to it. The Staging workflow (`.github/workflows/staging.yml`) adds the box to each new pull request. It deploys the app and data of the pull request merged with `main`, which is what would go live, then clears the box or takes the label off, so either works again. A pull request opened before the workflow existed has no box: add the line `- [ ] Deploy to staging` to its description, or use the label. The about page on staging shows that merge commit, not the branch's last commit. The pull request shows the deployment, with a link to the site. The base map stays as it is. GitHub runs no pull request workflows while a pull request has conflicts, so resolve them first, or use Run workflow on its branch. A pull request from a fork can't deploy, because GitHub gives its runs no secrets.
 
 Each `pg` command that publishes goes to one site: production, or staging with `--staging`. The workflows that publish take the same choice when run by hand, with `staging` as the default, and take production from `main` only:
 
@@ -57,7 +57,7 @@ How it works:
 - Staging has no S3 secret, so `pg` uploads its base map archives through the HTTP API, the 2 GB one as a single upload. Publishing a whole base map to staging with the workflow took 25 minutes on 2026-12-13. Only staging's base map is slower for it. To use S3 there too, copy the S3 secret from Storage → `playgrounder-staging` → S3 into `.env` and the `staging` environment as `BUNNY_STAGING_S3_SECRET`, set `s3_secret="BUNNY_STAGING_S3_SECRET"` in `bunny.STAGING`, and pass the secret to `pg basemap` in `.github/workflows/basemap.yml`.
 - Staging is another origin, so its IndexedDB, service worker and backups are its own. Testing there never changes anyone's visits on the site. A backup file from the site can be imported there to test with real visits.
 - Staging sends `X-Robots-Tag: noindex`, and otherwise the same headers as the site.
-- Adding a label takes triage or write access to the repository. The `staging` environment accepts any branch, so anyone who can push a branch to the repository can publish to staging. Nobody else can.
+- Adding a label takes triage or write access to the repository, and ticking the box takes the right to edit the description, which its author and those with write access have. The `staging` environment accepts any branch, so anyone who can push a branch to the repository can publish to staging. Nobody else can.
 
 ### Setting staging up
 
