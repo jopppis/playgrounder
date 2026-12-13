@@ -209,13 +209,7 @@ class Plan:
 def make_plan(zone: dict[str, Any], site: bunny.Site = bunny.PRODUCTION) -> Plan:
     plan = Plan()
     have = {h["Value"]: h for h in zone.get("Hostnames") or () if not h.get("IsSystemHostname")}
-    # Another site's hostname moves only once that site has a pull zone to take it.
-    elsewhere = {
-        host
-        for other in bunny.SITES
-        if other is not site and other.pull_zone_id is not None
-        for host in other.hostnames
-    }
+    elsewhere = {host for other in bunny.SITES if other is not site for host in other.hostnames}
     for host in site.hostnames:
         current = have.get(host) or {}
         if not current:
@@ -305,9 +299,6 @@ def fetch_zone(site: bunny.Site) -> dict[str, Any]:
 
 def configure(site: bunny.Site, *, apply_changes: bool) -> int:
     print(f"{site.name} ({site.hostname}):")
-    if site.pull_zone_id is None:
-        print('  no pull zone yet; RUNBOOK.md, "Staging", says how to make one')
-        return 0
     plan = make_plan(fetch_zone(site), site)
     show(plan)
     if plan.empty():

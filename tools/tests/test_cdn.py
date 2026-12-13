@@ -1,5 +1,3 @@
-import dataclasses
-
 from pgtools import bunny, cdn
 
 
@@ -101,26 +99,14 @@ def test_matching_staging_zone_needs_no_changes():
     assert cdn.make_plan(matching_zone(bunny.STAGING), bunny.STAGING).empty()
 
 
-def test_hostname_of_another_site_is_removed_so_it_can_move(monkeypatch):
-    staging = dataclasses.replace(bunny.STAGING, pull_zone_id=1)
-    monkeypatch.setattr(bunny, "SITES", (bunny.PRODUCTION, staging))
-    zone = matching_zone()
-    zone["Hostnames"].append(hostname(staging.hostname))
-
-    plan = cdn.make_plan(zone)
-
-    assert plan.remove_hostnames == [staging.hostname]
-    assert not plan.other_hostnames
-
-
-def test_hostname_stays_until_its_site_has_a_pull_zone():
+def test_hostname_of_another_site_is_removed_so_it_can_move():
     zone = matching_zone()
     zone["Hostnames"].append(hostname(bunny.STAGING.hostname))
 
     plan = cdn.make_plan(zone)
 
-    assert plan.empty()
-    assert plan.other_hostnames == [bunny.STAGING.hostname]
+    assert plan.remove_hostnames == [bunny.STAGING.hostname]
+    assert not plan.other_hostnames
 
 
 def test_staging_takes_data_and_base_map_from_production():

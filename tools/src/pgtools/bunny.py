@@ -38,7 +38,7 @@ class Site:
     """
 
     name: str
-    pull_zone_id: int | None  # None until the zone is created (RUNBOOK, "Staging")
+    pull_zone_id: int
     cdn_hostname: str
     storage_zone: str
     # The environment variable that holds the storage zone's password.
@@ -66,7 +66,7 @@ PRODUCTION = Site(
 # anyone's visits on the site.
 STAGING = Site(
     name="staging",
-    pull_zone_id=None,
+    pull_zone_id=7190603,
     cdn_hostname="playgrounder-staging.b-cdn.net",
     storage_zone="playgrounder-staging",
     storage_password="BUNNY_STAGING_STORAGE_PASSWORD",
