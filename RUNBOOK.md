@@ -16,7 +16,7 @@ Each command deploys to production, or with `--staging` to [staging](#staging), 
 
 ## Deploy the app
 
-CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy-app` job runs `.github/workflows/deploy-app.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the target's environment (`production` or `staging`), uploads the build with `pg deploy-app --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy app → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. There is no release step: each push to `main` that passes CI goes live.
+CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy-app` job runs `.github/workflows/deploy-app.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the target's environment (`production` or `staging`), uploads the build with `pg deploy-app --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy app → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. Each push to `main` that passes CI goes live. A [release](#releases) deploys nothing.
 
 The about page shows the version: the date and short hash of the commit the build was made from, linked to the commit on GitHub. The build writes it into `index.html` (`web/vite.config.ts`). A build with uncommitted changes shows the commit they were made on.
 
@@ -97,6 +97,26 @@ Done once, in this order:
 5. Run `uv run pg cdn-config`, then `uv run pg cdn-config --apply`. It removes `next.leikkipuistokartta.fi` from production's pull zone, which no longer redirects it, and adds it to staging's with a certificate.
 6. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to deploy by hand.
 7. Deploy `main`'s app, playgrounds and base map to staging, as above, and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
+
+## Releases
+
+[CHANGELOG.md](CHANGELOG.md) lists the changes in each release, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each merge to `main` that adds to it is a release. A release deploys nothing, because each push to `main` goes live on its own: it names that state of `main`, and its notes say what changed.
+
+- **Changes:** a pull request with a change that people using the site or working on the repo would notice adds a line under `## [Unreleased]`, in the subsection that fits: Added, Changed, Deprecated, Removed, Fixed or Security. A dependency update gets a line only if it changes something people see.
+- **Versions** are named after the day of the release in Helsinki, as `YYYY.MM.DD`: 2026.12.20, then 2026.12.20.2 for the day's second release. The tags are `v2026.12.20` and so on. 1.0.0 was the last version with a semantic version number.
+- **Workflow:** the Release workflow (`.github/workflows/release.yml`) runs `pg release` on each push to `main`. If Unreleased lists changes, it turns them into a version, commits `CHANGELOG.md` to `main` as `github-actions[bot]`, and publishes the release on GitHub, tagged on that commit, with the version's section as its notes. That commit is the only direct push to `main`, and starts no workflows, so no CI and no deploy. A push that adds nothing under Unreleased releases nothing. On each pull request that changes the changelog, `pg release --dry-run` checks its form and shows the release that merging would make.
+- **Checks against GitHub:** each run, the dry run too, fails if a released version in the changelog has notes that differ from its release on GitHub, and shows the lines. They differ when a pull request that started before a release adds a line next to the released ones: git can merge it with no conflict, into the released version. Move the line under Unreleased in a pull request. A correction makes them differ too, until it is in both places: see Corrections.
+- **Pull requests:** after each release, Unreleased on `main` is empty again. Two open pull requests that both add to it conflict in `CHANGELOG.md` once one is merged and released. Update the other from `main` and put its lines back under `## [Unreleased]`, above the version `main` has released since. In a rebase, `main`'s side of the conflict comes first, so keeping both sides in order puts them in the released version.
+- **Merges close together:** each run releases everything under Unreleased on `main` as it finds it, so two merges a few seconds apart can make one release. If `main` moves on before the run pushes, it stops, and the run for the newer push releases the changes.
+- **If the run fails:** run Actions → Release → Run workflow on `main`. It releases anything left under Unreleased, and publishes any version in the changelog that GitHub has no release for, tagged on `main`'s head. `uv run pg release --dry-run` shows what it would do. Without `--dry-run`, it works locally too, on `main` as GitHub has it, with `gh` signed in. If it failed because a released version differs from its release on GitHub, running it again fails the same way: make the two agree first.
+- **Corrections:** `pg release` never changes a published release, and it fails while a released version's notes in the changelog differ from its release on GitHub. So a correction goes in both places, in this order:
+  1. Edit the release on GitHub.
+  2. Open a pull request that changes the changelog to match. Its dry run checks that the two agree.
+  3. Merge it soon. Until then, the run for each other merge to `main` fails and releases nothing, and their changes wait under Unreleased. The correction's own run releases them.
+
+  The other way round, with the pull request merged first, the runs on `main` fail until the edit on GitHub, and what waited needs a run by hand (If the run fails). An edit on GitHub alone, such as a note added to a release, stops the runs the same way, so add it to the changelog too.
+
+`v1.0.0` was tagged by hand at the cutover. Versions before it are the 0.x app, whose changelog is `CHANGELOG.md` at tag `v0.27.0`.
 
 ## Update municipal boundaries
 

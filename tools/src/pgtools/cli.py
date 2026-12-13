@@ -21,6 +21,7 @@ from pgtools import (
     municipal,
     municipalities,
     osm,
+    release,
     validate,
 )
 
@@ -42,6 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     municipalities.register(subparsers)
     dump.register(subparsers)
     cdn.register(subparsers)
+    release.register(subparsers)
     return parser
 
 
