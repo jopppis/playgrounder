@@ -4,7 +4,8 @@ name: Data
 # changes it, or changes the code that builds it. Publishing what is already stored changes
 # nothing.
 # Run by hand, it publishes the chosen branch's data to staging (next.leikkipuistokartta.fi),
-# or main's to production. Production refuses any other branch.
+# or main's to production. Production refuses any other branch. Staging calls it for a pull
+# request with the `staging` label.
 # RUNBOOK.md, "Publish playground data" and "Staging", has the details.
 on:
   push:
@@ -14,6 +15,15 @@ on:
       - 'data/**'
       - 'tools/src/pgtools/**'
       - 'uv.lock'
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      ref:
+        description: 'The commit whose data to publish. Empty means the one the workflow runs on.'
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       target:
@@ -25,17 +35,17 @@ on:
 permissions:
   contents: read
 
-# pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
-# the same site. A push has no inputs, and goes to production.
-concurrency:
-  group: manifest-${{ inputs.target || 'production' }}
-  cancel-in-progress: false
-
 jobs:
   publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: ${{ inputs.target || 'production' }}
+    # pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
+    # the same site. A push has no inputs, and goes to production. The group is on the job, so
+    # that it holds when another workflow calls this one.
+    concurrency:
+      group: manifest-${{ inputs.target || 'production' }}
+      cancel-in-progress: false
     steps:
       - name: Production takes main only
         if: inputs.target == 'production' && github.ref != 'refs/heads/main'
@@ -44,6 +54,7 @@ jobs:
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked

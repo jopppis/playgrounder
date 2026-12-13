@@ -2,7 +2,7 @@
 
 A map of playgrounds in Finland, where people mark the ones they have visited. The Finnish name is Leikkipuistokartta.
 
-The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/1.0-plan.md` is its plan, and it records which steps are done. `docs/follow-ups.md` holds what's left of it. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows publish to with `--staging` or the `staging` target: the app, data and base map from any branch, by hand (RUNBOOK, "Staging").
+The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/1.0-plan.md` is its plan, and it records which steps are done. `docs/follow-ups.md` holds what's left of it. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows publish to with `--staging` or the `staging` target: the app, data and base map from any branch, by hand or with the `staging` label on a pull request (RUNBOOK, "Staging").
 
 ## Architecture
 
@@ -33,6 +33,16 @@ Run these before calling a change done:
 - tools: `uv run ruff check && uv run ruff format --check && uv run pytest && uv run pg validate`, from the repo root. The uv project (`pyproject.toml`, `uv.lock`, `.venv`) is at the root, and the code is in `tools/`.
 
 CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and `tools/` changed. Once the web checks pass on `main`, it deploys the app (`deploy.yml`), and `data.yml` publishes changes to `data/`.
+
+## Staging
+
+Once a pull request that changes `web/` or `data/` is open, deploy it to staging and check the change there:
+
+1. `gh pr edit <number> --add-label staging`. The Staging workflow deploys the pull request's app and data, then takes the label off. Add it again after each push you want to try.
+2. `gh pr checks <number> --watch` waits for it. The jobs are `unlabel`, `app / build`, `app / deploy` and `data / publish`.
+3. Check the change at https://next.leikkipuistokartta.fi/, in a browser if you have one, and say in the pull request what you checked.
+
+Staging holds one deploy at a time: the last one. The label leaves the base map as it is. For a change to the base map, also run `gh workflow run basemap.yml --ref <branch> -f target=staging`, which takes about 25 minutes.
 
 ## Rules
 
