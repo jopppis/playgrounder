@@ -234,7 +234,7 @@ uv run pg cdn-config --apply  # make the pull zones match
 - **Hostnames:** `leikkipuistokartta.fi` is the site. `www.leikkipuistokartta.fi` redirects to it with 301, keeping the path. `next.leikkipuistokartta.fi` is [staging](#staging), on its own pull zone. A hostname listed for one site is removed from the other's pull zone. The command adds a missing hostname, gets it a free certificate and forces HTTPS. The domain's DNS is on Bunny DNS, so the certificate is validated through DNS, and works before the hostname points at the pull zone. It leaves hostnames it doesn't list alone.
 - **Edge rules** whose description starts with `pg: ` belong to the command: it rewrites them, and deletes the ones it no longer lists. It leaves other edge rules alone and lists them.
 
-Changes reach the edge servers within about a minute, a new certificate within a few.
+Changes reach the edge servers within about a minute, a new certificate within a few. If a hostname still gets the `*.b-cdn.net` certificate after 15 minutes although the pull zone lists one (`HasCertificate`), ask for it again: `GET /pullzone/loadFreeCertificate?hostname=<host>&useOnlyHttp01=false`, as `cdn.apply` does. That fixed `next.` when it moved to staging on 2026-12-13.
 
 ### DNS
 
