@@ -1,8 +1,8 @@
 # Changelog
 
-The changes in each release of Leikkipuistokartta. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The changes in each release of Leikkipuistokartta. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). After 1.0.0, each version is named after the day it was released, in Helsinki: 2026.12.20, then 2026.12.20.2 for that day's second release.
 
-Each push to `main` goes live, so the changes under Unreleased are already on the site. A release names what `main` holds at one point: once a pull request that turns Unreleased into a version is merged, the Release workflow tags the merge and publishes the version's notes on GitHub. RUNBOOK.md, "Releases", has the details.
+Each pull request adds its changes under Unreleased. Once it is merged, the Release workflow turns Unreleased into a version, commits this file to `main` and publishes the release on GitHub. A merge that adds nothing under Unreleased releases nothing. RUNBOOK.md, "Releases", has the details.
 
 Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in [CHANGELOG.md at v0.27.0](https://github.com/jopppis/playgrounder/blob/v0.27.0/CHANGELOG.md).
 
@@ -13,7 +13,7 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 - The sidebar's list starts with the playgrounds nearest to the map's centre that pass the filters, 20 to a page.
 - The about page gives an address for feedback and security reports. SECURITY.md says how to report a vulnerability.
 - A staging site, https://next.leikkipuistokartta.fi, with its own playgrounds and base map. A pull request's `staging` label or its "Deploy to staging" box puts the pull request there, merged with `main`, and the deploy comments on the pull request.
-- This changelog, and the Release workflow, which publishes each version in it on GitHub.
+- This changelog. Each merge that adds to it is released on GitHub, as a version named after the day.
 
 ### Changed
 

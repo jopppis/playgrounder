@@ -18,11 +18,17 @@ Intro.
 
 - Something new.
 
-## [1.1.0] - 2026-12-20
+## [2026.12.20.2] - 2026-12-20
 
 ### Fixed
 
 - A fix.
+
+## [2026.12.20] - 2026-12-20
+
+### Added
+
+- A feature.
 
 ## [1.0.0] - 2026-12-11
 
@@ -33,23 +39,31 @@ A rewrite.
 - Everything.
 """
 
+DAY = date(2026, 12, 21)
 
-def test_parse_reads_the_versions_newest_first():
-    releases = release.parse(CHANGELOG)
-    assert [(r.tag, r.day) for r in releases] == [
-        ("v1.1.0", date(2026, 12, 20)),
+
+def test_parse_reads_unreleased_and_the_versions_newest_first():
+    changelog = release.parse(CHANGELOG)
+    assert changelog.unreleased == "### Added\n\n- Something new."
+    assert changelog.has_changes
+    assert [(r.tag, r.day) for r in changelog.releases] == [
+        ("v2026.12.20.2", date(2026, 12, 20)),
+        ("v2026.12.20", date(2026, 12, 20)),
         ("v1.0.0", date(2026, 12, 11)),
     ]
-    assert releases[0].notes == "### Fixed\n\n- A fix."
-    assert releases[1].notes == "A rewrite.\n\n### Changed\n\n- Everything."
+    assert changelog.releases[0].notes == "### Fixed\n\n- A fix."
+    assert changelog.releases[2].notes == "A rewrite.\n\n### Changed\n\n- Everything."
 
 
-def test_parse_takes_a_changelog_with_nothing_released():
-    assert release.parse("# Changelog\n\n## [Unreleased]\n") == []
+@pytest.mark.parametrize("unreleased", ["", "### Added\n\n### Fixed\n"])
+def test_unreleased_with_no_entries_has_no_changes(unreleased):
+    changelog = release.parse(f"# Changelog\n\n## [Unreleased]\n\n{unreleased}")
+    assert not changelog.has_changes
+    assert changelog.releases == []
 
 
 def test_the_repos_changelog_parses():
-    assert release.parse(release.CHANGELOG.read_text(encoding="utf-8"))
+    release.parse(release.CHANGELOG.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(
@@ -57,20 +71,20 @@ def test_the_repos_changelog_parses():
     [
         ("# Changelog\n", "the first section must be ## [Unreleased]"),
         ("## [1.0.0] - 2026-12-11\n\n- A.\n", "the first section must be ## [Unreleased]"),
-        ("## [Unreleased]\n\n## 1.0.0\n\n- A.\n", "line 3: '## 1.0.0' must read"),
-        ("## [Unreleased]\n\n## [1.0.0] - 2026-13-01\n\n- A.\n", "line 3: '## [1.0.0] - "),
+        ("## [Unreleased]\n\n## 2026.12.20\n\n- A.\n", "line 3: '## 2026.12.20' must read"),
+        ("## [Unreleased]\n\n## [2026.12.20] - 2026-13-01\n\n- A.\n", "line 3: '## [2026.12"),
         ("## [Unreleased]\n\n## [Unreleased]\n\n- A.\n", "line 3: '## [Unreleased]' must"),
         ("## [Unreleased]\n\n## [1.0.0] - 2026-12-11\n\n", "line 3: v1.0.0 has no notes"),
         ("## [Unreleased]\n\n### Improved\n", "line 3: '### Improved' must be one of"),
         (
             "## [Unreleased]\n\n## [1.0.0] - 2026-12-11\n\n- A.\n\n"
-            "## [1.1.0] - 2026-12-10\n\n- B.\n",
-            "line 7: v1.1.0 must be older than v1.0.0 above it",
+            "## [2026.12.10] - 2026-12-10\n\n- B.\n",
+            "line 7: v2026.12.10 must be older than v1.0.0 above it",
         ),
         (
-            "## [Unreleased]\n\n## [1.1.0] - 2026-12-11\n\n- A.\n\n"
+            "## [Unreleased]\n\n## [2026.12.20] - 2026-12-11\n\n- A.\n\n"
             "## [1.0.0] - 2026-12-12\n\n- B.\n",
-            "line 7: v1.0.0 must not be dated after v1.1.0",
+            "line 7: v1.0.0 must not be dated after v2026.12.20",
         ),
     ],
 )
@@ -79,127 +93,204 @@ def test_parse_refuses_mistakes(text, error):
         release.parse(text)
 
 
-class FakeGitHub:
-    """Answers the gh commands `pg release` runs, and records them."""
+def test_next_name_is_the_day_then_a_count():
+    releases = release.parse(CHANGELOG).releases
+    assert release.next_name(DAY, releases) == "2026.12.21"
+    assert release.next_name(date(2026, 12, 20), releases) == "2026.12.20.3"
+    assert release.next_name(date(2027, 1, 5), []) == "2027.01.05"
 
-    def __init__(self, releases=(), tags=(), fail=None):
+
+def test_cut_turns_unreleased_into_the_version():
+    changelog = release.parse(release.cut(CHANGELOG, "2026.12.21", DAY))
+    assert not changelog.has_changes
+    assert changelog.releases[0] == release.Release(
+        "2026.12.21", DAY, "### Added\n\n- Something new."
+    )
+    assert len(changelog.releases) == 4
+
+
+class Fake:
+    """Answers the git and gh commands `pg release` runs, and records them."""
+
+    def __init__(self, releases=(), tags=(), behind=False, dirty=False, rejected=False, fail=None):
         self.releases = set(releases)
         self.tags = set(tags)
+        self.head = "abc123"
+        self.github_head = "fff999" if behind else "abc123"
+        self.dirty = dirty
+        self.rejected = rejected
         self.fail = fail
         self.calls: list[tuple[list[str], str | None]] = []
 
     def __call__(self, command, *, input=None, **kw):
         self.calls.append((command, input))
-        args = command[1:]
+        tool, args = command[0], command[1:]
 
-        def answer(code, out="", err=""):
+        def answer(code=0, out="", err=""):
             return subprocess.CompletedProcess(command, code, out, err)
 
+        if tool == "git":
+            match args[0]:
+                case "fetch":
+                    return answer()
+                case "rev-parse":
+                    return answer(out=self.github_head if args[1] == "FETCH_HEAD" else self.head)
+                case "diff":
+                    return answer(1 if self.dirty else 0)
+                case "commit":
+                    self.head = "def456"
+                    return answer()
+                case "push":
+                    if self.rejected:
+                        return answer(1, err=" ! [rejected]  HEAD -> main (fetch first)")
+                    return answer()
+                case "reset":
+                    self.head = "abc123"
+                    return answer()
         if self.fail:
             return answer(1, err=self.fail)
         if args[:2] == ["release", "view"]:
-            return answer(0) if args[2] in self.releases else answer(1, err="release not found")
+            return answer() if args[2] in self.releases else answer(1, err="release not found")
         if args[0] == "api":
             tag = args[1].rsplit("/", 1)[1]
-            return answer(0) if tag in self.tags else answer(1, err="gh: Not Found (HTTP 404)")
+            return answer() if tag in self.tags else answer(1, err="gh: Not Found (HTTP 404)")
         if args[:2] == ["release", "create"]:
             self.releases.add(args[2])
-            return answer(0, out=f"https://github.com/o/r/releases/tag/{args[2]}\n")
+            return answer(out=f"https://github.com/o/r/releases/tag/{args[2]}\n")
         raise AssertionError(command)
 
+    def ran(self, *start):
+        return [(c, i) for c, i in self.calls if c[: len(start)] == list(start)]
+
     def created(self):
-        return [(c, i) for c, i in self.calls if c[1:3] == ["release", "create"]]
+        """Each release created: its tag, the target of a new tag, and the notes."""
+        return [(c[3], c[-1], i) for c, i in self.ran("gh", "release", "create")]
 
 
 @pytest.fixture
-def changelog(tmp_path):
+def changelog(tmp_path, monkeypatch):
+    monkeypatch.setattr(release, "today", lambda: DAY)
     path = tmp_path / "CHANGELOG.md"
     path.write_text(CHANGELOG)
     return path
 
 
 @pytest.fixture
-def github(monkeypatch):
+def fake(monkeypatch):
     def install(**kw):
-        fake = FakeGitHub(**kw)
-        monkeypatch.setattr(subprocess, "run", fake)
-        return fake
+        commands = Fake(**kw)
+        monkeypatch.setattr(subprocess, "run", commands)
+        return commands
 
     return install
 
 
-def run(changelog, dry_run=False, target=None):
-    return release.run(argparse.Namespace(changelog=changelog, dry_run=dry_run, target=target))
+def run(changelog, dry_run=False):
+    return release.run(argparse.Namespace(changelog=changelog, dry_run=dry_run))
 
 
-def test_release_publishes_the_newest_version_on_the_target(changelog, github, capsys):
-    gh = github(releases={"v1.0.0"})
-    assert run(changelog, target="abc123") == 0
-    assert gh.created() == [
-        (
-            [
-                "gh",
-                *("release", "create", "v1.1.0", "--title", "v1.1.0", "--notes-file", "-"),
-                *("--target", "abc123"),
-            ],
-            "### Fixed\n\n- A fix.",
-        )
+PUBLISHED = {"v2026.12.20.2", "v2026.12.20", "v1.0.0"}
+NOTHING_NEW = CHANGELOG.replace("### Added\n\n- Something new.\n\n", "", 1)
+
+
+def test_release_commits_unreleased_as_a_version_and_publishes_it(changelog, fake, capsys):
+    commands = fake(releases=PUBLISHED)
+    assert run(changelog) == 0
+
+    assert release.parse(changelog.read_text()).releases[0].name == "2026.12.21"
+    commit = ["-m", "Release 2026.12.21", "--", str(changelog)]
+    assert commands.ran("git", "commit")[0][0][-4:] == commit
+    assert commands.ran("git", "push")[0][0][-2:] == ["origin", "HEAD:refs/heads/main"]
+    assert commands.created() == [("v2026.12.21", "def456", "### Added\n\n- Something new.")]
+    out = capsys.readouterr().out
+    assert "releasing 2026.12.21, with these notes:\n\n### Added\n\n- Something new." in out
+    assert (
+        "published https://github.com/o/r/releases/tag/v2026.12.21, on a new tag on def456" in out
+    )
+
+
+def test_release_publishes_older_unpublished_versions_first(changelog, fake, capsys):
+    commands = fake(releases={"v1.0.0"}, tags={"v2026.12.20"})
+    assert run(changelog) == 0
+    assert [(tag, target) for tag, target, _ in commands.created()] == [
+        ("v2026.12.20", "def456"),
+        ("v2026.12.20.2", "def456"),
+        ("v2026.12.21", "def456"),
     ]
-    out = capsys.readouterr().out
-    assert "publishing v1.1.0, dated 2026-12-20, on a new tag on abc123" in out
-    assert "published https://github.com/o/r/releases/tag/v1.1.0" in out
+    assert "on the existing tag v2026.12.20" in capsys.readouterr().out
 
 
-def test_release_uses_a_tag_that_exists(changelog, github, capsys):
-    gh = github(tags={"v1.1.0"})
+def test_release_publishes_a_committed_version_that_github_lacks(changelog, fake):
+    changelog.write_text(NOTHING_NEW)
+    commands = fake(releases={"v2026.12.20", "v1.0.0"})
     assert run(changelog) == 0
-    assert gh.created()[0][0][-2:] == ["--notes-file", "-"]
-    assert "on the existing tag v1.1.0" in capsys.readouterr().out
+    assert commands.ran("git", "commit") == []
+    assert [(tag, target) for tag, target, _ in commands.created()] == [("v2026.12.20.2", "abc123")]
 
 
-def test_release_does_nothing_when_the_version_is_published(changelog, github, capsys):
-    gh = github(releases={"v1.1.0"})
+def test_release_does_nothing_when_unreleased_is_empty(changelog, fake, capsys):
+    changelog.write_text(NOTHING_NEW)
+    commands = fake(releases=PUBLISHED)
     assert run(changelog) == 0
-    assert gh.created() == []
-    assert "v1.1.0 is on GitHub already" in capsys.readouterr().out
+    assert commands.ran("git", "commit") == []
+    assert commands.created() == []
+    assert "Unreleased lists no changes" in capsys.readouterr().out
 
 
-def test_dry_run_shows_the_notes_and_publishes_nothing(changelog, github, capsys):
-    gh = github()
-    assert run(changelog, dry_run=True) == 0
-    assert gh.created() == []
-    out = capsys.readouterr().out
-    assert "would publish v1.1.0, dated 2026-12-20, on a new tag on the head of main" in out
-    assert "- A fix." in out
-
-
-def test_release_with_nothing_released_publishes_nothing(changelog, github, capsys):
-    changelog.write_text("# Changelog\n\n## [Unreleased]\n\n- Soon.\n")
-    gh = github()
+def test_release_stops_when_main_has_moved_on(changelog, fake, capsys):
+    commands = fake(releases=PUBLISHED, rejected=True)
     assert run(changelog) == 0
-    assert gh.calls == []
-    assert "has no version yet" in capsys.readouterr().out
+    assert commands.ran("git", "reset") == [(["git", "reset", "--quiet", "--keep", "HEAD~1"], None)]
+    assert commands.created() == []
+    assert "main has moved on" in capsys.readouterr().out
 
 
-def test_release_refuses_a_broken_changelog(changelog, github, capsys):
-    changelog.write_text("# Changelog\n")
-    gh = github()
+@pytest.mark.parametrize(
+    ("state", "error"),
+    [
+        ({"behind": True}, "check out main as it is on GitHub first"),
+        ({"dirty": True}, "CHANGELOG.md has uncommitted changes"),
+    ],
+)
+def test_release_runs_only_on_main_as_github_has_it(changelog, fake, capsys, state, error):
+    commands = fake(**state)
     assert run(changelog) == 1
-    assert gh.calls == []
+    assert commands.ran("git", "commit") == []
+    assert changelog.read_text() == CHANGELOG
+    assert error in capsys.readouterr().out
+
+
+def test_dry_run_shows_the_release_and_changes_nothing(changelog, fake, capsys):
+    commands = fake(releases={"v2026.12.20", "v1.0.0"})
+    assert run(changelog, dry_run=True) == 0
+    assert commands.ran("git") == []
+    assert commands.created() == []
+    assert changelog.read_text() == CHANGELOG
+    out = capsys.readouterr().out
+    assert "would release 2026.12.21, with these notes:\n\n### Added\n\n- Something new." in out
+    assert "would publish v2026.12.20.2 on a new tag on the head of main" in out
+    assert "would publish v2026.12.21 on a new tag on the head of main" in out
+
+
+def test_release_refuses_a_broken_changelog(changelog, fake, capsys):
+    changelog.write_text("# Changelog\n")
+    commands = fake()
+    assert run(changelog) == 1
+    assert commands.calls == []
     assert "CHANGELOG.md, the first section must be" in capsys.readouterr().out
 
 
-def test_release_stops_when_gh_fails(changelog, github, capsys):
-    gh = github(fail="HTTP 401: Bad credentials")
+def test_release_stops_when_gh_fails(changelog, fake, capsys):
+    commands = fake(fail="HTTP 401: Bad credentials")
     assert run(changelog) == 1
-    assert gh.created() == []
+    assert commands.ran("git", "commit") == []
     assert "failed: HTTP 401: Bad credentials" in capsys.readouterr().out
 
 
-def test_release_says_when_gh_is_missing(changelog, monkeypatch, capsys):
+def test_release_says_when_a_command_is_missing(changelog, monkeypatch, capsys):
     def missing(command, **kw):
         raise FileNotFoundError(command[0])
 
     monkeypatch.setattr(subprocess, "run", missing)
     assert run(changelog) == 1
-    assert "gh is missing" in capsys.readouterr().out
+    assert "git is missing" in capsys.readouterr().out

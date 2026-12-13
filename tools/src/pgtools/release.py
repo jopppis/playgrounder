@@ -1,55 +1,78 @@
-"""`pg release`: publish the newest version in CHANGELOG.md as a GitHub release.
+"""`pg release`: release the changes that CHANGELOG.md lists under Unreleased.
 
-The Release workflow runs it on each push to main that changes CHANGELOG.md, and with
---dry-run on each pull request that does.
+The Release workflow runs it on each push to main, and with --dry-run on each pull request
+that changes the changelog.
 
 1. Reads CHANGELOG.md and checks its form: `## [Unreleased]` first, then a section for each
-   version, such as `## [1.2.0] - 2026-12-20`, newest first, each with notes. Subsections are
-   Keep a Changelog's: Added, Changed, Deprecated, Removed, Fixed and Security.
-2. Takes the newest version. If GitHub has a release for it, there is nothing to do.
-3. Otherwise it publishes the release v1.2.0, with the version's section as its notes. A new
-   tag goes on --target, which the workflow sets to the commit it runs on, or without it on
-   the head of main on GitHub. A tag that exists already stays where it is.
+   version, such as `## [2026.12.20] - 2026-12-20`, newest first. Subsections are Keep a
+   Changelog's: Added, Changed, Deprecated, Removed, Fixed and Security.
+2. If Unreleased lists changes, it turns them into a new version, named after the day in
+   Helsinki: 2026.12.20, then 2026.12.20.2 for the day's second release. It commits the
+   changelog and pushes it to main. If main has moved on meanwhile, it stops there, and the
+   run for the newer push releases the changes.
+3. It publishes each version that GitHub has no release for, oldest first, with the version's
+   section as the notes. A new tag goes on the head of main. A tag that exists, such as
+   v1.0.0, stays where it is.
 
-It needs gh, signed in, or GH_TOKEN with write access to the repository's contents.
+Without --dry-run it runs on main as it is on GitHub. It needs gh, signed in, or GH_TOKEN,
+with write access to the repository's contents.
 """
 
 import argparse
 import re
 import subprocess
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from pgtools import schema
 
 CHANGELOG = schema.REPO / "CHANGELOG.md"
 UNRELEASED = "## [Unreleased]"
-HEADING = re.compile(r"## \[(\d+)\.(\d+)\.(\d+)\] - (\d{4}-\d{2}-\d{2})")
+HEADING = re.compile(r"## \[(\d+(?:\.\d+)+)\] - (\d{4}-\d{2}-\d{2})")
 KINDS = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+TIMEZONE = ZoneInfo("Europe/Helsinki")
 
 
 class ChangelogError(Exception):
     """The changelog isn't in the form `pg release` reads."""
 
 
-class GitHubError(Exception):
-    """gh is missing or failed."""
+class CommandError(Exception):
+    """git or gh is missing or failed."""
 
 
 @dataclass(frozen=True)
 class Release:
-    version: tuple[int, int, int]
+    name: str
     day: date
     notes: str
 
     @property
     def tag(self) -> str:
-        return "v" + ".".join(str(part) for part in self.version)
+        return f"v{self.name}"
+
+    @property
+    def key(self) -> tuple[int, ...]:
+        return tuple(int(part) for part in self.name.split("."))
 
 
-def parse(text: str) -> list[Release]:
-    """The versions in a changelog, newest first. Raises ChangelogError on a mistake."""
+@dataclass(frozen=True)
+class Changelog:
+    unreleased: str
+    releases: list[Release]
+
+    @property
+    def has_changes(self) -> bool:
+        """Whether Unreleased lists anything but subsection headings."""
+        return any(
+            line.strip() and not line.startswith("### ") for line in self.unreleased.splitlines()
+        )
+
+
+def parse(text: str) -> Changelog:
+    """Reads a changelog, versions newest first. Raises ChangelogError on a mistake."""
     sections: list[tuple[int, str, list[str]]] = []
     for number, line in enumerate(text.splitlines(), start=1):
         if line.startswith("### ") and line[4:].strip() not in KINDS:
@@ -65,16 +88,17 @@ def parse(text: str) -> list[Release]:
     for number, heading, body in sections[1:]:
         match = HEADING.fullmatch(heading)
         try:
-            day = date.fromisoformat(match[4]) if match else None
+            day = date.fromisoformat(match[2]) if match else None
         except ValueError:
             day = None
         if not match or not day:
-            raise ChangelogError(f"line {number}: {heading!r} must read ## [1.2.3] - YYYY-MM-DD")
-        major, minor, patch = (int(part) for part in match.groups()[:3])
-        release = Release((major, minor, patch), day, "\n".join(body).strip())
+            raise ChangelogError(
+                f"line {number}: {heading!r} must read ## [2026.12.20] - 2026-12-20"
+            )
+        release = Release(match[1], day, "\n".join(body).strip())
         if not release.notes:
             raise ChangelogError(f"line {number}: {release.tag} has no notes")
-        if releases and release.version >= releases[-1].version:
+        if releases and release.key >= releases[-1].key:
             raise ChangelogError(
                 f"line {number}: {release.tag} must be older than {releases[-1].tag} above it"
             )
@@ -83,93 +107,160 @@ def parse(text: str) -> list[Release]:
                 f"line {number}: {release.tag} must not be dated after {releases[-1].tag}"
             )
         releases.append(release)
-    return releases
+    return Changelog("\n".join(sections[0][2]).strip(), releases)
 
 
-def _gh(*args: str, notes: str | None = None) -> subprocess.CompletedProcess:
+def today() -> date:
+    return datetime.now(TIMEZONE).date()
+
+
+def next_name(day: date, releases: list[Release]) -> str:
+    """The day's first free version: 2026.12.20, then 2026.12.20.2."""
+    base = f"{day.year}.{day.month:02}.{day.day:02}"
+    taken = {release.name for release in releases}
+    name, count = base, 1
+    while name in taken:
+        count += 1
+        name = f"{base}.{count}"
+    return name
+
+
+def cut(text: str, name: str, day: date) -> str:
+    """The changelog with Unreleased turned into the version, under a new, empty Unreleased."""
+    lines = text.splitlines()
+    at = lines.index(UNRELEASED)
+    lines[at : at + 1] = [UNRELEASED, "", f"## [{name}] - {day.isoformat()}"]
+    return "\n".join(lines) + "\n"
+
+
+def _run(*command: str, notes: str | None = None) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(
-            ["gh", *args], cwd=schema.REPO, input=notes, capture_output=True, text=True
+            list(command), cwd=schema.REPO, input=notes, capture_output=True, text=True
         )
     except FileNotFoundError:
-        raise GitHubError("gh is missing; install it from https://cli.github.com") from None
+        raise CommandError(f"{command[0]} is missing") from None
 
 
-def _failed(result: subprocess.CompletedProcess) -> GitHubError:
-    return GitHubError(f"{' '.join(result.args)} failed: {result.stderr.strip()}")
+def _check(*command: str, notes: str | None = None) -> str:
+    result = _run(*command, notes=notes)
+    if result.returncode != 0:
+        raise CommandError(f"{' '.join(command)} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
 
 
 def published(tag: str) -> bool:
     """Whether GitHub has a release for the tag."""
-    result = _gh("release", "view", tag, "--json", "tagName")
+    result = _run("gh", "release", "view", tag, "--json", "tagName")
     if result.returncode == 0:
         return True
     if "release not found" in result.stderr:
         return False
-    raise _failed(result)
+    raise CommandError(f"gh release view {tag} failed: {result.stderr.strip()}")
 
 
 def tagged(tag: str) -> bool:
     """Whether GitHub has the tag."""
-    result = _gh("api", f"repos/{{owner}}/{{repo}}/git/ref/tags/{tag}", "--silent")
+    result = _run("gh", "api", f"repos/{{owner}}/{{repo}}/git/ref/tags/{tag}", "--silent")
     if result.returncode == 0:
         return True
     if "HTTP 404" in result.stderr:
         return False
-    raise _failed(result)
+    raise CommandError(f"gh api for the tag {tag} failed: {result.stderr.strip()}")
+
+
+def unpublished(releases: list[Release]) -> list[Release]:
+    """The newest versions that GitHub has no release for, oldest first. Versions older than
+    the newest published one count as published."""
+    missing = []
+    for release in releases:
+        if published(release.tag):
+            break
+        missing.append(release)
+    return missing[::-1]
+
+
+def on_main(path: Path) -> None:
+    """Raises CommandError unless the checkout is main as GitHub has it, with the changelog
+    as committed."""
+    _check("git", "fetch", "--quiet", "origin", "main")
+    if _check("git", "rev-parse", "HEAD") != _check("git", "rev-parse", "FETCH_HEAD"):
+        raise CommandError("check out main as it is on GitHub first, or use --dry-run")
+    if _run("git", "diff", "--quiet", "HEAD", "--", str(path)).returncode != 0:
+        raise CommandError(f"{path.name} has uncommitted changes")
+
+
+def commit(path: Path, release: Release) -> bool:
+    """Turns Unreleased into the release, commits the changelog and pushes it to main.
+    Returns False, with the commit undone, if main has moved on."""
+    text = cut(path.read_text(encoding="utf-8"), release.name, release.day)
+    path.write_text(text, encoding="utf-8")
+    _check("git", "commit", "--quiet", "-m", f"Release {release.name}", "--", str(path))
+    push = _run("git", "push", "origin", "HEAD:refs/heads/main")
+    if push.returncode == 0:
+        return True
+    if "[rejected]" in push.stderr:
+        _check("git", "reset", "--quiet", "--keep", "HEAD~1")
+        return False
+    raise CommandError(f"git push failed: {push.stderr.strip()}")
+
+
+def publish(release: Release, head: str | None) -> None:
+    """Publishes the release, with a new tag on head. Without a head, says what it would do."""
+    if tagged(release.tag):
+        where = f"the existing tag {release.tag}"
+    else:
+        where = f"a new tag on {head or 'the head of main'}"
+    if head is None:
+        print(f"pg release: would publish {release.tag} on {where}")
+        return
+    create = ["release", "create", release.tag, "--title", release.tag, "--notes-file", "-"]
+    url = _check("gh", *create, "--target", head, notes=release.notes)
+    print(f"pg release: published {url}, on {where}")
 
 
 def run(args: argparse.Namespace) -> int:
     path: Path = args.changelog
     try:
-        releases = parse(path.read_text(encoding="utf-8"))
+        changelog = parse(path.read_text(encoding="utf-8"))
     except ChangelogError as error:
         print(f"pg release: {path.name}, {error}")
         return 1
-    if not releases:
-        print(f"pg release: {path.name} has no version yet, so there is nothing to publish")
-        return 0
-    newest = releases[0]
-    tag = newest.tag
     try:
-        if published(tag):
-            print(f"pg release: {tag} is on GitHub already, so there is nothing to publish")
-            return 0
-        where = (
-            f"the existing tag {tag}"
-            if tagged(tag)
-            else f"a new tag on {args.target or 'the head of main'}"
-        )
-        verb = "would publish" if args.dry_run else "publishing"
-        print(f"pg release: {verb} {tag}, dated {newest.day}, on {where}, with these notes:\n")
-        print(newest.notes, end="\n\n", flush=True)
-        if args.dry_run:
-            return 0
-        create = ["release", "create", tag, "--title", tag, "--notes-file", "-"]
-        if args.target:
-            create += ["--target", args.target]
-        result = _gh(*create, notes=newest.notes)
-        if result.returncode != 0:
-            raise _failed(result)
-    except GitHubError as error:
+        if not args.dry_run:
+            on_main(path)
+        missing = unpublished(changelog.releases)
+        if changelog.has_changes:
+            day = today()
+            new = Release(next_name(day, changelog.releases), day, changelog.unreleased)
+            verb = "would release" if args.dry_run else "releasing"
+            print(f"pg release: {verb} {new.name}, with these notes:\n")
+            print(new.notes, end="\n\n", flush=True)
+            if not args.dry_run and not commit(path, new):
+                print("pg release: main has moved on, and the run for that push releases these")
+                return 0
+            # Published last, so that GitHub marks it as the latest release.
+            missing.append(new)
+        else:
+            print("pg release: Unreleased lists no changes, so there is nothing new to release")
+        head = None if args.dry_run else _check("git", "rev-parse", "HEAD")
+        for release in missing:
+            publish(release, head)
+    except CommandError as error:
         print(f"pg release: {error}")
         return 1
-    print(f"pg release: published {result.stdout.strip()}")
     return 0
 
 
 def register(subparsers) -> None:
     parser = subparsers.add_parser(
         "release",
-        help="publish the newest version in CHANGELOG.md on GitHub",
+        help="release the changes listed under Unreleased in CHANGELOG.md",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--changelog", type=Path, default=CHANGELOG, help="the changelog (default: %(default)s)"
-    )
-    parser.add_argument(
-        "--target", help="the commit a new tag goes on (default: the head of main on GitHub)"
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="only check the changelog and show the release"

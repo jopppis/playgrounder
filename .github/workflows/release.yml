@@ -1,19 +1,17 @@
 name: Release
 
-# Publishes the newest version in CHANGELOG.md as a GitHub release with `pg release`. A push to
-# main that changes the changelog publishes it, unless GitHub has it already, so a push that
-# only adds to Unreleased publishes nothing. A pull request that changes the changelog gets a
-# dry run, which checks the changelog and shows the release that merging would publish. Run by
-# hand on main, it publishes the newest version if a push's run didn't, tagging main's head.
-# A release deploys nothing: each push to main goes live on its own.
+# Releases what CHANGELOG.md lists under Unreleased, with `pg release`, on each push to main.
+# It turns Unreleased into a version named after the day, such as 2026.12.20, commits the
+# changelog to main and publishes the release on GitHub. A push that adds nothing under
+# Unreleased, such as a dependency update, releases nothing. A pull request that changes the
+# changelog gets a dry run, which checks the changelog and shows the release that merging would
+# make. Run by hand on main, it releases anything a push's run left out.
+# A release deploys nothing: each push to main goes live on its own. The changelog commit is
+# pushed with the workflow's token, which starts no workflows, so it runs no CI and no deploy.
 # RUNBOOK.md, "Releases", has the details.
 on:
   push:
     branches: [main]
-    paths:
-      - 'CHANGELOG.md'
-      - '.github/workflows/release.yml'
-      - 'tools/src/pgtools/release.py'
   pull_request:
     paths:
       - 'CHANGELOG.md'
@@ -24,8 +22,9 @@ on:
 permissions:
   contents: read
 
-# One release at a time. A pull request's dry run publishes nothing, so it gets a group of its
-# own, where a newer push cancels it.
+# One release at a time. GitHub keeps one waiting run and cancels an older waiting one, which
+# is safe: each run releases everything under Unreleased on main as it finds it. A pull
+# request's dry run changes nothing, so it gets a group of its own.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('release-dry-run-{0}', github.ref) || 'release' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -51,7 +50,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Creates the tag and the release.
+    # Pushes the changelog commit to main, and creates the tag and the release.
     permissions:
       contents: write
     steps:
@@ -60,13 +59,18 @@ jobs:
         run: |
           echo "::error::Releases come from main, not $GITHUB_REF_NAME."
           exit 1
+      # main as it is now, which may be past the push this run is for. The token stays in the
+      # checkout, so that pg release can push.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
+          ref: main
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
-      # A new tag goes on the commit this run is for: on a push, the merge that added the version.
       - name: pg release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run pg release --target "$GITHUB_SHA"
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: uv run pg release

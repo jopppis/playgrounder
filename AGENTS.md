@@ -57,7 +57,7 @@ Staging holds one deploy at a time: the last one. The label leaves the base map 
 ## Rules
 
 - Deliver changes as pull requests to `main`, not as direct pushes, unless the owner says otherwise. A push to `main` goes live.
-- Add a line under `## [Unreleased]` in `CHANGELOG.md` for each change that people using the site or working on the repo would notice, in the same pull request. A release is a pull request that turns Unreleased into a version. Merging it publishes the GitHub release (RUNBOOK, "Releases").
+- Add a line under `## [Unreleased]` in `CHANGELOG.md` for each change that people using the site or working on the repo would notice, in the same pull request. Merging it releases it: the Release workflow turns Unreleased into a version named after the day, commits that to `main` and publishes the GitHub release (RUNBOOK, "Releases"). That commit is the one direct push to `main`. If `CHANGELOG.md` conflicts with `main`, update from `main` and keep both lines.
 - Keep dependencies few. The plan lists the intended ones (decision 4). App JS has a 40 KB gzip budget, not counting the map libraries (MapLibre, pmtiles and `@protomaps/basemaps`).
 - Prefer European providers.
 - Never overwrite a published PMTiles file in place. Upload it under a new dated name.
