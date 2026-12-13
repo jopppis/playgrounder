@@ -1,7 +1,8 @@
 name: Deploy app
 
 # Deploys the app with `pg deploy-app`. CI calls this once its web checks pass on a push
-# to main that changes web/, with the version its release job made, and deploys to production.
+# to main that changes web/ or makes a release, with the version its release job gives back,
+# and deploys to production.
 # Staging calls it to deploy a pull request.
 # Run by hand, it deploys the chosen branch to staging (next.leikkipuistokartta.fi), or main
 # to production. Production refuses any other branch.

@@ -4,8 +4,10 @@ name: Release
 # to main once the checks pass, and builds the app with the version it gives back. It turns
 # Unreleased into a version named after the day, such as 2026.12.20, commits the changelog to
 # main and publishes the release on GitHub. A push that adds nothing under Unreleased, such as
-# a dependency update, releases nothing, nor does one that main has moved on from: the run for
-# the newer push releases the changes.
+# a dependency update, releases nothing. Nor does one that main has moved on from, as when a
+# newer push came during CI or a run is run again: it publishes the versions in main's
+# changelog that GitHub lacks, and gives back the version that has the push's changes, if main
+# has released them. Otherwise the run for the newer push releases them.
 # Each run checks that the released versions in the changelog have the same notes as their
 # releases on GitHub. It fails when a line has merged into a released version, or while a
 # correction is in only one place. A pull request that changes the changelog gets a dry run,

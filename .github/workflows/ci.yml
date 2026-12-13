@@ -23,7 +23,9 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      web: ${{ steps.filter.outputs.web }}
+      # A push to main that releases runs the web checks and deploys the app, even if it
+      # changes nothing in web/, so that the about page shows the release.
+      web: ${{ steps.filter.outputs.web == 'true' || steps.unreleased.outputs.changes == 'true' }}
       tools: ${{ steps.filter.outputs.tools }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,11 +48,23 @@ jobs:
               - 'uv.lock'
               - '.python-version'
               - '.github/workflows/ci.yml'
+      # Whether CHANGELOG.md lists changes under Unreleased, which the release job releases:
+      # a line in its first ## section that isn't blank or a ### subsection heading, as in
+      # Changelog.has_changes in tools/src/pgtools/release.py.
+      - name: Unreleased changes
+        id: unreleased
+        if: github.event_name == 'push'
+        run: |
+          if awk '/^## /{n++; next} n == 1 && NF && !/^### /{found = 1} END{exit !found}' CHANGELOG.md; then
+            echo "changes=true" >> "$GITHUB_OUTPUT"
+          fi
 
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    # Runs on main wait for each other, so a hung job would hold up the pushes after it.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -78,17 +92,21 @@ jobs:
 
   # Releases what CHANGELOG.md lists under Unreleased once the checks pass on a push to main,
   # before the app deploys, so that the app's build has the version (RUNBOOK, "Releases").
+  # Each check must pass or be skipped: a job that times out ends as cancelled, not failed.
   release:
     needs: [changes, web, tools]
-    if: ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') }}
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     uses: ./.github/workflows/release.yml
     # Pushes the changelog commit to main, and creates the tag and the release.
     permissions:
       contents: write
 
   # Deploys the app once the web checks pass on a push to main. It builds the push's commit with
-  # the version of the release made from it, if there was one. Otherwise the build takes the
-  # version from the commit's CHANGELOG.md: the newest, or unreleased if a release failed.
+  # the version that has its changes, from the release job. Without one, the build takes the
+  # version from the commit's CHANGELOG.md: the newest, or unreleased if the release failed, or
+  # if main moved on before the release, whose run then releases and deploys again.
   deploy-app:
     needs: [changes, web, release]
     if: ${{ !cancelled() && github.event_name == 'push' && needs.web.result == 'success' }}
@@ -104,6 +122,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tools == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
