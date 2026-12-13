@@ -96,14 +96,18 @@ def test_deploy_refuses_to_overwrite_what_pg_publishes(dist, storage, capsys):
 def test_deploy_goes_to_production_unless_told_staging(dist, storage):
     assert run(dist) == 0
     assert storage.sites == {"production"}
+    assert storage.staging == {}
 
     storage.sites.clear()
     assert run(dist, staging=True) == 0
     assert storage.sites == {"staging"}
+    assert storage.staging == storage
 
 
 def test_storage_calls_use_the_chosen_sites_zone_and_password(monkeypatch):
     requests = []
+    # Not the developer's real .env, which would stay in os.environ for later tests.
+    monkeypatch.setattr(bunny, "load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setenv("BUNNY_STAGING_STORAGE_PASSWORD", "staging-password")
     monkeypatch.setattr(bunny, "_request", lambda request, what: requests.append(request) or b"[]")
 

@@ -21,13 +21,13 @@ def matching_zone(site: bunny.Site = bunny.PRODUCTION) -> dict:
 
 
 def test_matching_zone_needs_no_changes():
-    assert cdn.make_plan(matching_zone()).empty()
+    assert cdn.make_plan(matching_zone(), bunny.PRODUCTION).empty()
 
 
 def test_changed_setting_is_planned():
     zone = {**matching_zone(), "BlockNoneReferrer": True}
 
-    plan = cdn.make_plan(zone)
+    plan = cdn.make_plan(zone, bunny.PRODUCTION)
 
     assert plan.settings == {"BlockNoneReferrer": (True, False)}
 
@@ -37,7 +37,7 @@ def test_missing_rule_is_added_and_changed_rule_is_updated_in_place():
     zone["EdgeRules"].pop(0)
     zone["EdgeRules"][0]["ActionParameter1"] = "60"
 
-    plan = cdn.make_plan(zone)
+    plan = cdn.make_plan(zone, bunny.PRODUCTION)
 
     assert [(rule, guid) for rule, guid in plan.write] == [
         (RULES[0], None),
@@ -53,7 +53,7 @@ def test_stale_and_duplicate_managed_rules_are_deleted_and_others_left_alone():
     manual = {**zone["EdgeRules"][0], "Guid": "manual", "Description": "made in the dashboard"}
     zone["EdgeRules"] += [stale, duplicate, manual]
 
-    plan = cdn.make_plan(zone)
+    plan = cdn.make_plan(zone, bunny.PRODUCTION)
 
     assert {rule["Guid"] for rule in plan.delete} == {"old", "dup"}
     assert plan.unmanaged == [manual]
@@ -63,14 +63,14 @@ def test_stale_and_duplicate_managed_rules_are_deleted_and_others_left_alone():
 def test_null_referrer_list_counts_as_empty():
     zone = {**matching_zone(), "AllowedReferrers": None}
 
-    assert cdn.make_plan(zone).empty()
+    assert cdn.make_plan(zone, bunny.PRODUCTION).empty()
 
 
 def test_missing_hostname_is_added_with_a_certificate_and_https_forced():
     zone = matching_zone()
     zone["Hostnames"] = [h for h in zone["Hostnames"] if h["Value"] != bunny.PRODUCTION.hostname]
 
-    plan = cdn.make_plan(zone)
+    plan = cdn.make_plan(zone, bunny.PRODUCTION)
 
     assert plan.hostnames == plan.certificates == plan.force_ssl == [bunny.PRODUCTION.hostname]
 
@@ -79,7 +79,7 @@ def test_hostname_without_certificate_or_https_gets_them():
     zone = matching_zone()
     zone["Hostnames"][1] |= {"HasCertificate": False, "ForceSSL": False}
 
-    plan = cdn.make_plan(zone)
+    plan = cdn.make_plan(zone, bunny.PRODUCTION)
 
     assert not plan.hostnames
     assert plan.certificates == plan.force_ssl == [zone["Hostnames"][1]["Value"]]
@@ -89,7 +89,7 @@ def test_unlisted_hostname_is_left_alone():
     zone = matching_zone()
     zone["Hostnames"].append(hostname("old.example.com", HasCertificate=False))
 
-    plan = cdn.make_plan(zone)
+    plan = cdn.make_plan(zone, bunny.PRODUCTION)
 
     assert plan.empty()
     assert plan.other_hostnames == ["old.example.com"]
@@ -103,7 +103,7 @@ def test_hostname_of_another_site_is_removed_so_it_can_move():
     zone = matching_zone()
     zone["Hostnames"].append(hostname(bunny.STAGING.hostname))
 
-    plan = cdn.make_plan(zone)
+    plan = cdn.make_plan(zone, bunny.PRODUCTION)
 
     assert plan.remove_hostnames == [bunny.STAGING.hostname]
     assert not plan.other_hostnames

@@ -288,10 +288,12 @@ def test_basemap_publishes_to_staging_only_when_told(run, protomaps, storage, ca
 
     assert run(publish=True) == 0
     assert storage.sites == {"production"}
+    assert storage.staging == {}
 
     storage.sites.clear()
     assert run(publish=True, staging=True) == 0
     assert storage.sites == {"staging"}
+    assert storage.staging == storage
 
 
 def test_basemap_never_replaces_a_stored_archive(tmp_path, run, protomaps, storage, capsys):

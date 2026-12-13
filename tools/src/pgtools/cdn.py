@@ -119,7 +119,7 @@ def rules(site: bunny.Site) -> tuple[Rule, ...]:
                 tuple(f"*://{host}/*" for host in site.redirected),
             )
         )
-    if site is not bunny.PRODUCTION:
+    if site.name != bunny.PRODUCTION.name:
         own.append(
             Rule(f"{PREFIX}header X-Robots-Tag", SET_RESPONSE_HEADER, "X-Robots-Tag", "noindex")
         )
@@ -193,10 +193,11 @@ class Plan:
         )
 
 
-def make_plan(zone: dict[str, Any], site: bunny.Site = bunny.PRODUCTION) -> Plan:
+def make_plan(zone: dict[str, Any], site: bunny.Site) -> Plan:
     plan = Plan()
     have = {h["Value"]: h for h in zone.get("Hostnames") or () if not h.get("IsSystemHostname")}
-    elsewhere = {host for other in bunny.SITES if other is not site for host in other.hostnames}
+    others = [other for other in bunny.SITES if other.name != site.name]
+    elsewhere = {host for other in others for host in other.hostnames}
     for host in site.hostnames:
         current = have.get(host) or {}
         if not current:
@@ -258,7 +259,7 @@ def show(plan: Plan) -> None:
         print(f"edge rule left alone (not managed by pg): {rule.get('Description')!r}")
 
 
-def apply(plan: Plan, site: bunny.Site = bunny.PRODUCTION) -> None:
+def apply(plan: Plan, site: bunny.Site) -> None:
     zone_path = f"/pullzone/{site.pull_zone_id}"
     # A hostname can be on one pull zone only, so it leaves the old one first.
     for host in plan.remove_hostnames:

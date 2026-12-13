@@ -135,10 +135,12 @@ def test_publish_goes_to_production_unless_told_staging(data, tmp_path, storage)
 
     assert publish.run(args(tmp_path / "out")) == 0
     assert storage.sites == {"production"}
+    assert storage.staging == {}
 
     storage.sites.clear()
     assert publish.run(args(tmp_path / "out", staging=True)) == 0
     assert storage.sites == {"staging"}
+    assert storage.staging == storage
 
 
 def test_publish_without_a_build(tmp_path, storage, capsys):
