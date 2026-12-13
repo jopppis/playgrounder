@@ -2,7 +2,7 @@
 
 The changes in each release of Leikkipuistokartta. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). After 1.0.0, each version is named after the day it was released, in Helsinki: 2026.12.20, then 2026.12.20.2 for that day's second release.
 
-Each pull request adds its changes under Unreleased. Once it is merged, the Release workflow turns Unreleased into a version, commits this file to `main` and publishes the release on GitHub. A merge that adds nothing under Unreleased releases nothing. RUNBOOK.md, "Releases", has the details.
+Each pull request adds its changes under Unreleased. Once it is merged, the Release workflow turns Unreleased into a version, commits this file to `main` and publishes the release on GitHub. A merge that adds nothing under Unreleased releases nothing. A correction to a released version needs the same edit to its release on GitHub: until the two agree, the Release workflow fails. RUNBOOK.md, "Releases", has the details.
 
 Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in [CHANGELOG.md at v0.27.0](https://github.com/jopppis/playgrounder/blob/v0.27.0/CHANGELOG.md).
 

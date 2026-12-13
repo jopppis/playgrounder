@@ -6,11 +6,15 @@ that changes the changelog.
 1. Reads CHANGELOG.md and checks its form: `## [Unreleased]` first, then a section for each
    version, such as `## [2026.12.20] - 2026-12-20`, newest first. Subsections are Keep a
    Changelog's: Added, Changed, Deprecated, Removed, Fixed and Security.
-2. If Unreleased lists changes, it turns them into a new version, named after the day in
+2. Checks that each version GitHub has a release for has the same notes there. They differ
+   when a line meant for Unreleased has merged into a released version, because the pull
+   request started before the release. They also differ while a correction is in only one
+   of the two places, until the release on GitHub and the changelog have the same edit.
+3. If Unreleased lists changes, it turns them into a new version, named after the day in
    Helsinki: 2026.12.20, then 2026.12.20.2 for the day's second release. It commits the
    changelog and pushes it to main. If main has moved on meanwhile, it stops there, and the
    run for the newer push releases the changes.
-3. It publishes each version that GitHub has no release for, oldest first, with the version's
+4. It publishes each version that GitHub has no release for, oldest first, with the version's
    section as the notes. A new tag goes on the head of main. A tag that exists, such as
    v1.0.0, stays where it is.
 
@@ -19,6 +23,8 @@ with write access to the repository's contents.
 """
 
 import argparse
+import difflib
+import json
 import re
 import subprocess
 from dataclasses import dataclass
@@ -149,14 +155,17 @@ def _check(*command: str, notes: str | None = None) -> str:
     return result.stdout.strip()
 
 
-def published(tag: str) -> bool:
-    """Whether GitHub has a release for the tag."""
-    result = _run("gh", "release", "view", tag, "--json", "tagName")
-    if result.returncode == 0:
-        return True
-    if "release not found" in result.stderr:
-        return False
-    raise CommandError(f"gh release view {tag} failed: {result.stderr.strip()}")
+def published_notes() -> dict[str, str]:
+    """The notes of each release on GitHub, by tag. Drafts don't count."""
+    pages = json.loads(
+        _check("gh", "api", "--paginate", "--slurp", "repos/{owner}/{repo}/releases")
+    )
+    return {
+        found["tag_name"]: (found["body"] or "").replace("\r\n", "\n").strip()
+        for page in pages
+        for found in page
+        if not found["draft"]
+    }
 
 
 def tagged(tag: str) -> bool:
@@ -169,15 +178,27 @@ def tagged(tag: str) -> bool:
     raise CommandError(f"gh api for the tag {tag} failed: {result.stderr.strip()}")
 
 
-def unpublished(releases: list[Release]) -> list[Release]:
+def unpublished(releases: list[Release], published: dict[str, str]) -> list[Release]:
     """The newest versions that GitHub has no release for, oldest first. Versions older than
     the newest published one count as published."""
     missing = []
     for release in releases:
-        if published(release.tag):
+        if release.tag in published:
             break
         missing.append(release)
     return missing[::-1]
+
+
+def differences(releases: list[Release], published: dict[str, str]) -> dict[str, list[str]]:
+    """The lines that differ between each version's notes in the changelog and on GitHub, by
+    tag: `+ ` for a line only in the changelog, `- ` for a line only on GitHub."""
+    found = {}
+    for release in releases:
+        notes = published.get(release.tag)
+        if notes is not None and notes != release.notes:
+            lines = difflib.ndiff(notes.splitlines(), release.notes.splitlines())
+            found[release.tag] = [line for line in lines if line.startswith(("+ ", "- "))]
+    return found
 
 
 def on_main(path: Path) -> None:
@@ -229,7 +250,18 @@ def run(args: argparse.Namespace) -> int:
     try:
         if not args.dry_run:
             on_main(path)
-        missing = unpublished(changelog.releases)
+        published = published_notes()
+        if changed := differences(changelog.releases, published):
+            for tag, lines in changed.items():
+                print(f"pg release: {path.name}, {tag} differs from its release on GitHub:")
+                print("\n".join(f"  {line}" for line in lines))
+            print(
+                "pg release: + is only in the changelog, - only on GitHub. A line that merged "
+                "into a released version belongs under Unreleased. A correction needs the same "
+                "edit in both places."
+            )
+            return 1
+        missing = unpublished(changelog.releases, published)
         if changelog.has_changes:
             day = today()
             new = Release(next_name(day, changelog.releases), day, changelog.unreleased)

@@ -1,4 +1,5 @@
 import argparse
+import json
 import re
 import subprocess
 from datetime import date
@@ -40,6 +41,7 @@ A rewrite.
 """
 
 DAY = date(2026, 12, 21)
+NOTES = {r.tag: r.notes for r in release.parse(CHANGELOG).releases}
 
 
 def test_parse_reads_unreleased_and_the_versions_newest_first():
@@ -112,8 +114,11 @@ def test_cut_turns_unreleased_into_the_version():
 class Fake:
     """Answers the git and gh commands `pg release` runs, and records them."""
 
-    def __init__(self, releases=(), tags=(), behind=False, dirty=False, rejected=False, fail=None):
-        self.releases = set(releases)
+    def __init__(
+        self, releases=(), edited=(), tags=(), behind=False, dirty=False, rejected=False, fail=None
+    ):
+        # The releases on GitHub, with the changelog's notes, or the edited ones.
+        self.releases = {tag: NOTES[tag] for tag in releases} | dict(edited)
         self.tags = set(tags)
         self.head = "abc123"
         self.github_head = "fff999" if behind else "abc123"
@@ -149,13 +154,16 @@ class Fake:
                     return answer()
         if self.fail:
             return answer(1, err=self.fail)
-        if args[:2] == ["release", "view"]:
-            return answer() if args[2] in self.releases else answer(1, err="release not found")
+        if args[:3] == ["api", "--paginate", "--slurp"]:
+            page = [{"tag_name": t, "body": b, "draft": False} for t, b in self.releases.items()]
+            # A second page, with a draft, which doesn't count.
+            draft = {"tag_name": "v2026.12.20.2", "body": "Draft.", "draft": True}
+            return answer(out=json.dumps([page, [draft]]))
         if args[0] == "api":
             tag = args[1].rsplit("/", 1)[1]
             return answer() if tag in self.tags else answer(1, err="gh: Not Found (HTTP 404)")
         if args[:2] == ["release", "create"]:
-            self.releases.add(args[2])
+            self.releases[args[2]] = input
             return answer(out=f"https://github.com/o/r/releases/tag/{args[2]}\n")
         raise AssertionError(command)
 
@@ -235,6 +243,29 @@ def test_release_does_nothing_when_unreleased_is_empty(changelog, fake, capsys):
     assert commands.ran("git", "commit") == []
     assert commands.created() == []
     assert "Unreleased lists no changes" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_release_refuses_a_released_version_that_differs_from_github(
+    changelog, fake, capsys, dry_run
+):
+    # A pull request that started before the release of 2026.12.20.2 adds a line to its
+    # Fixed, and merges with no conflict.
+    changelog.write_text(CHANGELOG.replace("- A fix.\n", "- A fix.\n- Another fix.\n"))
+    commands = fake(releases=PUBLISHED)
+    assert run(changelog, dry_run=dry_run) == 1
+    assert commands.ran("git", "commit") == []
+    assert commands.created() == []
+    out = capsys.readouterr().out
+    assert "v2026.12.20.2 differs from its release on GitHub:\n  + - Another fix.\n" in out
+    assert "belongs under Unreleased" in out
+
+
+def test_release_reads_notes_edited_on_github_with_crlf_as_the_same(changelog, fake):
+    edited = {"v2026.12.20.2": NOTES["v2026.12.20.2"].replace("\n", "\r\n") + "\r\n"}
+    commands = fake(releases={"v2026.12.20", "v1.0.0"}, edited=edited)
+    assert run(changelog) == 0
+    assert [tag for tag, _, _ in commands.created()] == ["v2026.12.21"]
 
 
 def test_release_stops_when_main_has_moved_on(changelog, fake, capsys):
