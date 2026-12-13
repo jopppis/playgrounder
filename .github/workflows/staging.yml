@@ -33,7 +33,8 @@ jobs:
           BOX: '- [ ] Deploy to staging: put this pull request, merged with main, on https://next.leikkipuistokartta.fi/. The box clears once the deploy starts.'
         run: |
           body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""')
-          case "$body" in *'Deploy to staging'*) exit 0 ;; esac
+          # The box itself, ticked or not, and not just the words.
+          case "$body" in *'- ['?'] Deploy to staging'*) exit 0 ;; esac
           nl=$'\n\n'
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --silent \
             -f body="${body:+$body$nl}$BOX"
