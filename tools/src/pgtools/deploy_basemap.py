@@ -103,7 +103,9 @@ class Archive:
 
 
 def _fetch(url: str, method: str = "GET") -> bytes:
-    request = urllib.request.Request(url, method=method, headers={"User-Agent": "pg-basemap"})
+    request = urllib.request.Request(
+        url, method=method, headers={"User-Agent": "pg-deploy-basemap"}
+    )
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
             return response.read()

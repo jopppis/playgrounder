@@ -65,7 +65,7 @@ PRODUCTION = Site(
     redirected=("www.leikkipuistokartta.fi",),
     s3_secret="BUNNY_S3_SECRET",
 )
-# A whole second site: the app, data and base map that were last published to it, each
+# A whole second site: the app, playgrounds and base map that were last deployed to it, each
 # with --staging. Being another origin, it has its own IndexedDB, so testing never touches
 # anyone's visits on the site.
 STAGING = Site(

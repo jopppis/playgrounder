@@ -110,5 +110,10 @@ def register(subparsers) -> None:
         help="upload the build in --out as it is, without pg build",
     )
     bunny.add_site_option(parser, "deploy to")
-    parser.add_argument("--dry-run", action="store_true", help="only show what would change")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="change nothing on the site, only show what would change. It still builds into"
+        " --out, unless --no-build is given",
+    )
     parser.set_defaults(run=run)

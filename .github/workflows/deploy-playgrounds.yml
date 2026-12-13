@@ -45,9 +45,11 @@ jobs:
       url: ${{ inputs.target == 'staging' && 'https://next.leikkipuistokartta.fi/' || 'https://leikkipuistokartta.fi/' }}
     # pg deploy-playgrounds and pg deploy-basemap both rewrite /data/manifest.json, so they
     # never run at once on the same site. A push has no inputs, and goes to production. The
-    # group is on the job, so that it holds when another workflow calls this one.
+    # group is on the job, so that it holds when another workflow calls this one. A dry run
+    # rewrites nothing, so it gets a group of its own: GitHub keeps one waiting run per group
+    # and cancels the older one, so in the site's group it could cancel a waiting deploy.
     concurrency:
-      group: manifest-${{ inputs.target || 'production' }}
+      group: ${{ inputs.dry-run && format('dry-run-{0}', github.run_id) || format('manifest-{0}', inputs.target || 'production') }}
       cancel-in-progress: false
     steps:
       - name: Production takes main only
