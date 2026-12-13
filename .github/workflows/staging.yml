@@ -1,0 +1,82 @@
+name: Staging
+
+# Deploys a pull request's app and data to staging (next.leikkipuistokartta.fi). Two buttons
+# start it: the `staging` label, and the "Deploy to staging" box that this workflow adds to the
+# description of each new pull request. Once the deploy starts, this workflow takes the label
+# off or clears the box, so that it works again. Its own edits start no workflows, so clearing
+# the box doesn't deploy again.
+# Like every pull request workflow, it runs on the pull request merged with main, so staging
+# shows what would go live. The base map stays as it is: run Base map by hand for that. Pull
+# requests from forks get no secrets, so they don't deploy, and get no box.
+# RUNBOOK.md, "Staging", has the details.
+on:
+  pull_request:
+    types: [opened, reopened, labeled, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  # Adds the box to the end of the description, unless it's there already.
+  box:
+    if: (github.event.action == 'opened' || github.event.action == 'reopened') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Add the box
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          # Ticked, it reads "[x] Deploy to staging", which the jobs below look for.
+          BOX: '- [ ] Deploy to staging: put this pull request, merged with main, on https://next.leikkipuistokartta.fi/. The box clears once the deploy starts.'
+        run: |
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""')
+          case "$body" in *'Deploy to staging'*) exit 0 ;; esac
+          nl=$'\n\n'
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --silent \
+            -f body="${body:+$body$nl}$BOX"
+
+  # The label was added, or the box ticked. The deploy jobs use the same condition, so that
+  # all three start at once and every check shows from the start.
+  reset:
+    if: &deploy >-
+      github.event.pull_request.head.repo.full_name == github.repository && (
+      (github.event.action == 'labeled' && github.event.label.name == 'staging') ||
+      (github.event.action == 'edited' && github.event.changes.body &&
+      contains(github.event.pull_request.body, '[x] Deploy to staging') &&
+      !contains(github.event.changes.body.from, '[x] Deploy to staging')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Take the label off
+        if: github.event.action == 'labeled'
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/staging" --silent
+      # Reads the description again, to keep any change made since the box was ticked.
+      - name: Clear the box
+        if: github.event.action == 'edited'
+        run: |
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""')
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --silent \
+            -f body="${body//\[[xX]\] Deploy to staging/[ ] Deploy to staging}"
+
+  app:
+    if: *deploy
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: staging
+    # Without it, the called jobs get no secrets, not even those of their own environment.
+    secrets: inherit
+
+  data:
+    if: *deploy
+    uses: ./.github/workflows/data.yml
+    with:
+      target: staging
+    secrets: inherit

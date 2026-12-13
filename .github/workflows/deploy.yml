@@ -1,7 +1,8 @@
 name: Deploy
 
 # Deploys the web app with `pg deploy-web`. CI calls this once its web checks pass on a push
-# to main that changes web/, and deploys to production.
+# to main that changes web/, and deploys to production. Staging calls it to deploy a pull
+# request.
 # Run by hand, it deploys the chosen branch to staging (next.leikkipuistokartta.fi), or main
 # to production. Production refuses any other branch.
 # RUNBOOK.md, "Deploy the web app" and "Staging", has the details.
@@ -68,7 +69,10 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: ${{ inputs.target }}
+    # The URL puts a link to the site on the pull request or run.
+    environment:
+      name: ${{ inputs.target }}
+      url: ${{ inputs.target == 'staging' && 'https://next.leikkipuistokartta.fi/' || 'https://leikkipuistokartta.fi/' }}
     # One deploy at a time to each site. A deploy that CI cancels is safe to stop: the assets
     # go first and index.html last, so the site keeps serving the previous build until the end.
     concurrency:

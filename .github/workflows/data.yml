@@ -4,7 +4,8 @@ name: Data
 # changes it, or changes the code that builds it. Publishing what is already stored changes
 # nothing.
 # Run by hand, it publishes the chosen branch's data to staging (next.leikkipuistokartta.fi),
-# or main's to production. Production refuses any other branch.
+# or main's to production. Production refuses any other branch. Staging calls it to deploy a
+# pull request.
 # RUNBOOK.md, "Publish playground data" and "Staging", has the details.
 on:
   push:
@@ -14,6 +15,11 @@ on:
       - 'data/**'
       - 'tools/src/pgtools/**'
       - 'uv.lock'
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       target:
@@ -25,17 +31,21 @@ on:
 permissions:
   contents: read
 
-# pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
-# the same site. A push has no inputs, and goes to production.
-concurrency:
-  group: manifest-${{ inputs.target || 'production' }}
-  cancel-in-progress: false
-
 jobs:
   publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: ${{ inputs.target || 'production' }}
+    # The URL puts a link to the site on the pull request or run. deploy.yml's job deploys to
+    # the same environment, and whichever succeeds last is the one shown, so both need it.
+    environment:
+      name: ${{ inputs.target || 'production' }}
+      url: ${{ inputs.target == 'staging' && 'https://next.leikkipuistokartta.fi/' || 'https://leikkipuistokartta.fi/' }}
+    # pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
+    # the same site. A push has no inputs, and goes to production. The group is on the job, so
+    # that it holds when another workflow calls this one.
+    concurrency:
+      group: manifest-${{ inputs.target || 'production' }}
+      cancel-in-progress: false
     steps:
       - name: Production takes main only
         if: inputs.target == 'production' && github.ref != 'refs/heads/main'
