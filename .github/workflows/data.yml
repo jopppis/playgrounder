@@ -35,7 +35,11 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: ${{ inputs.target || 'production' }}
+    # The URL puts a link to the site on the pull request or run. deploy.yml's job deploys to
+    # the same environment, and whichever succeeds last is the one shown, so both need it.
+    environment:
+      name: ${{ inputs.target || 'production' }}
+      url: ${{ inputs.target == 'staging' && 'https://next.leikkipuistokartta.fi/' || 'https://leikkipuistokartta.fi/' }}
     # pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
     # the same site. A push has no inputs, and goes to production. The group is on the job, so
     # that it holds when another workflow calls this one.

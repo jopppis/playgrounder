@@ -36,10 +36,17 @@ CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and
 
 ## Staging
 
-Once a pull request that changes `web/` or `data/` is open, deploy it to staging and check the change there:
+Once a pull request that changes `web/`, `data/` or the code that builds the data (`tools/src/pgtools/`) is open, deploy it to staging and check the change there:
 
 1. `gh pr edit <number> --add-label staging`. The Staging workflow deploys the pull request's app and data, merged with `main`, then takes the label off. Add it again after each push you want to try.
-2. `gh pr checks <number> --watch` waits for it. The jobs are `unlabel`, `app / build`, `app / deploy` and `data / publish`.
+2. Wait for the label to come off, which shows the run has started, then for its checks:
+
+   ```sh
+   until ! gh pr view <number> --json labels -q '.labels[].name' | grep -qx staging; do sleep 5; done
+   gh pr checks <number> --watch
+   ```
+
+   `--watch` stops as soon as nothing is pending, so started any earlier it can stop before the run's checks appear, or on the passed checks of the last run. The jobs are `unlabel`, `app / build`, `app / deploy` and `data / publish`.
 3. Check the change at https://next.leikkipuistokartta.fi/, in a browser if you have one, and say in the pull request what you checked.
 
 Staging holds one deploy at a time: the last one. The label leaves the base map as it is. For a change to the base map, also run `gh workflow run basemap.yml --ref <branch> -f target=staging`, which takes about 25 minutes.
