@@ -115,16 +115,32 @@ class Fake:
     """Answers the git and gh commands `pg release` runs, and records them."""
 
     def __init__(
-        self, releases=(), edited=(), tags=(), behind=False, dirty=False, rejected=False, fail=None
+        self,
+        releases=(),
+        edited=(),
+        tags=(),
+        behind=False,
+        diverged=False,
+        dirty=False,
+        rejected=False,
+        fail=None,
+        refused=False,
+        main=CHANGELOG,
     ):
         # The releases on GitHub, with the changelog's notes, or the edited ones.
         self.releases = {tag: NOTES[tag] for tag in releases} | dict(edited)
+        # The changelog on main as GitHub has it, which differs only when behind.
+        self.main = main
         self.tags = set(tags)
         self.head = "abc123"
-        self.github_head = "fff999" if behind else "abc123"
+        # Behind: main has moved on from this commit. Diverged: this commit isn't main's.
+        self.github_head = "fff999" if behind or diverged else "abc123"
+        self.behind = behind
         self.dirty = dirty
         self.rejected = rejected
         self.fail = fail
+        # Refused: gh release create fails.
+        self.refused = refused
         self.calls: list[tuple[list[str], str | None]] = []
 
     def __call__(self, command, *, input=None, **kw):
@@ -142,6 +158,10 @@ class Fake:
                     return answer(out=self.github_head if args[1] == "FETCH_HEAD" else self.head)
                 case "diff":
                     return answer(1 if self.dirty else 0)
+                case "merge-base":
+                    return answer(0 if self.behind else 1)
+                case "show":
+                    return answer(out=self.main)
                 case "commit":
                     self.head = "def456"
                     return answer()
@@ -163,6 +183,8 @@ class Fake:
             tag = args[1].rsplit("/", 1)[1]
             return answer() if tag in self.tags else answer(1, err="gh: Not Found (HTTP 404)")
         if args[:2] == ["release", "create"]:
+            if self.refused:
+                return answer(1, err="HTTP 502: Bad Gateway")
             self.releases[args[2]] = input
             return answer(out=f"https://github.com/o/r/releases/tag/{args[2]}\n")
         raise AssertionError(command)
@@ -173,6 +195,12 @@ class Fake:
     def created(self):
         """Each release created: its tag, the target of a new tag, and the notes."""
         return [(c[3], c[-1], i) for c, i in self.ran("gh", "release", "create")]
+
+
+@pytest.fixture(autouse=True)
+def no_github_output(monkeypatch):
+    """Keeps the tests from writing to the GITHUB_OUTPUT of the CI job that runs them."""
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
 
 
 @pytest.fixture
@@ -201,9 +229,10 @@ PUBLISHED = {"v2026.12.20.2", "v2026.12.20", "v1.0.0"}
 NOTHING_NEW = CHANGELOG.replace("### Added\n\n- Something new.\n\n", "", 1)
 
 
-def test_release_commits_unreleased_as_a_version_and_publishes_it(changelog, fake, capsys):
+def test_release_commits_unreleased_as_a_version_and_publishes_it(changelog, fake, capsys, output):
     commands = fake(releases=PUBLISHED)
     assert run(changelog) == 0
+    assert output.read_text() == "version=2026.12.21\n"
 
     assert release.parse(changelog.read_text()).releases[0].name == "2026.12.21"
     commit = ["-m", "Release 2026.12.21", "--", str(changelog)]
@@ -236,10 +265,11 @@ def test_release_publishes_a_committed_version_that_github_lacks(changelog, fake
     assert [(tag, target) for tag, target, _ in commands.created()] == [("v2026.12.20.2", "abc123")]
 
 
-def test_release_does_nothing_when_unreleased_is_empty(changelog, fake, capsys):
+def test_release_does_nothing_when_unreleased_is_empty(changelog, fake, capsys, output):
     changelog.write_text(NOTHING_NEW)
     commands = fake(releases=PUBLISHED)
     assert run(changelog) == 0
+    assert not output.exists()
     assert commands.ran("git", "commit") == []
     assert commands.created() == []
     assert "Unreleased lists no changes" in capsys.readouterr().out
@@ -273,13 +303,86 @@ def test_release_stops_when_main_has_moved_on(changelog, fake, capsys):
     assert run(changelog) == 0
     assert commands.ran("git", "reset") == [(["git", "reset", "--quiet", "--keep", "HEAD~1"], None)]
     assert commands.created() == []
-    assert "main has moved on" in capsys.readouterr().out
+    assert "main has moved on past this commit" in capsys.readouterr().out
+
+
+@pytest.fixture
+def output(tmp_path, monkeypatch):
+    """The file the workflow reads the version from."""
+    path = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(path))
+    return path
+
+
+# main after the release of what CHANGELOG lists under Unreleased, then of another change.
+RELEASED = release.cut(CHANGELOG, "2026.12.21", DAY)
+RELEASED_TWICE = release.cut(
+    RELEASED.replace("## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n\n- Later.\n", 1),
+    "2026.12.21.2",
+    DAY,
+)
+NEW = "### Added\n\n- Something new."
+
+
+def test_release_on_an_older_commit_leaves_its_changes_to_the_newer_push(
+    changelog, fake, capsys, output
+):
+    commands = fake(releases=PUBLISHED, behind=True)
+    assert run(changelog) == 0
+    assert not output.exists()
+    assert commands.ran("git", "commit") == []
+    assert commands.created() == []
+    assert changelog.read_text() == CHANGELOG
+    assert "main has moved on past this commit, and lists its changes" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("main", [RELEASED, RELEASED_TWICE])
+def test_release_on_an_older_commit_gives_the_version_main_released_its_changes_as(
+    changelog, fake, capsys, output, main
+):
+    edited = {"v2026.12.21": NEW, "v2026.12.21.2": "### Fixed\n\n- Later."}
+    commands = fake(releases=PUBLISHED, edited=edited, behind=True, main=main)
+    assert run(changelog) == 0
+    assert output.read_text() == "version=2026.12.21\n"
+    assert commands.ran("git", "commit") == []
+    assert commands.created() == []
+    assert changelog.read_text() == CHANGELOG
+    assert "main has released this commit's changes as 2026.12.21" in capsys.readouterr().out
+
+
+def test_release_on_an_older_commit_publishes_what_main_released_and_github_lacks(
+    changelog, fake, output
+):
+    # A run pushed the release's commit, then failed to publish it, and is run again.
+    commands = fake(releases=PUBLISHED, behind=True, main=RELEASED)
+    assert run(changelog) == 0
+    assert commands.created() == [("v2026.12.21", "fff999", NEW)]
+    assert output.read_text() == "version=2026.12.21\n"
+
+
+def test_release_on_an_older_commit_checks_mains_versions_against_github(
+    changelog, fake, capsys, output
+):
+    main = RELEASED.replace("- A fix.\n", "- A fix.\n- Another fix.\n")
+    commands = fake(releases=PUBLISHED, behind=True, main=main)
+    assert run(changelog) == 1
+    assert not output.exists()
+    assert commands.created() == []
+    assert "v2026.12.20.2 differs from its release on GitHub" in capsys.readouterr().out
+
+
+def test_release_gives_no_version_until_it_is_published(changelog, fake, capsys, output):
+    commands = fake(releases=PUBLISHED, refused=True)
+    assert run(changelog) == 1
+    assert commands.ran("git", "push") != []
+    assert not output.exists()
+    assert "HTTP 502: Bad Gateway" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     ("state", "error"),
     [
-        ({"behind": True}, "check out main as it is on GitHub first"),
+        ({"diverged": True}, "check out main as it is on GitHub first"),
         ({"dirty": True}, "CHANGELOG.md has uncommitted changes"),
     ],
 )

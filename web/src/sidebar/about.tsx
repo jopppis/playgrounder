@@ -12,17 +12,18 @@ const REPO = 'https://github.com/jopppis/playgrounder';
 const EMAIL = 'leikkipuistokartta@vjoe.fi';
 
 /**
- * The date and hash of the commit the app was built from, which the build writes into
- * index.html (vite.config.ts), or undefined when it didn't.
+ * The version and the hash of the commit the app was built from, which the build writes into
+ * index.html (vite.config.ts), or undefined when it didn't. The version is `unreleased` when
+ * the build has changes that no release has yet.
  */
-function buildVersion(): { date: string; commit: string } | undefined {
+function buildVersion(): { version: string; commit: string } | undefined {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="build"]');
-  const [date, commit] = meta?.content.split(' ') ?? [];
-  return date && commit ? { date, commit } : undefined;
+  const [version, commit] = meta?.content.split(' ') ?? [];
+  return version && commit ? { version, commit } : undefined;
 }
 
 export function About() {
-  const version = buildVersion();
+  const build = buildVersion();
   return (
     <div class="about">
       <p>{t('aboutText')}</p>
@@ -35,10 +36,17 @@ export function About() {
       <p class="external-link">
         <OutLink href={REPO}>{t('sourceCode')}</OutLink>
       </p>
-      {version && (
+      {build && (
         <p class="external-link">
-          {t('version')(version.date)}{' '}
-          <OutLink href={`${REPO}/commit/${version.commit}`}>{version.commit.slice(0, 7)}</OutLink>
+          {build.version === 'unreleased' ? (
+            t('unreleasedVersion')
+          ) : (
+            <>
+              {t('version')}{' '}
+              <OutLink href={`${REPO}/releases/tag/v${build.version}`}>{build.version}</OutLink>
+            </>
+          )}
+          , <OutLink href={`${REPO}/commit/${build.commit}`}>{build.commit.slice(0, 7)}</OutLink>
         </p>
       )}
       <p>

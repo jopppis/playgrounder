@@ -1,19 +1,26 @@
 name: Release
 
-# Releases what CHANGELOG.md lists under Unreleased, with `pg release`, on each push to main.
-# It turns Unreleased into a version named after the day, such as 2026.12.20, commits the
-# changelog to main and publishes the release on GitHub. A push that adds nothing under
-# Unreleased, such as a dependency update, releases nothing. Each run checks that the released
-# versions in the changelog have the same notes as their releases on GitHub. It fails when a
-# line has merged into a released version, or while a correction is in only one place. A pull request that changes the changelog gets a dry
-# run, which checks the changelog and shows the release that merging would make. Run by hand on
+# Releases what CHANGELOG.md lists under Unreleased, with `pg release`. CI calls it on each push
+# to main once the checks pass, and builds the app with the version it gives back. It turns
+# Unreleased into a version named after the day, such as 2026.12.20, commits the changelog to
+# main and publishes the release on GitHub. A push that adds nothing under Unreleased, such as
+# a dependency update, releases nothing. Nor does one that main has moved on from, as when a
+# newer push came during CI or a run is run again: it publishes the versions in main's
+# changelog that GitHub lacks, and gives back the version that has the push's changes, if main
+# has released them. Otherwise the run for the newer push releases them.
+# Each run checks that the released versions in the changelog have the same notes as their
+# releases on GitHub. It fails when a line has merged into a released version, or while a
+# correction is in only one place. A pull request that changes the changelog gets a dry run,
+# which checks the changelog and shows the release that merging would make. Run by hand on
 # main, it releases anything a push's run left out.
-# A release deploys nothing: each push to main goes live on its own. The changelog commit is
-# pushed with the workflow's token, which starts no workflows, so it runs no CI and no deploy.
+# The changelog commit is pushed with the workflow's token, which starts no workflows.
 # RUNBOOK.md, "Releases", has the details.
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    outputs:
+      version:
+        description: 'The version of the release it made, if it made one'
+        value: ${{ jobs.release.outputs.version }}
   pull_request:
     paths:
       - 'CHANGELOG.md'
@@ -24,19 +31,15 @@ on:
 permissions:
   contents: read
 
-# One release at a time. GitHub keeps one waiting run and cancels an older waiting one, which
-# is safe: each run releases everything under Unreleased on main as it finds it. A pull
-# request's dry run changes nothing, so it gets a group of its own.
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('release-dry-run-{0}', github.ref) || 'release' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   # The pull request's code runs here, so the token can only read.
   dry-run:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    concurrency:
+      group: release-dry-run-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,25 +55,33 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # One release at a time. GitHub keeps one waiting job and cancels an older waiting one,
+    # which is safe: the newer push's job releases its changes too.
+    concurrency:
+      group: release
+      cancel-in-progress: false
     # Pushes the changelog commit to main, and creates the tag and the release.
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
       - name: Releases come from main
         if: github.ref != 'refs/heads/main'
         run: |
           echo "::error::Releases come from main, not $GITHUB_REF_NAME."
           exit 1
-      # main as it is now, which may be past the push this run is for. The token stays in the
-      # checkout, so that pg release can push.
+      # The push's commit, which the checks passed. The token stays in the checkout, so that
+      # pg release can push. pg release writes the version it makes to GITHUB_OUTPUT.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # Without the dev group, which Renovate merges by itself, as this token can push to main.
       # --no-sync, as uv run would install it again.
       - run: uv sync --locked --no-dev
       - name: pg release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_AUTHOR_NAME: github-actions[bot]

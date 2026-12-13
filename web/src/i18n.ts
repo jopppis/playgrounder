@@ -118,8 +118,11 @@ const fi = {
     'Leikkipuistokartta auttaa perheitä löytämään uusia leikkipaikkoja. Voit etsiä uusia leikkipaikkoja, arvioida niitä ja pitää kirjaa käynneistäsi ilman maksuja, mainoksia tai seurantaa.',
   openSource: 'Leikkipuistokartta on avointa lähdekoodia MIT-lisenssillä.',
   sourceCode: 'Lähdekoodi GitHubissa',
-  // The build's date, followed by its commit's hash.
-  version: (day: string) => `Versio ${formatDate(day)},`,
+  // Followed by the version, such as 2026.12.13, then its commit's hash.
+  version: 'Versio',
+  // In place of the version, in a build with changes that no release has yet. Followed by its
+  // commit's hash.
+  unreleasedVersion: 'Julkaisematon versio',
   // Followed by the address to send them to.
   contact: 'Lähetä palautetta ja ilmoita tietoturvaongelmista sähköpostilla:',
   // The credits and licences of the data and the libraries, a page the about page links to.
@@ -354,7 +357,8 @@ const en: Strings = {
     'Leikkipuistokartta helps families find new playgrounds. You can find new playgrounds, rate them and keep track of your visits, with no fees, ads or tracking.',
   openSource: 'Leikkipuistokartta is open source, under the MIT licence.',
   sourceCode: 'Source code on GitHub',
-  version: (day) => `Version ${formatDate(day)},`,
+  version: 'Version',
+  unreleasedVersion: 'Unreleased version',
   contact: 'Send feedback and report security issues by email:',
   licencesTitle: 'Sources and licences',
   'credit.playgrounds': 'Playgrounds',

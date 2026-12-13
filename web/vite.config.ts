@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import preact from '@preact/preset-vite';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { buildVersion } from './scripts/changelog.ts';
 
 // The dev server takes the data and base map from the live site, so the app runs on real files.
 const SITE = 'https://leikkipuistokartta.fi';
@@ -46,23 +47,26 @@ function serviceWorker(): Plugin {
 }
 
 /**
- * Writes the commit the app is built from into index.html, as `<meta name="build"
- * content="2026-12-10 <commit hash>">`, for the about page. The date is the commit's, so the
- * same commit always builds the same files, wherever it's built. The hashed assets don't
+ * Writes the version and the commit the app is built from into index.html, as `<meta
+ * name="build" content="2026.12.13 <commit hash>">`, for the about page. The version is the
+ * release's that CI made just before the build, in BUILD_VERSION, or else the commit's
+ * CHANGELOG.md's, or `unreleased` (scripts/changelog.ts). So the same commit builds the same
+ * files wherever it's built, except for the version CI gives it. The hashed assets don't
  * change with it. Without git, the meta tag is left out.
  */
 function buildInfo(): Plugin {
   return {
     name: 'playgrounder-build-info',
     transformIndexHtml() {
-      let content: string;
+      let commit: string;
+      let changelog: string;
       try {
-        content = execFileSync('git', ['log', '-1', '--format=%cs %H'], {
-          encoding: 'utf8',
-        }).trim();
+        commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+        changelog = execFileSync('git', ['show', 'HEAD:CHANGELOG.md'], { encoding: 'utf8' });
       } catch {
         return [];
       }
+      const content = `${buildVersion(process.env.BUILD_VERSION, changelog)} ${commit}`;
       return [{ tag: 'meta', attrs: { name: 'build', content }, injectTo: 'head' }];
     },
   };
@@ -95,6 +99,6 @@ export default defineConfig({
   // The end-to-end tests run on `vite preview` and serve their own data, never staging's.
   preview: { proxy: {} },
   test: {
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
   },
 });

@@ -1,7 +1,8 @@
 """`pg release`: release the changes that CHANGELOG.md lists under Unreleased.
 
-The Release workflow runs it on each push to main, and with --dry-run on each pull request
-that changes the changelog.
+CI runs it on each push to main, once the checks pass, through the Release workflow, and then
+builds the app with the version it made, which it writes to GITHUB_OUTPUT as `version`. The
+Release workflow also runs it with --dry-run on each pull request that changes the changelog.
 
 1. Reads CHANGELOG.md and checks its form: `## [Unreleased]` first, then a section for each
    version, such as `## [2026.12.20] - 2026-12-20`, newest first. Subsections are Keep a
@@ -17,14 +18,19 @@ that changes the changelog.
 4. It publishes each version that GitHub has no release for, oldest first, with the version's
    section as the notes. A new tag goes on the head of main. A tag that exists, such as
    v1.0.0, stays where it is.
+5. It writes the version that has the commit's changes to GITHUB_OUTPUT, once it's published.
 
-Without --dry-run it runs on main as it is on GitHub. It needs gh, signed in, or GH_TOKEN,
-with write access to the repository's contents.
+Without --dry-run it runs on main as it is on GitHub, or on an older commit of main, as when
+a newer push came during CI or a run is run again. There it releases nothing new, as the run
+for main's newest push does that. It checks and publishes the versions in main's changelog,
+and gives the workflow the version that has the commit's changes, if main has released them.
+It needs gh, signed in, or GH_TOKEN, with write access to the repository's contents.
 """
 
 import argparse
 import difflib
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -39,6 +45,10 @@ UNRELEASED = "## [Unreleased]"
 HEADING = re.compile(r"## \[(\d+(?:\.\d+)+)\] - (\d{4}-\d{2}-\d{2})")
 KINDS = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
 TIMEZONE = ZoneInfo("Europe/Helsinki")
+MOVED_ON = (
+    "main has moved on past this commit, and lists its changes under Unreleased. The run for "
+    "main's newest push releases them, as does pg release on main as GitHub has it"
+)
 
 
 class ChangelogError(Exception):
@@ -201,14 +211,35 @@ def differences(releases: list[Release], published: dict[str, str]) -> dict[str,
     return found
 
 
-def on_main(path: Path) -> None:
-    """Raises CommandError unless the checkout is main as GitHub has it, with the changelog
-    as committed."""
+def on_main(path: Path) -> bool:
+    """Whether the checkout is main as GitHub has it, with the changelog as committed. False if
+    it's an older commit of main. Raises CommandError if it isn't main's, or the changelog has
+    uncommitted changes."""
     _check("git", "fetch", "--quiet", "origin", "main")
-    if _check("git", "rev-parse", "HEAD") != _check("git", "rev-parse", "FETCH_HEAD"):
-        raise CommandError("check out main as it is on GitHub first, or use --dry-run")
     if _run("git", "diff", "--quiet", "HEAD", "--", str(path)).returncode != 0:
         raise CommandError(f"{path.name} has uncommitted changes")
+    if _check("git", "rev-parse", "HEAD") == _check("git", "rev-parse", "FETCH_HEAD"):
+        return True
+    if _run("git", "merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD").returncode == 0:
+        return False
+    raise CommandError("check out main as it is on GitHub first, or use --dry-run")
+
+
+def main_changelog(path: Path) -> Changelog:
+    """The changelog of main as fetched. Raises ChangelogError on a mistake in it."""
+    text = _check("git", "show", f"FETCH_HEAD:{os.path.relpath(path, schema.REPO)}")
+    try:
+        return parse(text)
+    except ChangelogError as error:
+        raise ChangelogError(f"on main, {error}") from None
+
+
+def released_since(changelog: Changelog, main: Changelog) -> Release | None:
+    """The version on main that has what an older commit's changelog lists under Unreleased:
+    the oldest version the commit doesn't have. None if main hasn't released them yet."""
+    known = {release.name for release in changelog.releases}
+    since = [release for release in main.releases if release.name not in known]
+    return since[-1] if since else None
 
 
 def commit(path: Path, release: Release) -> bool:
@@ -224,6 +255,14 @@ def commit(path: Path, release: Release) -> bool:
         _check("git", "reset", "--quiet", "--keep", "HEAD~1")
         return False
     raise CommandError(f"git push failed: {push.stderr.strip()}")
+
+
+def tell_workflow(release: Release) -> None:
+    """Gives the version to the workflow, if this runs in one, for the app's build. Called once
+    the version is published, so that the app never links to a release that isn't there."""
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as file:
+            file.write(f"version={release.name}\n")
 
 
 def publish(release: Release, head: str | None) -> None:
@@ -248,10 +287,11 @@ def run(args: argparse.Namespace) -> int:
         print(f"pg release: {path.name}, {error}")
         return 1
     try:
-        if not args.dry_run:
-            on_main(path)
+        behind = not args.dry_run and not on_main(path)
+        # On an older commit, main's changelog has the versions released since.
+        main = main_changelog(path) if behind else changelog
         published = published_notes()
-        if changed := differences(changelog.releases, published):
+        if changed := differences(main.releases, published):
             for tag, lines in changed.items():
                 print(f"pg release: {path.name}, {tag} differs from its release on GitHub:")
                 print("\n".join(f"  {line}" for line in lines))
@@ -261,23 +301,38 @@ def run(args: argparse.Namespace) -> int:
                 "edit in both places."
             )
             return 1
-        missing = unpublished(changelog.releases, published)
-        if changelog.has_changes:
+        missing = unpublished(main.releases, published)
+        # The version that has this commit's changes.
+        version = None
+        if not changelog.has_changes:
+            print("pg release: Unreleased lists no changes, so there is nothing new to release")
+        elif behind:
+            version = released_since(changelog, main)
+            if version:
+                print(f"pg release: main has released this commit's changes as {version.name}")
+            else:
+                print(f"pg release: {MOVED_ON}")
+        else:
             day = today()
-            new = Release(next_name(day, changelog.releases), day, changelog.unreleased)
+            version = Release(next_name(day, changelog.releases), day, changelog.unreleased)
             verb = "would release" if args.dry_run else "releasing"
-            print(f"pg release: {verb} {new.name}, with these notes:\n")
-            print(new.notes, end="\n\n", flush=True)
-            if not args.dry_run and not commit(path, new):
-                print("pg release: main has moved on, and the run for that push releases these")
+            print(f"pg release: {verb} {version.name}, with these notes:\n")
+            print(version.notes, end="\n\n", flush=True)
+            if not args.dry_run and not commit(path, version):
+                print(f"pg release: {MOVED_ON}")
                 return 0
             # Published last, so that GitHub marks it as the latest release.
-            missing.append(new)
-        else:
-            print("pg release: Unreleased lists no changes, so there is nothing new to release")
-        head = None if args.dry_run else _check("git", "rev-parse", "HEAD")
+            missing.append(version)
+        head = (
+            None if args.dry_run else _check("git", "rev-parse", "FETCH_HEAD" if behind else "HEAD")
+        )
         for release in missing:
             publish(release, head)
+        if version and not args.dry_run:
+            tell_workflow(version)
+    except ChangelogError as error:
+        print(f"pg release: {path.name}, {error}")
+        return 1
     except CommandError as error:
         print(f"pg release: {error}")
         return 1
