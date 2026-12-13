@@ -52,7 +52,7 @@ Pushes to `main` and the scheduled base map refresh publish to production only, 
 How it works:
 
 - Staging has its own pull zone, `playgrounder-staging`, and storage zone, `playgrounder-staging`, with its own `/data/manifest.json`. `bunny.STAGING` in `tools/src/pgtools/bunny.py` describes them. Nothing published to staging touches production.
-- Staging's storage zone has no S3 secret, so `pg` uploads its base map archives through the HTTP API, the 2 GB one as a single upload.
+- Staging has no S3 secret, so `pg` uploads its base map archives through the HTTP API, the 2 GB one as a single upload. Publishing a whole base map to staging with the workflow took 25 minutes on 2026-12-13. Only staging's base map is slower for it. To use S3 there too, copy the S3 secret from Storage → `playgrounder-staging` → S3 into `.env` and the `staging` environment as `BUNNY_STAGING_S3_SECRET`, set `s3_secret="BUNNY_STAGING_S3_SECRET"` in `bunny.STAGING`, and pass the secret to `pg basemap` in `.github/workflows/basemap.yml`.
 - Staging is another origin, so its IndexedDB, service worker and backups are its own. Testing there never changes anyone's visits on the site. A backup file from the site can be imported there to test with real visits.
 - Staging sends `X-Robots-Tag: noindex`, and otherwise the same headers as the site.
 
@@ -260,7 +260,7 @@ Leave the other records, such as MX and TXT, as they are.
 
 ## Rotate keys
 
-Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD` and `BUNNY_S3_SECRET` for the base map workflow. The `staging` environment holds `BUNNY_STAGING_STORAGE_PASSWORD`. After rotating a key, update it there too (Settings → Environments).
+Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD` and `BUNNY_S3_SECRET` for the base map workflow. The `staging` environment holds `BUNNY_STAGING_STORAGE_PASSWORD`, and staging has no S3 secret ([Staging](#staging)). After rotating a key, update it there too (Settings → Environments).
 
 | Variable | What it is | How to rotate |
 | --- | --- | --- |

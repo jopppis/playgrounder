@@ -230,7 +230,9 @@ def test_basemap_extracts_without_uploading(tmp_path, run, protomaps, storage):
 def test_basemap_publish(tmp_path, run, protomaps, storage, monkeypatch):
     storage["data/manifest.json"] = b'{"format": 1, "playgrounds": {"url": "p"}}'
     pruned = []
-    monkeypatch.setattr(basemap.bunny, "prune", lambda folder, **kw: pruned.append(kw["keep"]))
+    monkeypatch.setattr(
+        basemap.bunny, "prune", lambda site, folder, **kw: pruned.append(kw["keep"])
+    )
 
     assert run(publish=True, dry_run=True) == 0
     assert protomaps == []
@@ -282,10 +284,14 @@ def test_basemap_publishes_to_staging_only_when_told(run, protomaps, storage, ca
     assert "--staging goes with --publish" in capsys.readouterr().out
     assert protomaps == []
 
+    assert storage.sites == set()
+
     assert run(publish=True) == 0
-    assert basemap.bunny._site is basemap.bunny.PRODUCTION
+    assert storage.sites == {"production"}
+
+    storage.sites.clear()
     assert run(publish=True, staging=True) == 0
-    assert basemap.bunny._site is basemap.bunny.STAGING
+    assert storage.sites == {"staging"}
 
 
 def test_basemap_never_replaces_a_stored_archive(tmp_path, run, protomaps, storage, capsys):

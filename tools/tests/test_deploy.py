@@ -50,7 +50,9 @@ def test_deploy_uploads_nothing_when_the_build_fails(dist, storage, monkeypatch,
 
 def test_deploy_uploads_assets_first_and_index_html_last(dist, storage, monkeypatch):
     pruned = []
-    monkeypatch.setattr(bunny, "prune", lambda folder, **kw: pruned.append((folder, kw["keep"])))
+    monkeypatch.setattr(
+        bunny, "prune", lambda site, folder, **kw: pruned.append((folder, kw["keep"]))
+    )
 
     assert run(dist, dry_run=True) == 0
     assert storage == {}
@@ -69,7 +71,7 @@ def test_deploy_uploads_assets_first_and_index_html_last(dist, storage, monkeypa
 def test_deploy_skips_stored_assets(dist, storage, monkeypatch):
     assert run(dist) == 0
     uploaded = []
-    monkeypatch.setattr(bunny, "upload", lambda local, path: uploaded.append(path))
+    monkeypatch.setattr(bunny, "upload", lambda site, local, path: uploaded.append(path))
 
     assert run(dist) == 0
 
@@ -93,10 +95,11 @@ def test_deploy_refuses_to_overwrite_what_pg_publishes(dist, storage, capsys):
 
 def test_deploy_goes_to_production_unless_told_staging(dist, storage):
     assert run(dist) == 0
-    assert bunny._site is bunny.PRODUCTION
+    assert storage.sites == {"production"}
 
+    storage.sites.clear()
     assert run(dist, staging=True) == 0
-    assert bunny._site is bunny.STAGING
+    assert storage.sites == {"staging"}
 
 
 def test_storage_calls_use_the_chosen_sites_zone_and_password(monkeypatch):
@@ -104,8 +107,7 @@ def test_storage_calls_use_the_chosen_sites_zone_and_password(monkeypatch):
     monkeypatch.setenv("BUNNY_STAGING_STORAGE_PASSWORD", "staging-password")
     monkeypatch.setattr(bunny, "_request", lambda request, what: requests.append(request) or b"[]")
 
-    bunny.use_site(bunny.STAGING)
-    bunny.list_folder("assets")
+    bunny.list_folder(bunny.STAGING, "assets")
 
     (request,) = requests
     assert request.full_url == f"https://{bunny.STORAGE_HOST}/playgrounder-staging/assets/"

@@ -134,10 +134,11 @@ def test_publish_goes_to_production_unless_told_staging(data, tmp_path, storage)
     build.build(data([playground(1)]), tmp_path / "out")
 
     assert publish.run(args(tmp_path / "out")) == 0
-    assert bunny._site is bunny.PRODUCTION
+    assert storage.sites == {"production"}
 
+    storage.sites.clear()
     assert publish.run(args(tmp_path / "out", staging=True)) == 0
-    assert bunny._site is bunny.STAGING
+    assert storage.sites == {"staging"}
 
 
 def test_publish_without_a_build(tmp_path, storage, capsys):

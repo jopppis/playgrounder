@@ -48,7 +48,7 @@ def build() -> bool:
 
 
 def run(args: argparse.Namespace) -> int:
-    bunny.choose_site(args, "deploy-web")
+    site = bunny.choose_site(args, "deploy-web")
     if args.build and not build():
         return 1
     dist: Path = args.dist
@@ -63,16 +63,16 @@ def run(args: argparse.Namespace) -> int:
     hashed = {path: local for path, local in files.items() if path.startswith(f"{ASSETS}/")}
     others = [path for path in files if path not in hashed and path != ENTRY]
 
-    missing = bunny.upload_missing(hashed, dry_run=args.dry_run)
+    missing = bunny.upload_missing(site, hashed, dry_run=args.dry_run)
     verb = "would upload" if args.dry_run else "uploaded"
     print(f"{verb} {len(missing)} of the {len(hashed)} files in /{ASSETS}/")
     for path in [*others, ENTRY]:
         if not args.dry_run:
-            bunny.upload(files[path], path)
+            bunny.upload(site, files[path], path)
         print(f"{verb} /{path}")
 
     current = {path.removeprefix(f"{ASSETS}/") for path in hashed}
-    bunny.prune(ASSETS, older_than=KEEP_FOR, keep=current, dry_run=args.dry_run)
+    bunny.prune(site, ASSETS, older_than=KEEP_FOR, keep=current, dry_run=args.dry_run)
     return 0
 
 

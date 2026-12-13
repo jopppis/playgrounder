@@ -43,7 +43,8 @@ class Site:
     cdn_hostname: str
     storage_zone: str
     # The environment variables that hold the storage zone's password and its S3 secret.
-    # Without an S3 secret, big files go through the HTTP API too.
+    # Without an S3 secret, big files go through the HTTP API too. Staging has none
+    # (RUNBOOK, "Staging").
     storage_password: str
     hostname: str
     redirected: tuple[str, ...] = ()
@@ -76,6 +77,22 @@ STAGING = Site(
     hostname="next.leikkipuistokartta.fi",
 )
 SITES = (PRODUCTION, STAGING)
+
+
+def add_site_option(parser: argparse.ArgumentParser, what: str) -> None:
+    parser.add_argument(
+        "--staging",
+        action="store_true",
+        help=f"{what} staging ({STAGING.hostname}), not production",
+    )
+
+
+def choose_site(args: argparse.Namespace, command: str) -> Site:
+    """The site that --staging picks. Says which it is."""
+    site = STAGING if args.staging else PRODUCTION
+    print(f"pg {command}: {site.name}, https://{site.hostname}/", flush=True)
+    return site
+
 
 # Files at least this big go through the S3 API, which uploads them in parts.
 S3_THRESHOLD = 100 * 1024 * 1024
@@ -149,7 +166,7 @@ def api(method: str, path: str, body: Any = None) -> Any:
     return json.loads(payload) if payload else None
 
 
-# Storage
+# Storage. Each call names the site whose storage zone it uses.
 
 
 @dataclass(frozen=True)
@@ -159,39 +176,16 @@ class StoredFile:
     changed: datetime
 
 
-# The site whose zones the storage and purge functions use. --staging changes it.
-_site = PRODUCTION
-
-
-def use_site(site: Site) -> None:
-    global _site
-    _site = site
-
-
-def add_site_option(parser: argparse.ArgumentParser, what: str) -> None:
-    parser.add_argument(
-        "--staging",
-        action="store_true",
-        help=f"{what} staging ({STAGING.hostname}), not production",
-    )
-
-
-def choose_site(args: argparse.Namespace, command: str) -> Site:
-    """Use the site that --staging picks, and say which it is."""
-    site = STAGING if args.staging else PRODUCTION
-    use_site(site)
-    print(f"pg {command}: {site.name}, https://{site.hostname}/", flush=True)
-    return site
-
-
-def _storage(method: str, path: str, data: Any = None, headers: dict | None = None) -> bytes:
+def _storage(
+    site: Site, method: str, path: str, data: Any = None, headers: dict | None = None
+) -> bytes:
     """One storage API call, tried again after a network error or a STORAGE_RETRY status.
 
     `data` may be an open file, which is rewound before each try.
     """
-    zone = _site.storage_zone
+    zone = site.storage_zone
     url = f"https://{STORAGE_HOST}/{zone}/{urllib.parse.quote(path.lstrip('/'))}"
-    headers = {"AccessKey": secret(_site.storage_password), **(headers or {})}
+    headers = {"AccessKey": secret(site.storage_password), **(headers or {})}
     what = f"storage {method} /{path.lstrip('/')}"
     for attempt in range(1, STORAGE_TRIES + 1):
         if hasattr(data, "seek"):
@@ -212,11 +206,11 @@ def digest(path: Path, algorithm: str) -> str:
         return hashlib.file_digest(file, algorithm).hexdigest()
 
 
-def list_folder(folder: str) -> list[StoredFile]:
+def list_folder(site: Site, folder: str) -> list[StoredFile]:
     """The files directly inside a storage folder, without subfolders. Missing means empty."""
     folder = folder.strip("/")
     listing = _storage(
-        "GET", f"{folder}/" if folder else "", headers={"Accept": "application/json"}
+        site, "GET", f"{folder}/" if folder else "", headers={"Accept": "application/json"}
     )
     return [
         StoredFile(
@@ -229,17 +223,17 @@ def list_folder(folder: str) -> list[StoredFile]:
     ]
 
 
-def download(path: str) -> bytes | None:
+def download(site: Site, path: str) -> bytes | None:
     """A stored file's bytes, or None if there is no such file."""
     try:
-        return _storage("GET", path)
+        return _storage(site, "GET", path)
     except BunnyError as error:
         if error.status == 404:
             return None
         raise
 
 
-def upload(local: Path, path: str) -> None:
+def upload(site: Site, local: Path, path: str) -> None:
     """Upload one file and check that storage holds the same bytes.
 
     Files of S3_THRESHOLD or more go through the S3 API with rclone, which uploads them
@@ -247,12 +241,14 @@ def upload(local: Path, path: str) -> None:
     is unavailable or fails, use the HTTP API.
     """
     path = path.lstrip("/")
-    if local.stat().st_size >= S3_THRESHOLD and _site.s3_secret:
+    if local.stat().st_size >= S3_THRESHOLD and site.s3_secret:
         try:
-            _rclone("copyto", "--stats-one-line", "--stats=30s", str(local), _s3(path))
+            remote = _s3(site, path)
+            _rclone(site, "copyto", "--stats-one-line", "--stats=30s", str(local), remote)
             # The HTTP listing's checksum is not the file's SHA-256 after a multipart
             # upload, but the S3 API reports the whole file's MD5.
-            if _rclone("md5sum", _s3(path), capture=True).split()[:1] != [digest(local, "md5")]:
+            stored_md5 = _rclone(site, "md5sum", remote, capture=True).split()[:1]
+            if stored_md5 != [digest(local, "md5")]:
                 raise BunnyError(f"after the S3 upload, /{path} does not match {local}")
             return
         except BunnyError as error:
@@ -264,25 +260,25 @@ def upload(local: Path, path: str) -> None:
             # Storage refuses the upload if the bytes it received don't match.
             "Checksum": digest(local, "sha256").upper(),
         }
-        _storage("PUT", path, data=body, headers=headers)
+        _storage(site, "PUT", path, data=body, headers=headers)
 
 
-def _s3(path: str) -> str:
-    return f":s3:{_site.storage_zone}/{path.lstrip('/')}"
+def _s3(site: Site, path: str) -> str:
+    return f":s3:{site.storage_zone}/{path.lstrip('/')}"
 
 
-def _rclone(*args: str, capture: bool = False) -> str:
+def _rclone(site: Site, *args: str, capture: bool = False) -> str:
     rclone = shutil.which("rclone")
     if rclone is None:
         raise BunnyError("rclone is not installed")
-    if not _site.s3_secret:
-        raise BunnyError(f"{_site.name}'s storage zone has no S3 secret")
+    if not site.s3_secret:
+        raise BunnyError(f"{site.name}'s storage zone has no S3 secret")
     env = {
         **os.environ,
         "RCLONE_S3_PROVIDER": "Other",
         "RCLONE_S3_ENDPOINT": S3_ENDPOINT,
-        "RCLONE_S3_ACCESS_KEY_ID": _site.storage_zone,
-        "RCLONE_S3_SECRET_ACCESS_KEY": secret(_site.s3_secret),
+        "RCLONE_S3_ACCESS_KEY_ID": site.storage_zone,
+        "RCLONE_S3_SECRET_ACCESS_KEY": secret(site.s3_secret),
         "RCLONE_S3_NO_CHECK_BUCKET": "true",
     }
     result = subprocess.run(
@@ -297,7 +293,7 @@ def _rclone(*args: str, capture: bool = False) -> str:
     return result.stdout or ""
 
 
-def upload_missing(files: dict[str, Path], *, dry_run: bool = False) -> list[str]:
+def upload_missing(site: Site, files: dict[str, Path], *, dry_run: bool = False) -> list[str]:
     """Upload the files (storage path to local file) that storage doesn't hold yet.
 
     Only for files whose names change with their content, so a stored file with the same
@@ -309,17 +305,17 @@ def upload_missing(files: dict[str, Path], *, dry_run: bool = False) -> list[str
         by_folder.setdefault(path.lstrip("/").rpartition("/")[0], []).append(path)
     missing = []
     for folder, paths in by_folder.items():
-        stored = {f.name for f in list_folder(folder)}
+        stored = {f.name for f in list_folder(site, folder)}
         missing += [path for path in paths if path.rpartition("/")[2] not in stored]
     if not dry_run:
         with concurrent.futures.ThreadPoolExecutor(UPLOAD_THREADS) as pool:
-            for future in [pool.submit(upload, files[path], path) for path in missing]:
+            for future in [pool.submit(upload, site, files[path], path) for path in missing]:
                 future.result()
     return missing
 
 
-def delete(path: str) -> None:
-    _storage("DELETE", path)
+def delete(site: Site, path: str) -> None:
+    _storage(site, "DELETE", path)
 
 
 def prunable(
@@ -332,34 +328,37 @@ def prunable(
 
 
 def prune(
-    folder: str, *, older_than: timedelta, keep: Iterable[str], dry_run: bool = False
+    site: Site, folder: str, *, older_than: timedelta, keep: Iterable[str], dry_run: bool = False
 ) -> list[str]:
     """Delete old files directly inside `folder`, except those named in `keep`.
 
     Refuses to empty the folder, which would mean `keep` misses the files in use.
     """
     folder = folder.strip("/")
-    files = list_folder(folder)
+    files = list_folder(site, folder)
     old = prunable(files, now=datetime.now(UTC), older_than=older_than, keep=keep)
     if files and len(old) == len(files):
         raise BunnyError(f"pruning would delete every file in /{folder}/; refusing")
     for file in old:
         print(f"{'would delete' if dry_run else 'delete'} /{folder}/{file.name}")
         if not dry_run:
-            delete(f"{folder}/{file.name}")
+            delete(site, f"{folder}/{file.name}")
     return [file.name for file in old]
 
 
 # CDN cache
 
 
-def purge(paths: Iterable[str]) -> None:
-    """Remove paths from the CDN cache on every hostname. A trailing `*` matches a prefix."""
-    for host in (_site.cdn_hostname, *_site.hostnames):
+def purge(site: Site, paths: Iterable[str]) -> None:
+    """Remove paths from the site's CDN cache on each of its hostnames.
+
+    A trailing `*` matches a prefix.
+    """
+    for host in (site.cdn_hostname, *site.hostnames):
         for path in paths:
             url = f"https://{host}/{path.lstrip('/')}"
             api("POST", "/purge?" + urllib.parse.urlencode({"url": url, "async": "false"}))
 
 
-def purge_all() -> None:
-    api("POST", f"/pullzone/{_site.pull_zone_id}/purgeCache")
+def purge_all(site: Site) -> None:
+    api("POST", f"/pullzone/{site.pull_zone_id}/purgeCache")
