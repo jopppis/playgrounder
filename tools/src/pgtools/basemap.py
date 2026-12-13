@@ -11,7 +11,7 @@
 3. Downloads the style's fonts and sprites, at a pinned commit of protomaps/basemaps-assets,
    into build/basemap/.
 
-With --publish it then:
+With --publish it then does these on production, or with --staging on staging:
 
 4. uploads the archives to /tiles/ and the fonts and sprites to /basemap/<commit>/, skipping
    what storage already holds. It never overwrites a stored archive: CDN edges cache byte
@@ -287,7 +287,7 @@ def download_assets(folder: Path) -> None:
         (Path(tmp) / "assets").rename(folder)
 
 
-def upload_assets(folder: Path, *, dry_run: bool) -> None:
+def upload_assets(site: bunny.Site, folder: Path, *, dry_run: bool) -> None:
     """Upload the font and sprite files that storage doesn't hold yet."""
     root = f"{ASSETS}/{folder.name}"
     files = {
@@ -295,7 +295,7 @@ def upload_assets(folder: Path, *, dry_run: bool) -> None:
         for path in sorted(folder.rglob("*"))
         if path.is_file()
     }
-    missing = bunny.upload_missing(files, dry_run=dry_run)
+    missing = bunny.upload_missing(site, files, dry_run=dry_run)
     if not missing:
         print(f"/{root}/ is already stored")
     else:
@@ -315,6 +315,10 @@ def manifest_entry(source: Build, world: Archive, finland: Archive) -> dict[str,
 
 
 def _run(args: argparse.Namespace) -> int:
+    if args.staging and not args.publish:
+        raise BasemapError("--staging goes with --publish")
+    # Without --publish, nothing touches storage.
+    site = bunny.choose_site(args, "basemap") if args.publish else None
     source = choose_build(json.loads(_fetch(BUILDS)), args.build)
     print(f"Protomaps build {source.date}, tile schema {source.version}")
     folder: Path = args.out / TILES
@@ -322,7 +326,7 @@ def _run(args: argparse.Namespace) -> int:
     region = region_geojson(
         finland_region(schema.read_municipalities(args.data / schema.MUNICIPALITIES))
     )
-    stored = {f.name: f.size for f in bunny.list_folder(TILES)} if args.publish else {}
+    stored = {f.name: f.size for f in bunny.list_folder(site, TILES)} if site else {}
 
     with tempfile.TemporaryDirectory() as tmp:
         # A dry run changes nothing in build/tiles/, so its region file goes elsewhere.
@@ -351,7 +355,7 @@ def _run(args: argparse.Namespace) -> int:
 
     assets = assets_folder(args.out)
     download_assets(assets)
-    if not args.publish:
+    if site is None:
         if not args.dry_run:
             print(f"The base map is in {folder} and {assets}. Add --publish to upload it.")
         return 0
@@ -362,13 +366,14 @@ def _run(args: argparse.Namespace) -> int:
         if args.dry_run:
             print(f"would upload /{TILES}/{archive.name}")
         else:
-            bunny.upload(folder / archive.name, f"{TILES}/{archive.name}")
+            bunny.upload(site, folder / archive.name, f"{TILES}/{archive.name}")
             print(f"uploaded /{TILES}/{archive.name}")
-    upload_assets(assets, dry_run=args.dry_run)
+    upload_assets(site, assets, dry_run=args.dry_run)
     publish.update_manifest(
-        {"basemap": manifest_entry(source, world, finland)}, dry_run=args.dry_run
+        site, {"basemap": manifest_entry(source, world, finland)}, dry_run=args.dry_run
     )
-    bunny.prune(TILES, older_than=KEEP_FOR, keep={world.name, finland.name}, dry_run=args.dry_run)
+    keep = {world.name, finland.name}
+    bunny.prune(site, TILES, older_than=KEEP_FOR, keep=keep, dry_run=args.dry_run)
     return 0
 
 
@@ -393,6 +398,7 @@ def register(subparsers) -> None:
     parser.add_argument(
         "--publish", action="store_true", help="upload the base map and update the manifest"
     )
+    bunny.add_site_option(parser, "with --publish, publish to")
     parser.add_argument(
         "--dry-run",
         action="store_true",

@@ -112,8 +112,8 @@ def test_publish_refuses_a_newer_manifest_format():
         publish.merged_manifest(b'{"format": 2}', {"format": 1})
 
 
-def args(out, dry_run=False):
-    return type("Args", (), {"out": out, "dry_run": dry_run})
+def args(out, dry_run=False, staging=False):
+    return type("Args", (), {"out": out, "dry_run": dry_run, "staging": staging})
 
 
 def test_publish_uploads_the_file_then_the_manifest(data, tmp_path, storage):
@@ -128,6 +128,19 @@ def test_publish_uploads_the_file_then_the_manifest(data, tmp_path, storage):
     manifest = json.loads(storage["data/manifest.json"])
     assert manifest["basemap"] == {"world": "w"}
     assert manifest["playgrounds"]["url"] == f"/data/{path.name}"
+
+
+def test_publish_goes_to_production_unless_told_staging(data, tmp_path, storage):
+    build.build(data([playground(1)]), tmp_path / "out")
+
+    assert publish.run(args(tmp_path / "out")) == 0
+    assert storage.sites == {"production"}
+    assert storage.staging == {}
+
+    storage.sites.clear()
+    assert publish.run(args(tmp_path / "out", staging=True)) == 0
+    assert storage.sites == {"staging"}
+    assert storage.staging == storage
 
 
 def test_publish_without_a_build(tmp_path, storage, capsys):

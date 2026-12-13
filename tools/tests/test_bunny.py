@@ -1,4 +1,5 @@
 import os
+import urllib.parse
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -43,18 +44,18 @@ def test_prunable_keeps_new_files_and_files_in_use():
 
 
 def test_prune_refuses_to_empty_a_folder(monkeypatch):
-    monkeypatch.setattr(bunny, "list_folder", lambda folder: [stored("a.pmtiles", 40)])
-    monkeypatch.setattr(bunny, "delete", lambda path: pytest.fail("must not delete"))
+    monkeypatch.setattr(bunny, "list_folder", lambda site, folder: [stored("a.pmtiles", 40)])
+    monkeypatch.setattr(bunny, "delete", lambda site, path: pytest.fail("must not delete"))
 
     with pytest.raises(bunny.BunnyError, match="every file"):
-        bunny.prune("tiles", older_than=timedelta(days=30), keep=[])
+        bunny.prune(bunny.PRODUCTION, "tiles", older_than=timedelta(days=30), keep=[])
 
 
 @pytest.fixture
 def storage_calls(monkeypatch):
     calls = []
 
-    def fake_storage(method, path, data=None, headers=None):
+    def fake_storage(site, method, path, data=None, headers=None):
         calls.append((method, path, data.read() if data else None, headers or {}))
         return b""
 
@@ -67,7 +68,7 @@ def test_small_file_goes_over_http_with_its_checksum(tmp_path, storage_calls, mo
     local.write_bytes(b"{}")
     monkeypatch.setattr(bunny, "_rclone", lambda *a, **k: pytest.fail("must not use S3"))
 
-    bunny.upload(local, "/data/manifest.json")
+    bunny.upload(bunny.PRODUCTION, local, "/data/manifest.json")
 
     [(method, path, body, headers)] = storage_calls
     assert (method, path, body) == ("PUT", "data/manifest.json", b"{}")
@@ -85,7 +86,7 @@ def big_file(tmp_path, monkeypatch):
 def fake_rclone(monkeypatch, md5: str) -> list[tuple]:
     calls = []
 
-    def rclone(*args, capture=False):
+    def rclone(site, *args, capture=False):
         calls.append(args)
         return f"{md5}  fi.pmtiles\n" if args[0] == "md5sum" else ""
 
@@ -96,7 +97,7 @@ def fake_rclone(monkeypatch, md5: str) -> list[tuple]:
 def test_big_file_goes_over_s3_and_is_verified(big_file, storage_calls, monkeypatch):
     calls = fake_rclone(monkeypatch, md5=bunny.digest(big_file, "md5"))
 
-    bunny.upload(big_file, "tiles/fi.pmtiles")
+    bunny.upload(bunny.PRODUCTION, big_file, "tiles/fi.pmtiles")
 
     assert [args[0] for args in calls] == ["copyto", "md5sum"]
     assert calls[0][-1] == ":s3:playgrounder-web/tiles/fi.pmtiles"
@@ -106,19 +107,32 @@ def test_big_file_goes_over_s3_and_is_verified(big_file, storage_calls, monkeypa
 def test_big_file_falls_back_to_http_when_s3_result_differs(big_file, storage_calls, monkeypatch):
     fake_rclone(monkeypatch, md5="0" * 32)
 
-    bunny.upload(big_file, "tiles/fi.pmtiles")
+    bunny.upload(bunny.PRODUCTION, big_file, "tiles/fi.pmtiles")
 
     assert [(m, p) for m, p, _, _ in storage_calls] == [("PUT", "tiles/fi.pmtiles")]
 
 
-def test_purge_covers_every_hostname(monkeypatch):
-    urls = []
-    monkeypatch.setattr(bunny, "api", lambda method, path, body=None: urls.append(path))
+def test_big_file_goes_over_http_on_a_site_without_s3(big_file, storage_calls, monkeypatch):
+    calls = fake_rclone(monkeypatch, md5=bunny.digest(big_file, "md5"))
 
-    bunny.purge(["/index.html"])
+    bunny.upload(bunny.STAGING, big_file, "tiles/fi.pmtiles")
 
-    assert len(urls) == 1 + len(bunny.HOSTNAMES)
-    assert all("index.html" in url for url in urls)
+    assert calls == []
+    assert [(m, p) for m, p, _, _ in storage_calls] == [("PUT", "tiles/fi.pmtiles")]
+
+
+def test_purge_covers_every_hostname_of_the_chosen_site(monkeypatch):
+    purged = []
+
+    def api(method, path, body=None):
+        purged.append(urllib.parse.parse_qs(path.partition("?")[2])["url"][0])
+
+    monkeypatch.setattr(bunny, "api", api)
+
+    bunny.purge(bunny.STAGING, ["/index.html"])
+
+    hosts = ("playgrounder-staging.b-cdn.net", "next.leikkipuistokartta.fi")
+    assert purged == [f"https://{host}/index.html" for host in hosts]
 
 
 @pytest.fixture
@@ -147,7 +161,7 @@ def test_storage_retries_spurious_refusals_and_network_errors(tmp_path, flaky_st
     local = tmp_path / "manifest.json"
     local.write_bytes(b"{}")
 
-    bunny.upload(local, "data/manifest.json")
+    bunny.upload(bunny.PRODUCTION, local, "data/manifest.json")
 
     assert bodies == [b"{}"] * 4  # the file is sent whole each time
 
@@ -157,7 +171,7 @@ def test_storage_gives_up(flaky_storage):
     failures += [401] * bunny.STORAGE_TRIES
 
     with pytest.raises(bunny.BunnyError, match="401"):
-        bunny.list_folder("tiles")
+        bunny.list_folder(bunny.PRODUCTION, "tiles")
 
     assert len(bodies) == bunny.STORAGE_TRIES
 
@@ -166,5 +180,5 @@ def test_storage_does_not_retry_a_missing_file(flaky_storage):
     failures, bodies = flaky_storage
     failures.append(404)
 
-    assert bunny.download("data/manifest.json") is None
+    assert bunny.download(bunny.PRODUCTION, "data/manifest.json") is None
     assert len(bodies) == 1

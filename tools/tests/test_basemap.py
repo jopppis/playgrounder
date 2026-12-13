@@ -212,7 +212,7 @@ def run(tmp_path):
     schema.write_municipalities([HELSINKI, ESPOO], 2026, "test", data / schema.MUNICIPALITIES)
 
     def run(**flags):
-        options = {"build": None, "publish": False, "dry_run": False} | flags
+        options = {"build": None, "publish": False, "staging": False, "dry_run": False} | flags
         return basemap.run(argparse.Namespace(data=data, out=tmp_path / "out", **options))
 
     return run
@@ -230,7 +230,9 @@ def test_basemap_extracts_without_uploading(tmp_path, run, protomaps, storage):
 def test_basemap_publish(tmp_path, run, protomaps, storage, monkeypatch):
     storage["data/manifest.json"] = b'{"format": 1, "playgrounds": {"url": "p"}}'
     pruned = []
-    monkeypatch.setattr(basemap.bunny, "prune", lambda folder, **kw: pruned.append(kw["keep"]))
+    monkeypatch.setattr(
+        basemap.bunny, "prune", lambda site, folder, **kw: pruned.append(kw["keep"])
+    )
 
     assert run(publish=True, dry_run=True) == 0
     assert protomaps == []
@@ -275,6 +277,23 @@ def test_basemap_publish_skips_extracting_stored_archives(run, protomaps, storag
 
     assert protomaps == []
     assert json.loads(storage["data/manifest.json"])["basemap"]["date"] == "2026-12-06"
+
+
+def test_basemap_publishes_to_staging_only_when_told(run, protomaps, storage, capsys):
+    assert run(staging=True) == 1
+    assert "--staging goes with --publish" in capsys.readouterr().out
+    assert protomaps == []
+
+    assert storage.sites == set()
+
+    assert run(publish=True) == 0
+    assert storage.sites == {"production"}
+    assert storage.staging == {}
+
+    storage.sites.clear()
+    assert run(publish=True, staging=True) == 0
+    assert storage.sites == {"staging"}
+    assert storage.staging == storage
 
 
 def test_basemap_never_replaces_a_stored_archive(tmp_path, run, protomaps, storage, capsys):

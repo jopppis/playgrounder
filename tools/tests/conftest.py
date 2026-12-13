@@ -28,22 +28,46 @@ def municipalities() -> list[Municipality]:
     return [HELSINKI, ESPOO]
 
 
+class FakeStorage(dict):
+    """Production's stored files, path to bytes. Staging's are in `staging`.
+
+    `sites` collects the names of the sites the storage calls named.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.staging: dict[str, bytes] = {}
+        self.sites: set[str] = set()
+
+    def zone(self, site: bunny.Site) -> dict[str, bytes]:
+        self.sites.add(site.name)
+        return {bunny.PRODUCTION.name: self, bunny.STAGING.name: self.staging}[site.name]
+
+
 @pytest.fixture
-def storage(monkeypatch):
-    """A fake storage zone: path to bytes. Pruning is a no-op."""
-    files: dict[str, bytes] = {}
-    monkeypatch.setattr(
-        bunny,
-        "list_folder",
-        lambda folder: [
+def storage(monkeypatch) -> FakeStorage:
+    """A fake storage zone for each site. Pruning is a no-op."""
+    files = FakeStorage()
+
+    def list_folder(site, folder):
+        return [
             bunny.StoredFile(p.rpartition("/")[2], len(b), WHEN)
-            for p, b in files.items()
+            for p, b in files.zone(site).items()
             if p.rpartition("/")[0] == folder.strip("/")
-        ],
-    )
-    monkeypatch.setattr(bunny, "download", lambda path: files.get(path))
-    monkeypatch.setattr(
-        bunny, "upload", lambda local, path: files.__setitem__(path, local.read_bytes())
-    )
-    monkeypatch.setattr(bunny, "prune", lambda *a, **k: [])
+        ]
+
+    def download(site, path):
+        return files.zone(site).get(path)
+
+    def upload(site, local, path):
+        files.zone(site)[path] = local.read_bytes()
+
+    def prune(site, *args, **kwargs):
+        files.zone(site)
+        return []
+
+    monkeypatch.setattr(bunny, "list_folder", list_folder)
+    monkeypatch.setattr(bunny, "download", download)
+    monkeypatch.setattr(bunny, "upload", upload)
+    monkeypatch.setattr(bunny, "prune", prune)
     return files
