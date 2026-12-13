@@ -11,7 +11,7 @@
 3. Downloads the style's fonts and sprites, at a pinned commit of protomaps/basemaps-assets,
    into build/basemap/.
 
-With --publish it then:
+With --publish it then does these on production, or with --staging on staging:
 
 4. uploads the archives to /tiles/ and the fonts and sprites to /basemap/<commit>/, skipping
    what storage already holds. It never overwrites a stored archive: CDN edges cache byte
@@ -315,6 +315,10 @@ def manifest_entry(source: Build, world: Archive, finland: Archive) -> dict[str,
 
 
 def _run(args: argparse.Namespace) -> int:
+    if args.publish:
+        bunny.choose_site(args, "basemap")
+    elif args.staging:
+        raise BasemapError("--staging goes with --publish")
     source = choose_build(json.loads(_fetch(BUILDS)), args.build)
     print(f"Protomaps build {source.date}, tile schema {source.version}")
     folder: Path = args.out / TILES
@@ -393,6 +397,7 @@ def register(subparsers) -> None:
     parser.add_argument(
         "--publish", action="store_true", help="upload the base map and update the manifest"
     )
+    bunny.add_site_option(parser, "with --publish, publish to")
     parser.add_argument(
         "--dry-run",
         action="store_true",

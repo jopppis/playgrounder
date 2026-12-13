@@ -1,7 +1,7 @@
 """`pg deploy-web`: build the web app and upload it (web/dist/) to the root of Bunny storage.
 
-With --staging it goes to the staging storage zone, which next.leikkipuistokartta.fi
-serves with production's data and base map. Otherwise it goes to production.
+With --staging it goes to staging (next.leikkipuistokartta.fi). Otherwise it goes to
+production.
 
 1. Builds the app with `npm run build` in web/, unless --no-build is given. So the upload is
    always the app as the repo holds it now, uncommitted changes too.
@@ -48,9 +48,7 @@ def build() -> bool:
 
 
 def run(args: argparse.Namespace) -> int:
-    site = bunny.STAGING if args.staging else bunny.PRODUCTION
-    bunny.use_site(site)
-    print(f"pg deploy-web: to {site.name}, https://{site.hostname}/", flush=True)
+    bunny.choose_site(args, "deploy-web")
     if args.build and not build():
         return 1
     dist: Path = args.dist
@@ -94,10 +92,6 @@ def register(subparsers) -> None:
         action="store_false",
         help="upload the build in --dist as it is, without npm run build",
     )
-    parser.add_argument(
-        "--staging",
-        action="store_true",
-        help="deploy to staging (next.leikkipuistokartta.fi), not production",
-    )
+    bunny.add_site_option(parser, "deploy to")
     parser.add_argument("--dry-run", action="store_true", help="only show what would change")
     parser.set_defaults(run=run)

@@ -61,7 +61,6 @@ SETTINGS: dict[str, Any] = {
 
 # bunny.net enum values (EdgeRuleV2Model in the API reference).
 REDIRECT = 1
-ORIGIN_URL = 2
 OVERRIDE_CACHE_TIME = 3
 SET_RESPONSE_HEADER = 5
 URL_TRIGGER = 0
@@ -105,10 +104,6 @@ class Rule:
         return rule
 
 
-# Staging takes these from production, so it runs on the same data and base map.
-SHARED = ("*/data/*", "*/tiles/*", "*/basemap/*")
-
-
 def rules(site: bunny.Site) -> tuple[Rule, ...]:
     """The site's edge rules."""
     own: list[Rule] = []
@@ -125,17 +120,9 @@ def rules(site: bunny.Site) -> tuple[Rule, ...]:
             )
         )
     if site is not bunny.PRODUCTION:
-        own += [
-            # The request's path is kept. Production's edge rules set the headers that come
-            # back, and staging's own rules below set them again.
-            Rule(
-                f"{PREFIX}data and base map from {bunny.HOSTNAME}",
-                ORIGIN_URL,
-                f"https://{bunny.HOSTNAME}",
-                patterns=SHARED,
-            ),
-            Rule(f"{PREFIX}header X-Robots-Tag", SET_RESPONSE_HEADER, "X-Robots-Tag", "noindex"),
-        ]
+        own.append(
+            Rule(f"{PREFIX}header X-Robots-Tag", SET_RESPONSE_HEADER, "X-Robots-Tag", "noindex")
+        )
     return (
         *own,
         Rule(

@@ -14,6 +14,8 @@ uv run pg publish
 
 `pg publish` uploads the playground file, then points `/data/manifest.json` at it. Visitors get the new data on their next page load, with no purge. Running it again changes nothing. Old playground files are deleted 30 days after they stop being current.
 
+It publishes to production. To publish a branch's data to [staging](#staging) instead: Actions → Data → Run workflow, choose the branch and `staging`, or by hand `uv run pg publish --staging`.
+
 ## Deploy the web app
 
 CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the `production` environment, uploads the build with `pg deploy-web --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. There is no release step: each push to `main` that passes CI goes live.
@@ -35,14 +37,22 @@ To go back to an older version, read [Restore](#restore) first.
 
 ## Staging
 
-`https://next.leikkipuistokartta.fi/` runs the app from any branch on production's data and base map, so a change to the app can be tried before it goes live.
+`https://next.leikkipuistokartta.fi/` is a second, separate site, so a change can be tried before it goes live. It runs whatever app, data and base map were last published to it.
 
-To deploy a branch: Actions → Deploy → Run workflow, choose the branch and `staging`. By hand: `uv run pg deploy-web --staging`, which deploys the working tree as it is. Staging shows whatever was deployed there last, so say in the PR which branch is on it.
+Each `pg` command that publishes goes to one site: production, or staging with `--staging`. The workflows that publish take the same choice when run by hand, with `staging` as the default, and take production from `main` only:
+
+| To staging | Actions → Run workflow | By hand |
+| --- | --- | --- |
+| The app | Deploy, the branch and `staging` | `uv run pg deploy-web --staging`, the working tree as it is |
+| The playground data | Data, the branch and `staging` | `uv run pg build && uv run pg publish --staging` |
+| The base map | Base map, the branch and `staging` | `uv run pg basemap --publish --staging` |
+
+Pushes to `main` and the scheduled base map refresh publish to production only, so staging's data and base map stay as they were last published there. Publish `main`'s to staging when a test needs the current ones. Staging shows whatever was deployed there last, so say in the PR which branch is on it.
 
 How it works:
 
-- Staging has its own pull zone, `playgrounder-staging`, and storage zone, `playgrounder-staging`, which holds only the app. `bunny.STAGING` in `tools/src/pgtools/bunny.py` describes them.
-- An edge rule on the staging pull zone takes `/data/`, `/tiles/` and `/basemap/` from `https://leikkipuistokartta.fi`, so staging always has the same manifest, playgrounds and base map as the site. `pg publish` and `pg basemap` need nothing for staging. Production's pull zone and storage are not touched.
+- Staging has its own pull zone, `playgrounder-staging`, and storage zone, `playgrounder-staging`, with its own `/data/manifest.json`. `bunny.STAGING` in `tools/src/pgtools/bunny.py` describes them. Nothing published to staging touches production.
+- Staging's storage zone has no S3 secret, so `pg` uploads its base map archives through the HTTP API, the 2 GB one as a single upload.
 - Staging is another origin, so its IndexedDB, service worker and backups are its own. Testing there never changes anyone's visits on the site. A backup file from the site can be imported there to test with real visits.
 - Staging sends `X-Robots-Tag: noindex`, and otherwise the same headers as the site.
 
@@ -55,8 +65,8 @@ Done once, in this order:
 3. Let the scoped API key (`BUNNY_API_KEY`) manage the new pull zone too, if it is limited to certain zones.
 4. In DNS, point `next` at `playgrounder-staging.b-cdn.net` (see [DNS](#dns)).
 5. Run `uv run pg cdn-config`, then `uv run pg cdn-config --apply`. It removes `next.leikkipuistokartta.fi` from production's pull zone, which no longer redirects it, and adds it to staging's with a certificate.
-6. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to deploy by hand.
-7. Deploy `main` to staging and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
+6. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to publish by hand.
+7. Publish `main`'s app, data and base map to staging, as above, and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
 
 ## Update municipal boundaries
 
@@ -206,7 +216,7 @@ The command then exits with status 1 and says why.
 
 ## Refresh the base map
 
-The **Base map** workflow (`.github/workflows/basemap.yml`) runs this on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow. It takes an optional build date and a dry-run switch. A push to `main` that changes the workflow or `pg basemap` runs a dry run.
+The **Base map** workflow (`.github/workflows/basemap.yml`) runs this for production on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow, and choose `main` and `production`, or any branch and [staging](#staging). It takes an optional build date and a dry-run switch. A push to `main` that changes the workflow or `pg basemap` runs a dry run.
 
 By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
 

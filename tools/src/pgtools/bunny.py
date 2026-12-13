@@ -6,6 +6,7 @@ which is gitignored. Everything else about the zones is here, in git.
 Storage paths are relative to the storage zone root, such as `tiles/fi-20261208.pmtiles`.
 """
 
+import argparse
 import concurrent.futures
 import hashlib
 import json
@@ -31,7 +32,7 @@ S3_ENDPOINT = "https://se-s3.storage.bunnycdn.com"
 
 @dataclass(frozen=True)
 class Site:
-    """A pull zone, the storage zone it serves the app from, and its hostnames.
+    """A pull zone, the storage zone it serves everything from, and its hostnames.
 
     `pg cdn-config` keeps each hostname on the pull zone, with a certificate and HTTPS
     forced, and redirects the ones in `redirected` to `hostname`.
@@ -41,10 +42,12 @@ class Site:
     pull_zone_id: int
     cdn_hostname: str
     storage_zone: str
-    # The environment variable that holds the storage zone's password.
+    # The environment variables that hold the storage zone's password and its S3 secret.
+    # Without an S3 secret, big files go through the HTTP API too.
     storage_password: str
     hostname: str
     redirected: tuple[str, ...] = ()
+    s3_secret: str | None = None
 
     @property
     def hostnames(self) -> tuple[str, ...]:
@@ -59,10 +62,10 @@ PRODUCTION = Site(
     storage_password="BUNNY_STORAGE_PASSWORD",
     hostname="leikkipuistokartta.fi",
     redirected=("www.leikkipuistokartta.fi",),
+    s3_secret="BUNNY_S3_SECRET",
 )
-# The app from any branch, on production's data and base map: the staging pull zone takes
-# /data/, /tiles/ and /basemap/ from production (pg cdn-config). Its own storage zone holds
-# only the app. Being another origin, it has its own IndexedDB, so testing never touches
+# A whole second site: the app, data and base map that were last published to it, each
+# with --staging. Being another origin, it has its own IndexedDB, so testing never touches
 # anyone's visits on the site.
 STAGING = Site(
     name="staging",
@@ -73,15 +76,6 @@ STAGING = Site(
     hostname="next.leikkipuistokartta.fi",
 )
 SITES = (PRODUCTION, STAGING)
-
-# Production's zones, which pg publish and pg basemap use.
-PULL_ZONE_ID = PRODUCTION.pull_zone_id
-STORAGE_ZONE = PRODUCTION.storage_zone
-STORAGE_ZONE_ID = 2114582
-CDN_HOSTNAME = PRODUCTION.cdn_hostname
-HOSTNAME = PRODUCTION.hostname
-REDIRECTED = PRODUCTION.redirected
-HOSTNAMES = PRODUCTION.hostnames
 
 # Files at least this big go through the S3 API, which uploads them in parts.
 S3_THRESHOLD = 100 * 1024 * 1024
@@ -165,14 +159,29 @@ class StoredFile:
     changed: datetime
 
 
-# The site whose storage zone the storage functions use. Only pg deploy-web --staging
-# changes it.
+# The site whose zones the storage and purge functions use. --staging changes it.
 _site = PRODUCTION
 
 
 def use_site(site: Site) -> None:
     global _site
     _site = site
+
+
+def add_site_option(parser: argparse.ArgumentParser, what: str) -> None:
+    parser.add_argument(
+        "--staging",
+        action="store_true",
+        help=f"{what} staging ({STAGING.hostname}), not production",
+    )
+
+
+def choose_site(args: argparse.Namespace, command: str) -> Site:
+    """Use the site that --staging picks, and say which it is."""
+    site = STAGING if args.staging else PRODUCTION
+    use_site(site)
+    print(f"pg {command}: {site.name}, https://{site.hostname}/", flush=True)
+    return site
 
 
 def _storage(method: str, path: str, data: Any = None, headers: dict | None = None) -> bytes:
@@ -234,11 +243,11 @@ def upload(local: Path, path: str) -> None:
     """Upload one file and check that storage holds the same bytes.
 
     Files of S3_THRESHOLD or more go through the S3 API with rclone, which uploads them
-    in parts. Smaller files, and big ones when S3 is unavailable or fails, use the HTTP API.
-    Only production's storage zone has an S3 secret.
+    in parts. Smaller files, big ones on a site without an S3 secret, and big ones when S3
+    is unavailable or fails, use the HTTP API.
     """
     path = path.lstrip("/")
-    if local.stat().st_size >= S3_THRESHOLD and _site is PRODUCTION:
+    if local.stat().st_size >= S3_THRESHOLD and _site.s3_secret:
         try:
             _rclone("copyto", "--stats-one-line", "--stats=30s", str(local), _s3(path))
             # The HTTP listing's checksum is not the file's SHA-256 after a multipart
@@ -259,19 +268,21 @@ def upload(local: Path, path: str) -> None:
 
 
 def _s3(path: str) -> str:
-    return f":s3:{STORAGE_ZONE}/{path.lstrip('/')}"
+    return f":s3:{_site.storage_zone}/{path.lstrip('/')}"
 
 
 def _rclone(*args: str, capture: bool = False) -> str:
     rclone = shutil.which("rclone")
     if rclone is None:
         raise BunnyError("rclone is not installed")
+    if not _site.s3_secret:
+        raise BunnyError(f"{_site.name}'s storage zone has no S3 secret")
     env = {
         **os.environ,
         "RCLONE_S3_PROVIDER": "Other",
         "RCLONE_S3_ENDPOINT": S3_ENDPOINT,
-        "RCLONE_S3_ACCESS_KEY_ID": STORAGE_ZONE,
-        "RCLONE_S3_SECRET_ACCESS_KEY": secret("BUNNY_S3_SECRET"),
+        "RCLONE_S3_ACCESS_KEY_ID": _site.storage_zone,
+        "RCLONE_S3_SECRET_ACCESS_KEY": secret(_site.s3_secret),
         "RCLONE_S3_NO_CHECK_BUCKET": "true",
     }
     result = subprocess.run(
@@ -344,11 +355,11 @@ def prune(
 
 def purge(paths: Iterable[str]) -> None:
     """Remove paths from the CDN cache on every hostname. A trailing `*` matches a prefix."""
-    for host in (CDN_HOSTNAME, *HOSTNAMES):
+    for host in (_site.cdn_hostname, *_site.hostnames):
         for path in paths:
             url = f"https://{host}/{path.lstrip('/')}"
             api("POST", "/purge?" + urllib.parse.urlencode({"url": url, "async": "false"}))
 
 
 def purge_all() -> None:
-    api("POST", f"/pullzone/{PULL_ZONE_ID}/purgeCache")
+    api("POST", f"/pullzone/{_site.pull_zone_id}/purgeCache")

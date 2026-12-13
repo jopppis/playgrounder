@@ -212,7 +212,7 @@ def run(tmp_path):
     schema.write_municipalities([HELSINKI, ESPOO], 2026, "test", data / schema.MUNICIPALITIES)
 
     def run(**flags):
-        options = {"build": None, "publish": False, "dry_run": False} | flags
+        options = {"build": None, "publish": False, "staging": False, "dry_run": False} | flags
         return basemap.run(argparse.Namespace(data=data, out=tmp_path / "out", **options))
 
     return run
@@ -275,6 +275,17 @@ def test_basemap_publish_skips_extracting_stored_archives(run, protomaps, storag
 
     assert protomaps == []
     assert json.loads(storage["data/manifest.json"])["basemap"]["date"] == "2026-12-06"
+
+
+def test_basemap_publishes_to_staging_only_when_told(run, protomaps, storage, capsys):
+    assert run(staging=True) == 1
+    assert "--staging goes with --publish" in capsys.readouterr().out
+    assert protomaps == []
+
+    assert run(publish=True) == 0
+    assert basemap.bunny._site is basemap.bunny.PRODUCTION
+    assert run(publish=True, staging=True) == 0
+    assert basemap.bunny._site is basemap.bunny.STAGING
 
 
 def test_basemap_never_replaces_a_stored_archive(tmp_path, run, protomaps, storage, capsys):

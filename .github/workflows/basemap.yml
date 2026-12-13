@@ -1,13 +1,20 @@
 name: Base map
 
 # Refreshes the base map from the newest Protomaps build with `pg basemap --publish`.
-# RUNBOOK.md, "Refresh the base map", has the details and how to run it by hand.
+# Scheduled runs refresh production. Run by hand, it publishes to staging
+# (next.leikkipuistokartta.fi) from any branch, or to production from main.
+# RUNBOOK.md, "Refresh the base map" and "Staging", has the details.
 on:
   schedule:
     # 04:23 UTC on the 2nd of January, April, July and October. Scheduled runs use main.
     - cron: '23 4 2 1,4,7,10 *'
   workflow_dispatch:
     inputs:
+      target:
+        description: 'Where to publish. Production takes main only.'
+        type: choice
+        options: [staging, production]
+        default: staging
       build:
         description: 'Protomaps build date, as YYYYMMDD. Leave empty for the newest.'
         required: false
@@ -26,17 +33,23 @@ on:
 permissions:
   contents: read
 
-# pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once.
+# pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
+# the same site. Scheduled runs and pushes have no inputs, and go to production.
 concurrency:
-  group: manifest
+  group: manifest-${{ inputs.target || 'production' }}
   cancel-in-progress: false
 
 jobs:
   basemap:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    environment: production
+    environment: ${{ inputs.target || 'production' }}
     steps:
+      - name: Production takes main only
+        if: inputs.target == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production base maps come from main. Choose staging for $GITHUB_REF_NAME."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -56,14 +69,19 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           sudo apt-get update -qq
           sudo apt-get install -y -qq rclone
+      # Each environment holds only its own site's secrets. Staging has no S3 secret, so its
+      # archives go up through the HTTP API.
       - name: pg basemap
         env:
           BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
           BUNNY_S3_SECRET: ${{ secrets.BUNNY_S3_SECRET }}
+          BUNNY_STAGING_STORAGE_PASSWORD: ${{ secrets.BUNNY_STAGING_STORAGE_PASSWORD }}
+          TARGET: ${{ inputs.target || 'production' }}
           BUILD: ${{ inputs.build }}
           DRY_RUN: ${{ github.event_name == 'push' || inputs.dry-run }}
         run: |
           args=(--publish)
+          if [ "$TARGET" = staging ]; then args+=(--staging); fi
           if [ -n "$BUILD" ]; then args+=(--build "$BUILD"); fi
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
           uv run pg basemap "${args[@]}"

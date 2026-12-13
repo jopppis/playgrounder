@@ -1,4 +1,5 @@
 import os
+import urllib.parse
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -111,14 +112,29 @@ def test_big_file_falls_back_to_http_when_s3_result_differs(big_file, storage_ca
     assert [(m, p) for m, p, _, _ in storage_calls] == [("PUT", "tiles/fi.pmtiles")]
 
 
-def test_purge_covers_every_hostname(monkeypatch):
-    urls = []
-    monkeypatch.setattr(bunny, "api", lambda method, path, body=None: urls.append(path))
+def test_big_file_goes_over_http_on_a_site_without_s3(big_file, storage_calls, monkeypatch):
+    calls = fake_rclone(monkeypatch, md5=bunny.digest(big_file, "md5"))
+    bunny.use_site(bunny.STAGING)
 
+    bunny.upload(big_file, "tiles/fi.pmtiles")
+
+    assert calls == []
+    assert [(m, p) for m, p, _, _ in storage_calls] == [("PUT", "tiles/fi.pmtiles")]
+
+
+def test_purge_covers_every_hostname_of_the_chosen_site(monkeypatch):
+    purged = []
+
+    def api(method, path, body=None):
+        purged.append(urllib.parse.parse_qs(path.partition("?")[2])["url"][0])
+
+    monkeypatch.setattr(bunny, "api", api)
+
+    bunny.use_site(bunny.STAGING)
     bunny.purge(["/index.html"])
 
-    assert len(urls) == 1 + len(bunny.HOSTNAMES)
-    assert all("index.html" in url for url in urls)
+    hosts = ("playgrounder-staging.b-cdn.net", "next.leikkipuistokartta.fi")
+    assert purged == [f"https://{host}/index.html" for host in hosts]
 
 
 @pytest.fixture

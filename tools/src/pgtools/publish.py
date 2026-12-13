@@ -1,5 +1,8 @@
 """`pg publish`: upload what pg build made to Bunny's /data/.
 
+It publishes to production, or with --staging to staging, never to both: each site has its
+own storage zone and manifest.
+
 1. Uploads the playground file, unless storage already has it.
 2. Updates the "playgrounds" entry of /data/manifest.json and keeps its other entries,
    such as the base map's. The app sees the new data from its next page load.
@@ -34,6 +37,7 @@ def merged_manifest(current: bytes | None, built: dict[str, Any]) -> dict[str, A
 
 
 def run(args: argparse.Namespace) -> int:
+    bunny.choose_site(args, "publish")
     folder: Path = args.out / FOLDER
     manifest_path = folder / build.MANIFEST
     if not manifest_path.is_file():
@@ -92,5 +96,6 @@ def register(subparsers) -> None:
         default=build.OUT,
         help="the folder pg build wrote to (default: %(default)s)",
     )
+    bunny.add_site_option(parser, "publish to")
     parser.add_argument("--dry-run", action="store_true", help="only show what would change")
     parser.set_defaults(run=run)

@@ -68,11 +68,11 @@ def test_null_referrer_list_counts_as_empty():
 
 def test_missing_hostname_is_added_with_a_certificate_and_https_forced():
     zone = matching_zone()
-    zone["Hostnames"] = [h for h in zone["Hostnames"] if h["Value"] != bunny.HOSTNAME]
+    zone["Hostnames"] = [h for h in zone["Hostnames"] if h["Value"] != bunny.PRODUCTION.hostname]
 
     plan = cdn.make_plan(zone)
 
-    assert plan.hostnames == plan.certificates == plan.force_ssl == [bunny.HOSTNAME]
+    assert plan.hostnames == plan.certificates == plan.force_ssl == [bunny.PRODUCTION.hostname]
 
 
 def test_hostname_without_certificate_or_https_gets_them():
@@ -109,23 +109,11 @@ def test_hostname_of_another_site_is_removed_so_it_can_move():
     assert not plan.other_hostnames
 
 
-def test_staging_takes_data_and_base_map_from_production():
-    (rule,) = [rule for rule in cdn.rules(bunny.STAGING) if rule.action == cdn.ORIGIN_URL]
-
-    assert rule.param1 == f"https://{bunny.HOSTNAME}"
-    assert rule.patterns == ("*/data/*", "*/tiles/*", "*/basemap/*")
-    assert not rule.match_none
-
-
-def test_only_staging_changes_origin_and_is_kept_out_of_search_engines():
+def test_staging_is_kept_out_of_search_engines_and_redirects_nothing():
     production = {rule.description for rule in RULES}
     staging = {rule.description for rule in cdn.rules(bunny.STAGING)}
 
-    assert not any(rule.action == cdn.ORIGIN_URL for rule in RULES)
-    assert staging - production == {
-        "pg: data and base map from leikkipuistokartta.fi",
-        "pg: header X-Robots-Tag",
-    }
+    assert staging - production == {"pg: header X-Robots-Tag"}
     assert production - staging == {"pg: redirect to leikkipuistokartta.fi"}
 
 
@@ -137,8 +125,8 @@ def test_sites_share_no_hostnames():
 def test_redirected_hostnames_go_to_the_site_with_their_path():
     (rule,) = [rule for rule in RULES if rule.action == cdn.REDIRECT]
 
-    assert rule.param1 == f"https://{bunny.HOSTNAME}{{{{path}}}}"
+    assert rule.param1 == f"https://{bunny.PRODUCTION.hostname}{{{{path}}}}"
     assert rule.param2 == "301"
-    assert rule.patterns == tuple(f"*://{host}/*" for host in bunny.REDIRECTED)
-    assert bunny.HOSTNAME not in bunny.REDIRECTED
-    assert set(bunny.REDIRECTED) <= set(bunny.HOSTNAMES)
+    assert rule.patterns == tuple(f"*://{host}/*" for host in bunny.PRODUCTION.redirected)
+    assert bunny.PRODUCTION.hostname not in bunny.PRODUCTION.redirected
+    assert set(bunny.PRODUCTION.redirected) <= set(bunny.PRODUCTION.hostnames)
