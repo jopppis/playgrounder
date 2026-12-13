@@ -1,8 +1,8 @@
 name: Deploy app
 
 # Deploys the app with `pg deploy-app`. CI calls this once its web checks pass on a push
-# to main that changes web/, and deploys to production the commit its release job gives back,
-# which has the version. Staging calls it to deploy a pull request.
+# to main that changes web/, with the version its release job made, and deploys to production.
+# Staging calls it to deploy a pull request.
 # Run by hand, it deploys the chosen branch to staging (next.leikkipuistokartta.fi), or main
 # to production. Production refuses any other branch.
 # RUNBOOK.md, "Deploy the app" and "Staging", has the details.
@@ -19,9 +19,10 @@ on:
       dry-run:
         type: boolean
         default: false
-      # CI passes the release's commit, which has the version (ci.yml).
-      ref:
-        description: 'The commit to build, if not the one the run is for'
+      # CI passes the version of the release it made from the commit (ci.yml). Without one, the
+      # build takes the version from CHANGELOG.md (web/scripts/changelog.ts).
+      version:
+        description: 'The version of the release made from the commit'
         type: string
         default: ''
   workflow_dispatch:
@@ -54,7 +55,6 @@ jobs:
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -64,6 +64,8 @@ jobs:
       # web/.npmrc turns off the packages' install scripts.
       - run: npm ci
       - run: npm run build
+        env:
+          BUILD_VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-dist

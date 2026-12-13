@@ -86,16 +86,15 @@ jobs:
     permissions:
       contents: write
 
-  # Deploys the app once the web checks pass on a push to main. It builds the commit the release
-  # gives back, which has the version: the release's commit, or the push's commit if there was
-  # nothing to release. A failed release doesn't stop the deploy, which then builds the push's
-  # commit, and the about page says its version is unreleased.
+  # Deploys the app once the web checks pass on a push to main. It builds the push's commit with
+  # the version of the release made from it, if there was one. Otherwise the build takes the
+  # version from the commit's CHANGELOG.md: the newest, or unreleased if a release failed.
   deploy-app:
     needs: [changes, web, release]
     if: ${{ !cancelled() && github.event_name == 'push' && needs.web.result == 'success' }}
     uses: ./.github/workflows/deploy-app.yml
     with:
-      ref: ${{ needs.release.outputs.sha || github.sha }}
+      version: ${{ needs.release.outputs.version }}
     # Without it, the called job gets no secrets, not even those of its own environment.
     secrets: inherit
     permissions:

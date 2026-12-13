@@ -213,9 +213,14 @@ PUBLISHED = {"v2026.12.20.2", "v2026.12.20", "v1.0.0"}
 NOTHING_NEW = CHANGELOG.replace("### Added\n\n- Something new.\n\n", "", 1)
 
 
-def test_release_commits_unreleased_as_a_version_and_publishes_it(changelog, fake, capsys):
+def test_release_commits_unreleased_as_a_version_and_publishes_it(
+    changelog, fake, capsys, tmp_path, monkeypatch
+):
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     commands = fake(releases=PUBLISHED)
     assert run(changelog) == 0
+    assert output.read_text() == "version=2026.12.21\n"
 
     assert release.parse(changelog.read_text()).releases[0].name == "2026.12.21"
     commit = ["-m", "Release 2026.12.21", "--", str(changelog)]
@@ -248,10 +253,15 @@ def test_release_publishes_a_committed_version_that_github_lacks(changelog, fake
     assert [(tag, target) for tag, target, _ in commands.created()] == [("v2026.12.20.2", "abc123")]
 
 
-def test_release_does_nothing_when_unreleased_is_empty(changelog, fake, capsys):
+def test_release_does_nothing_when_unreleased_is_empty(
+    changelog, fake, capsys, tmp_path, monkeypatch
+):
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     changelog.write_text(NOTHING_NEW)
     commands = fake(releases=PUBLISHED)
     assert run(changelog) == 0
+    assert not output.exists()
     assert commands.ran("git", "commit") == []
     assert commands.created() == []
     assert "Unreleased lists no changes" in capsys.readouterr().out

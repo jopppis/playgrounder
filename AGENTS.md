@@ -33,7 +33,7 @@ Run these before calling a change done:
   It needs Node 26 (`web/.node-version`).
 - tools: `uv run ruff check && uv run ruff format --check && uv run pytest && uv run pg validate`, from the repo root. The uv project (`pyproject.toml`, `uv.lock`, `.venv`) is at the root, and the code is in `tools/`.
 
-CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and `tools/` changed. Once the checks pass on `main`, it releases what `CHANGELOG.md` lists under Unreleased (`release.yml`), then, if `web/` changed, deploys the app (`deploy-app.yml`) from the release's commit, so the app shows the version. `deploy-playgrounds.yml` deploys changes to `data/`, and `deploy-basemap.yml` deploys the base map each quarter. RUNBOOK, "Deploys", lists the three.
+CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and `tools/` changed. Once the checks pass on `main`, it releases what `CHANGELOG.md` lists under Unreleased (`release.yml`), then, if `web/` changed, deploys the app (`deploy-app.yml`) with the release's version. `deploy-playgrounds.yml` deploys changes to `data/`, and `deploy-basemap.yml` deploys the base map each quarter. RUNBOOK, "Deploys", lists the three.
 
 ## Staging
 

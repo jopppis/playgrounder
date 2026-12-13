@@ -11,7 +11,7 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 ### Changed
 
 - The about page shows the version, such as 2026.12.13, linked to its release notes, in place of the commit's date. The commit's hash and its link stay.
-- On a push to `main`, CI releases what the changelog lists under Unreleased once the checks pass, then deploys the app from the release's commit. A release no longer happens when the checks fail. CI runs on `main` one at a time, instead of a newer push cancelling the run before it.
+- On a push to `main`, CI releases what the changelog lists under Unreleased once the checks pass, then deploys the app with the release's version. A release no longer happens when the checks fail. CI runs on `main` one at a time, instead of a newer push cancelling the run before it.
 
 ## [2026.12.13] - 2026-12-13
 

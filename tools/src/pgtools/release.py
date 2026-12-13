@@ -1,7 +1,7 @@
 """`pg release`: release the changes that CHANGELOG.md lists under Unreleased.
 
 CI runs it on each push to main, once the checks pass, through the Release workflow, and then
-deploys the app from the commit it leaves checked out, so the app's build has the version. The
+builds the app with the version it made, which it writes to GITHUB_OUTPUT as `version`. The
 Release workflow also runs it with --dry-run on each pull request that changes the changelog.
 
 1. Reads CHANGELOG.md and checks its form: `## [Unreleased]` first, then a section for each
@@ -27,6 +27,7 @@ GH_TOKEN, with write access to the repository's contents.
 import argparse
 import difflib
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -233,6 +234,13 @@ def commit(path: Path, release: Release) -> bool:
     raise CommandError(f"git push failed: {push.stderr.strip()}")
 
 
+def tell_workflow(release: Release) -> None:
+    """Gives the version to the workflow, if this runs in one, for the app's build."""
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as file:
+            file.write(f"version={release.name}\n")
+
+
 def publish(release: Release, head: str | None) -> None:
     """Publishes the release, with a new tag on head. Without a head, says what it would do."""
     if tagged(release.tag):
@@ -276,9 +284,11 @@ def run(args: argparse.Namespace) -> int:
             verb = "would release" if args.dry_run else "releasing"
             print(f"pg release: {verb} {new.name}, with these notes:\n")
             print(new.notes, end="\n\n", flush=True)
-            if not args.dry_run and not commit(path, new):
-                print(f"pg release: {MOVED_ON}")
-                return 0
+            if not args.dry_run:
+                if not commit(path, new):
+                    print(f"pg release: {MOVED_ON}")
+                    return 0
+                tell_workflow(new)
             # Published last, so that GitHub marks it as the latest release.
             missing.append(new)
         else:
