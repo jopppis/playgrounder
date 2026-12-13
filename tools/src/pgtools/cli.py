@@ -9,18 +9,18 @@ import sys
 from collections.abc import Sequence
 
 from pgtools import (
-    basemap,
     build,
     bunny,
     cdn,
     changes,
-    deploy,
+    deploy_app,
+    deploy_basemap,
+    deploy_playgrounds,
     dump,
     legacy,
     municipal,
     municipalities,
     osm,
-    publish,
     validate,
 )
 
@@ -30,10 +30,10 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pg", description="Playgrounder data, base map and deploy tooling."
     )
     subparsers = parser.add_subparsers(title="commands", metavar="<command>", required=True)
+    deploy_app.register(subparsers)
+    deploy_playgrounds.register(subparsers)
+    deploy_basemap.register(subparsers)
     build.register(subparsers)
-    publish.register(subparsers)
-    basemap.register(subparsers)
-    deploy.register(subparsers)
     validate.register(subparsers)
     changes.register(subparsers)
     osm.register(subparsers)

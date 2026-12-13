@@ -1,4 +1,4 @@
-"""`pg deploy-web`: build the web app and upload it (web/dist/) to the root of Bunny storage.
+"""`pg deploy-app`: build the app and upload it (web/dist/) to the root of Bunny storage.
 
 With --staging it goes to staging (next.leikkipuistokartta.fi). Otherwise it goes to
 production.
@@ -35,30 +35,30 @@ RESERVED = {"data", "tiles", "basemap"}
 
 def build() -> bool:
     """Builds the app into web/dist/. Returns whether it worked."""
-    print("pg deploy-web: npm run build in web/", flush=True)
+    print("pg deploy-app: npm run build in web/", flush=True)
     try:
         result = subprocess.run(["npm", "run", "build"], cwd=WEB, check=False)
     except FileNotFoundError:
-        print("pg deploy-web: npm is missing; install Node 26 (web/.node-version)")
+        print("pg deploy-app: npm is missing; install Node 26 (web/.node-version)")
         return False
     if result.returncode != 0:
-        print("pg deploy-web: the build failed, so nothing was uploaded")
+        print("pg deploy-app: the build failed, so nothing was uploaded")
         return False
     return True
 
 
 def run(args: argparse.Namespace) -> int:
-    site = bunny.choose_site(args, "deploy-web")
+    site = bunny.choose_site(args, "deploy-app")
     if args.build and not build():
         return 1
     dist: Path = args.dist
     if not (dist / ENTRY).is_file():
-        print(f"pg deploy-web: {dist / ENTRY} is missing; run npm run build in web/ first")
+        print(f"pg deploy-app: {dist / ENTRY} is missing; run npm run build in web/ first")
         return 1
     files = {p.relative_to(dist).as_posix(): p for p in sorted(dist.rglob("*")) if p.is_file()}
     clash = {path.split("/")[0] for path in files} & RESERVED
     if clash:
-        print(f"pg deploy-web: the build has {', '.join(sorted(clash))}/, which pg owns")
+        print(f"pg deploy-app: the build has {', '.join(sorted(clash))}/, which pg owns")
         return 1
     hashed = {path: local for path, local in files.items() if path.startswith(f"{ASSETS}/")}
     others = [path for path in files if path not in hashed and path != ENTRY]
@@ -78,8 +78,8 @@ def run(args: argparse.Namespace) -> int:
 
 def register(subparsers) -> None:
     parser = subparsers.add_parser(
-        "deploy-web",
-        help="build the web app and upload it",
+        "deploy-app",
+        help="build the app and upload it",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

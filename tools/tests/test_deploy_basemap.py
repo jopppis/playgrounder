@@ -9,13 +9,13 @@ import pytest
 import shapely
 from conftest import ESPOO, HELSINKI
 
-from pgtools import basemap, geo, schema
+from pgtools import deploy_basemap, geo, schema
 from pgtools.schema import Municipality
 
 MARIEHAMN = Municipality(
     "478", "Maarianhamina", "Mariehamn", shapely.box(19.90, 60.08, 19.97, 60.12)
 )
-ASSETS = f"basemap/{basemap.ASSETS_VERSION}"
+ASSETS = f"basemap/{deploy_basemap.ASSETS_VERSION}"
 
 
 def listing(*builds: tuple[str, str]) -> list[dict]:
@@ -26,7 +26,7 @@ def listing(*builds: tuple[str, str]) -> list[dict]:
 def unavailable(monkeypatch):
     """Dates of listed builds that can't be downloaded."""
     dates: set[str] = set()
-    monkeypatch.setattr(basemap, "downloadable", lambda source: source.date not in dates)
+    monkeypatch.setattr(deploy_basemap, "downloadable", lambda source: source.date not in dates)
     return dates
 
 
@@ -35,23 +35,23 @@ def test_choose_build_picks_the_newest_that_can_be_downloaded(unavailable):
     builds = listing(("20261206", "4.15.2"), ("20261208", "4.15.2"), ("20261207", "4.15.2"))
     builds.append({"key": "planet-test.pmtiles", "version": "4.15.2"})
 
-    assert basemap.choose_build(builds) == basemap.Build("20261207.pmtiles", "4.15.2")
+    assert deploy_basemap.choose_build(builds) == deploy_basemap.Build("20261207.pmtiles", "4.15.2")
 
 
 def test_choose_build_by_date(unavailable):
     builds = listing(("20261206", "4.15.1"), ("20261207", "4.15.2"))
 
-    assert basemap.choose_build(builds, "20261206").version == "4.15.1"
-    with pytest.raises(basemap.BasemapError, match="no build 20261201"):
-        basemap.choose_build(builds, "20261201")
+    assert deploy_basemap.choose_build(builds, "20261206").version == "4.15.1"
+    with pytest.raises(deploy_basemap.BasemapError, match="no build 20261201"):
+        deploy_basemap.choose_build(builds, "20261201")
     unavailable.add("20261206")
-    with pytest.raises(basemap.BasemapError, match="can be downloaded"):
-        basemap.choose_build(builds, "20261206")
+    with pytest.raises(deploy_basemap.BasemapError, match="can be downloaded"):
+        deploy_basemap.choose_build(builds, "20261206")
 
 
 def test_choose_build_refuses_another_tile_schema(unavailable):
-    with pytest.raises(basemap.BasemapError, match="tile schema 5.0.0"):
-        basemap.choose_build(listing(("20261207", "5.0.0")))
+    with pytest.raises(deploy_basemap.BasemapError, match="tile schema 5.0.0"):
+        deploy_basemap.choose_build(listing(("20261207", "5.0.0")))
 
 
 def test_parse_size_reads_the_dry_run_log():
@@ -60,20 +60,22 @@ def test_parse_size_reads_the_dry_run_log():
         " for an archive size of 2.1 GB\n"
     )
 
-    assert basemap.parse_size(log) == 2_100_000_000
-    assert basemap.parse_size("for an archive size of 566 MB") == 566_000_000
-    with pytest.raises(basemap.BasemapError, match="no archive size"):
-        basemap.parse_size("fetching 1 dirs")
+    assert deploy_basemap.parse_size(log) == 2_100_000_000
+    assert deploy_basemap.parse_size("for an archive size of 566 MB") == 566_000_000
+    with pytest.raises(deploy_basemap.BasemapError, match="no archive size"):
+        deploy_basemap.parse_size("fetching 1 dirs")
 
 
 def test_finland_region_widens_every_municipality():
     municipalities = [HELSINKI, ESPOO, MARIEHAMN]
 
-    [region] = geo.geometries_to_tm35([basemap.finland_region(municipalities)])
+    [region] = geo.geometries_to_tm35([deploy_basemap.finland_region(municipalities)])
 
     land = shapely.union_all(geo.geometries_to_tm35([m.geometry for m in municipalities]))
-    assert region.contains(land.buffer(basemap.REGION_BUFFER_M - 3 * basemap.SIMPLIFY_M))
-    assert not region.contains(land.buffer(basemap.REGION_BUFFER_M + 1_000))
+    assert region.contains(
+        land.buffer(deploy_basemap.REGION_BUFFER_M - 3 * deploy_basemap.SIMPLIFY_M)
+    )
+    assert not region.contains(land.buffer(deploy_basemap.REGION_BUFFER_M + 1_000))
 
 
 def names(folder: Path) -> list[str]:
@@ -85,16 +87,16 @@ def test_clean_local_reuses_archives_until_the_build_or_region_changes(tmp_path)
         (tmp_path / name).write_bytes(b"tiles")
     keep = {"world-20261207.pmtiles", "fi-20261207.pmtiles"}
 
-    basemap.clean_local(tmp_path, "region 1", keep)
+    deploy_basemap.clean_local(tmp_path, "region 1", keep)
     assert names(tmp_path) == ["world-20261207.pmtiles"]
 
     (tmp_path / "fi-20261207.pmtiles").write_bytes(b"tiles")
-    basemap.clean_local(tmp_path, "region 1", keep)
+    deploy_basemap.clean_local(tmp_path, "region 1", keep)
     assert names(tmp_path) == ["fi-20261207.pmtiles", "world-20261207.pmtiles"]
 
-    basemap.clean_local(tmp_path, "region 2", keep)
+    deploy_basemap.clean_local(tmp_path, "region 2", keep)
     assert names(tmp_path) == ["world-20261207.pmtiles"]
-    assert (tmp_path / basemap.REGION).read_text() == "region 2"
+    assert (tmp_path / deploy_basemap.REGION).read_text() == "region 2"
 
 
 def fake_pmtiles(*, maxzoom: int, version: str = "4.15.2", size: str = "5 MB"):
@@ -114,14 +116,14 @@ def fake_pmtiles(*, maxzoom: int, version: str = "4.15.2", size: str = "5 MB"):
     return run
 
 
-SOURCE = basemap.Build("20261207.pmtiles", "4.15.2")
-WORLD = basemap.Archive("world-20261207.pmtiles", 8)
+SOURCE = deploy_basemap.Build("20261207.pmtiles", "4.15.2")
+WORLD = deploy_basemap.Archive("world-20261207.pmtiles", 8)
 
 
 def test_extract_checks_the_archive_before_naming_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(basemap, "_pmtiles", fake_pmtiles(maxzoom=8))
+    monkeypatch.setattr(deploy_basemap, "_pmtiles", fake_pmtiles(maxzoom=8))
 
-    basemap.extract(SOURCE, WORLD, tmp_path)
+    deploy_basemap.extract(SOURCE, WORLD, tmp_path)
 
     assert names(tmp_path) == ["world-20261207.pmtiles"]
 
@@ -136,10 +138,10 @@ def test_extract_checks_the_archive_before_naming_it(tmp_path, monkeypatch):
     ],
 )
 def test_extract_refuses(tmp_path, monkeypatch, pmtiles, error):
-    monkeypatch.setattr(basemap, "_pmtiles", pmtiles)
+    monkeypatch.setattr(deploy_basemap, "_pmtiles", pmtiles)
 
-    with pytest.raises(basemap.BasemapError, match=error):
-        basemap.extract(SOURCE, WORLD, tmp_path)
+    with pytest.raises(deploy_basemap.BasemapError, match=error):
+        deploy_basemap.extract(SOURCE, WORLD, tmp_path)
 
     assert "world-20261207.pmtiles" not in names(tmp_path)
 
@@ -148,7 +150,7 @@ def tarball(files: dict[str, bytes]) -> bytes:
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
         for name, body in files.items():
-            info = tarfile.TarInfo(f"basemaps-assets-{basemap.ASSETS_COMMIT}/{name}")
+            info = tarfile.TarInfo(f"basemaps-assets-{deploy_basemap.ASSETS_COMMIT}/{name}")
             info.size = len(body)
             tar.addfile(info, io.BytesIO(body))
     return buffer.getvalue()
@@ -164,10 +166,10 @@ def test_download_assets_keeps_only_fonts_and_sprites(tmp_path, monkeypatch):
             "sprites/v4/light.json": b"{}",
         }
     )
-    monkeypatch.setattr(basemap, "_fetch", lambda url: body)
-    folder = tmp_path / "basemap" / basemap.ASSETS_VERSION
+    monkeypatch.setattr(deploy_basemap, "_fetch", lambda url: body)
+    folder = tmp_path / "basemap" / deploy_basemap.ASSETS_VERSION
 
-    basemap.download_assets(folder)
+    deploy_basemap.download_assets(folder)
 
     files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
     assert files == ["fonts/Noto Sans Regular/0-255.pbf", "fonts/OFL.txt", "sprites/v4/light.json"]
@@ -175,10 +177,12 @@ def test_download_assets_keeps_only_fonts_and_sprites(tmp_path, monkeypatch):
 
 
 def test_download_assets_refuses_an_incomplete_download(tmp_path, monkeypatch):
-    monkeypatch.setattr(basemap, "_fetch", lambda url: tarball({"fonts/OFL.txt": b"licence"}))
+    monkeypatch.setattr(
+        deploy_basemap, "_fetch", lambda url: tarball({"fonts/OFL.txt": b"licence"})
+    )
 
-    with pytest.raises(basemap.BasemapError, match="no sprites/v4/"):
-        basemap.download_assets(tmp_path / "basemap" / basemap.ASSETS_VERSION)
+    with pytest.raises(deploy_basemap.BasemapError, match="no sprites/v4/"):
+        deploy_basemap.download_assets(tmp_path / "basemap" / deploy_basemap.ASSETS_VERSION)
 
     assert list((tmp_path / "basemap").iterdir()) == []
 
@@ -187,9 +191,9 @@ def test_download_assets_refuses_an_incomplete_download(tmp_path, monkeypatch):
 def protomaps(monkeypatch):
     """Fakes Protomaps, pmtiles and GitHub. Returns the names of the archives extracted."""
     builds = json.dumps(listing(("20261206", "4.15.2"), ("20261207", "4.15.2"))).encode()
-    monkeypatch.setattr(basemap, "_fetch", lambda url, method="GET": builds)
-    monkeypatch.setattr(basemap, "downloadable", lambda source: True)
-    monkeypatch.setattr(basemap, "dry_run_size", lambda *args: 5_000_000)
+    monkeypatch.setattr(deploy_basemap, "_fetch", lambda url, method="GET": builds)
+    monkeypatch.setattr(deploy_basemap, "downloadable", lambda source: True)
+    monkeypatch.setattr(deploy_basemap, "dry_run_size", lambda *args: 5_000_000)
     extracted = []
 
     def extract(source, archive, folder):
@@ -201,8 +205,8 @@ def protomaps(monkeypatch):
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(name)
 
-    monkeypatch.setattr(basemap, "extract", extract)
-    monkeypatch.setattr(basemap, "download_assets", download_assets)
+    monkeypatch.setattr(deploy_basemap, "extract", extract)
+    monkeypatch.setattr(deploy_basemap, "download_assets", download_assets)
     return extracted
 
 
@@ -212,33 +216,27 @@ def run(tmp_path):
     schema.write_municipalities([HELSINKI, ESPOO], 2026, "test", data / schema.MUNICIPALITIES)
 
     def run(**flags):
-        options = {"build": None, "publish": False, "staging": False, "dry_run": False} | flags
-        return basemap.run(argparse.Namespace(data=data, out=tmp_path / "out", **options))
+        options = {"build": None, "staging": False, "dry_run": False} | flags
+        return deploy_basemap.run(argparse.Namespace(data=data, out=tmp_path / "out", **options))
 
     return run
 
 
-def test_basemap_extracts_without_uploading(tmp_path, run, protomaps, storage):
-    assert run() == 0
-
-    assert protomaps == ["world-20261207.pmtiles", "fi-20261207.pmtiles"]
-    region = json.loads((tmp_path / "out" / "tiles" / basemap.REGION).read_text())
-    assert region["geometry"]["type"] == "Polygon"
-    assert storage == {}
-
-
-def test_basemap_publish(tmp_path, run, protomaps, storage, monkeypatch):
+def test_basemap_deploy(tmp_path, run, protomaps, storage, monkeypatch):
     storage["data/manifest.json"] = b'{"format": 1, "playgrounds": {"url": "p"}}'
     pruned = []
     monkeypatch.setattr(
-        basemap.bunny, "prune", lambda site, folder, **kw: pruned.append(kw["keep"])
+        deploy_basemap.bunny, "prune", lambda site, folder, **kw: pruned.append(kw["keep"])
     )
 
-    assert run(publish=True, dry_run=True) == 0
+    assert run(dry_run=True) == 0
     assert protomaps == []
     assert list(storage) == ["data/manifest.json"]
 
-    assert run(publish=True) == 0
+    assert run() == 0
+    assert protomaps == ["world-20261207.pmtiles", "fi-20261207.pmtiles"]
+    region = json.loads((tmp_path / "out" / "tiles" / deploy_basemap.REGION).read_text())
+    assert region["geometry"]["type"] == "Polygon"
     assert sorted(storage) == [
         f"{ASSETS}/fonts/Noto Sans Regular/0-255.pbf",
         f"{ASSETS}/fonts/OFL.txt",
@@ -263,44 +261,38 @@ def test_basemap_publish(tmp_path, run, protomaps, storage, monkeypatch):
 
     # A second run extracts and uploads nothing.
     before = dict(storage)
-    monkeypatch.setattr(basemap.bunny, "upload", lambda *a: pytest.fail("must not upload"))
-    assert run(publish=True) == 0
+    monkeypatch.setattr(deploy_basemap.bunny, "upload", lambda *a: pytest.fail("must not upload"))
+    assert run() == 0
     assert protomaps == ["world-20261207.pmtiles", "fi-20261207.pmtiles"]
     assert storage == before
 
 
-def test_basemap_publish_skips_extracting_stored_archives(run, protomaps, storage):
+def test_basemap_deploy_skips_extracting_stored_archives(run, protomaps, storage):
     storage["tiles/world-20261206.pmtiles"] = b"world"
     storage["tiles/fi-20261206.pmtiles"] = b"fi"
 
-    assert run(publish=True, build="20261206") == 0
+    assert run(build="20261206") == 0
 
     assert protomaps == []
     assert json.loads(storage["data/manifest.json"])["basemap"]["date"] == "2026-12-06"
 
 
-def test_basemap_publishes_to_staging_only_when_told(run, protomaps, storage, capsys):
-    assert run(staging=True) == 1
-    assert "--staging goes with --publish" in capsys.readouterr().out
-    assert protomaps == []
-
-    assert storage.sites == set()
-
-    assert run(publish=True) == 0
+def test_basemap_goes_to_production_unless_told_staging(run, protomaps, storage):
+    assert run() == 0
     assert storage.sites == {"production"}
     assert storage.staging == {}
 
     storage.sites.clear()
-    assert run(publish=True, staging=True) == 0
+    assert run(staging=True) == 0
     assert storage.sites == {"staging"}
     assert storage.staging == storage
 
 
-def test_basemap_never_replaces_a_stored_archive(tmp_path, run, protomaps, storage, capsys):
+def test_basemap_never_replaces_a_stored_archive(run, protomaps, storage, capsys):
     assert run() == 0
     storage["tiles/world-20261207.pmtiles"] = b"another version"
 
-    assert run(publish=True) == 1
+    assert run() == 1
 
     assert "never replaced" in capsys.readouterr().out
-    assert list(storage) == ["tiles/world-20261207.pmtiles"]
+    assert storage["tiles/world-20261207.pmtiles"] == b"another version"

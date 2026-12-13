@@ -2,62 +2,89 @@
 
 How to operate Playgrounder 1.0.
 
-## Publish playground data
+## Deploys
 
-`.github/workflows/data.yml` does this when a push to `main` changes `data/` or the code in `tools/`, such as a merged PR. By hand:
+Three things are deployed, each on its own, with its own workflow and `pg` command:
 
-```sh
-uv run pg build               # validates, then writes build/data/
-uv run pg publish --dry-run   # shows what would change
-uv run pg publish
-```
+| What | Goes live | Workflow | By hand |
+| --- | --- | --- | --- |
+| [The app](#deploy-the-app), from `web/` | On each push to `main` that changes `web/`, once the web checks pass | Deploy app | `uv run pg deploy-app` |
+| [The playgrounds](#deploy-the-playgrounds), from `data/` | On each push to `main` that changes `data/` or the code that builds it | Deploy playgrounds | `uv run pg deploy-playgrounds` |
+| [The base map](#deploy-the-base-map), from Protomaps | On the 2nd of January, April, July and October | Deploy base map | `uv run pg deploy-basemap` |
 
-`pg publish` uploads the playground file, then points `/data/manifest.json` at it. Visitors get the new data on their next page load, with no purge. Running it again changes nothing. Old playground files are deleted 30 days after they stop being current.
+Each command deploys to production, or with `--staging` to [staging](#staging), and `--dry-run` shows what it would change. Run by hand from Actions → Run workflow, each workflow takes the same choice, with `staging` as the default, and takes production from `main` only.
 
-It publishes to production. To publish a branch's data to [staging](#staging) instead: Actions → Data → Run workflow, choose the branch and `staging`, or by hand `uv run pg publish --staging`.
+## Deploy the app
 
-## Deploy the web app
-
-CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy` job runs `.github/workflows/deploy.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the target's environment (`production` or `staging`), uploads the build with `pg deploy-web --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. There is no release step: each push to `main` that passes CI goes live.
+CI deploys the app on each push to `main` that changes `web/`, once the web checks pass: its `deploy-app` job runs `.github/workflows/deploy-app.yml`. To try a branch first, deploy it to [staging](#staging). The workflow builds the app in a job without secrets, then a second job, in the target's environment (`production` or `staging`), uploads the build with `pg deploy-app --no-build`. That job never runs npm, so the packages' code never runs where the storage password is. `web/.npmrc` also turns off the packages' install scripts, locally too. To deploy without a push, open Actions → Deploy app → Run workflow, choose `main` and `production`. The workflow refuses production from any other branch. There is no release step: each push to `main` that passes CI goes live.
 
 The about page shows the version: the date and short hash of the commit the build was made from, linked to the commit on GitHub. The build writes it into `index.html` (`web/vite.config.ts`). A build with uncommitted changes shows the commit they were made on.
 
 By hand:
 
 ```sh
-uv run pg deploy-web --dry-run
-uv run pg deploy-web
+uv run pg deploy-app --dry-run
+uv run pg deploy-app
 ```
 
-`pg deploy-web` builds the app with `npm run build` in `web/`, so it deploys the repo as it is now, uncommitted changes too. `--no-build` uploads `web/dist/` as it is. Then it uploads the new hashed files in `web/dist/assets/`, then the other files, with `index.html` last. Visitors get the new app on their next page load. The edge never caches `index.html`, so nothing needs purging. Old assets are deleted 7 days after they leave the build. It never touches `/data/`, `/tiles/` or `/basemap/`.
+`pg deploy-app` builds the app with `npm run build` in `web/`, so it deploys the repo as it is now, uncommitted changes too. `--no-build` uploads `web/dist/` as it is. Then it uploads the new hashed files in `web/dist/assets/`, then the other files, with `index.html` last. Visitors get the new app on their next page load. The edge never caches `index.html`, so nothing needs purging. Old assets are deleted 7 days after they leave the build. It never touches `/data/`, `/tiles/` or `/basemap/`.
 
 The app has a service worker, `/sw.js` (`web/sw/sw.ts`). It takes the page from the network whenever it can, so visitors still get the new app on their next page load, and offline they get the version they last loaded. Browsers look for a new `/sw.js` on every page load. Never delete it from storage: browsers keep running the one they have. To take it out of use, deploy a `sw.js` that calls `self.registration.unregister()`.
 
 To go back to an older version, read [Restore](#restore) first.
 
+## Deploy the playgrounds
+
+`.github/workflows/deploy-playgrounds.yml` does this when a push to `main` changes `data/` or the code in `tools/`, such as a merged PR. To try a branch first, deploy it to [staging](#staging). To deploy without a push, open Actions → Deploy playgrounds → Run workflow, choose `main` and `production`. By hand:
+
+```sh
+uv run pg deploy-playgrounds --dry-run   # builds, then shows what would change
+uv run pg deploy-playgrounds
+```
+
+`pg deploy-playgrounds` first runs `pg build`, which validates `data/` and writes the playground file and its manifest entry to `build/data/`. `--no-build` uploads `build/data/` as it is. Then it uploads the playground file and points `/data/manifest.json` at it. Visitors get the new playgrounds on their next page load, with no purge. Running it again changes nothing. Old playground files are deleted 30 days after they stop being current.
+
+## Deploy the base map
+
+The **Deploy base map** workflow (`.github/workflows/deploy-basemap.yml`) runs this for production on the 2nd of January, April, July and October. To run it now, open Actions → Deploy base map → Run workflow, and choose `main` and `production`, or any branch and [staging](#staging). It takes an optional build date and a dry-run switch. A push to `main` that changes the workflow or `pg deploy-basemap` runs a dry run.
+
+By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
+
+```sh
+uv run pg deploy-basemap --dry-run   # the newest build, the sizes and what would change
+uv run pg deploy-basemap
+```
+
+It takes about 10 minutes, most of it downloading from Protomaps and uploading to Bunny. It extracts into `build/tiles/` first, and skips an archive already extracted there or already stored. `--build YYYYMMDD` picks an older build while Protomaps still lists it.
+
+- It uploads under new dated names and then switches `/data/manifest.json`, so visitors get the new base map on their next page load, with no purge. Archives stay stored for 30 days after the manifest stops naming them.
+- If it says the tile schema has a new major version, the style must change first: update `@protomaps/basemaps` in `web/`, then `TILE_SCHEMA_MAJOR` in `tools/src/pgtools/deploy_basemap.py`, in one PR.
+- To update the fonts and sprites, change `ASSETS_COMMIT` in the same file. They go to a new folder under `/basemap/`.
+- Bunny's storage API sometimes refuses a correct password with 401 (about one request in four on 2026-12-08). `pg` tries each storage call up to 9 times, so this only shows if it gets worse.
+
 ## Staging
 
-`https://next.leikkipuistokartta.fi/` is a second, separate site, so a change can be tried before it goes live. It runs whatever app, data and base map were last published to it.
+`https://next.leikkipuistokartta.fi/` is a second, separate site, so a change can be tried before it goes live. It runs whatever app, playgrounds and base map were last deployed to it.
 
 To put a pull request on staging, tick "Deploy to staging" at the end of its description, or add the label `staging` to it. The Staging workflow (`.github/workflows/staging.yml`) adds the box to each new pull request. It deploys the app and data of the pull request merged with `main`, which is what would go live, then clears the box or takes the label off, so either works again. A pull request opened before the workflow existed has no box: add the line `- [ ] Deploy to staging` to its description, or use the label. The about page on staging shows that merge commit, not the branch's last commit. Each deploy comments on the pull request what went to staging, or that it failed, with a link to the run. The base map stays as it is. GitHub runs no pull request workflows while a pull request has conflicts, so resolve them first, or use Run workflow on its branch. A pull request from a fork can't deploy, because GitHub gives its runs no secrets.
 
-Each `pg` command that publishes goes to one site: production, or staging with `--staging`. The workflows that publish take the same choice when run by hand, with `staging` as the default, and take production from `main` only:
+To deploy something else to staging, or a branch without a pull request:
 
 | To staging | Actions → Run workflow | By hand |
 | --- | --- | --- |
-| The app | Deploy, the branch and `staging` | `uv run pg deploy-web --staging`, the working tree as it is |
-| The playground data | Data, the branch and `staging` | `uv run pg build && uv run pg publish --staging` |
-| The base map | Base map, the branch and `staging` | `uv run pg basemap --publish --staging` |
+| The app | Deploy app, the branch and `staging` | `uv run pg deploy-app --staging`, the working tree as it is |
+| The playgrounds | Deploy playgrounds, the branch and `staging` | `uv run pg deploy-playgrounds --staging`, the working tree as it is |
+| The base map | Deploy base map, the branch and `staging` | `uv run pg deploy-basemap --staging` |
 
-Pushes to `main` and the scheduled base map refresh publish to production only, so staging's data and base map stay as they were last published there. Publish `main`'s to staging when a test needs the current ones. Staging shows whatever was deployed there last. A deploy from the box or the label comments on its pull request. After a deploy by hand, say in the PR which branch is on staging.
+Pushes to `main` and the scheduled base map deploy go to production only, so staging's playgrounds and base map stay as they were last deployed there. Deploy `main`'s to staging when a test needs the current ones. Staging shows whatever was deployed there last. A deploy from the box or the label comments on its pull request. After a deploy by hand, say in the PR which branch is on staging.
 
 How it works:
 
-- Staging has its own pull zone, `playgrounder-staging`, and storage zone, `playgrounder-staging`, with its own `/data/manifest.json`. `bunny.STAGING` in `tools/src/pgtools/bunny.py` describes them. Nothing published to staging touches production.
-- Staging has no S3 secret, so `pg` uploads its base map archives through the HTTP API, the 2 GB one as a single upload. Publishing a whole base map to staging with the workflow took 25 minutes on 2026-12-13. Only staging's base map is slower for it. To use S3 there too, copy the S3 secret from Storage → `playgrounder-staging` → S3 into `.env` and the `staging` environment as `BUNNY_STAGING_S3_SECRET`, set `s3_secret="BUNNY_STAGING_S3_SECRET"` in `bunny.STAGING`, and pass the secret to `pg basemap` in `.github/workflows/basemap.yml`.
+- Staging has its own pull zone, `playgrounder-staging`, and storage zone, `playgrounder-staging`, with its own `/data/manifest.json`. `bunny.STAGING` in `tools/src/pgtools/bunny.py` describes them. Nothing deployed to staging touches production.
+- Staging has no S3 secret, so `pg` uploads its base map archives through the HTTP API, the 2 GB one as a single upload. Deploying a whole base map to staging with the workflow took 25 minutes on 2026-12-13. Only staging's base map is slower for it. To use S3 there too, copy the S3 secret from Storage → `playgrounder-staging` → S3 into `.env` and the `staging` environment as `BUNNY_STAGING_S3_SECRET`, set `s3_secret="BUNNY_STAGING_S3_SECRET"` in `bunny.STAGING`, and pass the secret to `pg deploy-basemap` in `.github/workflows/deploy-basemap.yml`.
 - Staging is another origin, so its IndexedDB, service worker and backups are its own. Testing there never changes anyone's visits on the site. A backup file from the site can be imported there to test with real visits.
 - Staging sends `X-Robots-Tag: noindex`, and otherwise the same headers as the site.
-- Adding a label takes triage or write access to the repository, and ticking the box takes the right to edit the description, which its author and those with write access have. The `staging` environment accepts any branch, so anyone who can push a branch to the repository can publish to staging. Nobody else can.
+- Adding a label takes triage or write access to the repository, and ticking the box takes the right to edit the description, which its author and those with write access have. The `staging` environment accepts any branch, so anyone who can push a branch to the repository can deploy to staging. Nobody else can.
 
 ### Setting staging up
 
@@ -68,8 +95,8 @@ Done once, in this order:
 3. Let the scoped API key (`BUNNY_API_KEY`) manage the new pull zone too, if it is limited to certain zones.
 4. In DNS, point `next` at `playgrounder-staging.b-cdn.net` (see [DNS](#dns)).
 5. Run `uv run pg cdn-config`, then `uv run pg cdn-config --apply`. It removes `next.leikkipuistokartta.fi` from production's pull zone, which no longer redirects it, and adds it to staging's with a certificate.
-6. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to publish by hand.
-7. Publish `main`'s app, data and base map to staging, as above, and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
+6. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to deploy by hand.
+7. Deploy `main`'s app, playgrounds and base map to staging, as above, and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
 
 ## Update municipal boundaries
 
@@ -98,7 +125,7 @@ git diff data/
 - **Invalid result:** if the result wouldn't pass `pg validate`, for example a playground within 5 m of another, nothing is written. Remove the features that cause it from the file and run it again.
 - To leave a change out, delete its feature from the file.
 
-Open a PR with the change to `data/` and close the issue from it. Once the data is published, the users' browsers drop the edits it includes.
+Open a PR with the change to `data/` and close the issue from it. Once the playgrounds are deployed, the users' browsers drop the edits it includes.
 
 ## Sync with OpenStreetMap
 
@@ -139,7 +166,7 @@ Open a PR with the change to `data/` and close the issue from it. Once the data 
    git commit -m "OSM sync 2027-01-15" data/
    ```
 
-6. Open a PR with the report as its description. Once it's merged to `main`, `data.yml` publishes the data.
+6. Open a PR with the report as its description. Once it's merged to `main`, Deploy playgrounds deploys it.
 
    ```sh
    gh pr create --base main --title "OSM sync 2027-01-15" --body-file build/osm/report.md
@@ -217,24 +244,6 @@ The command then exits with status 1 and says why.
 - **Too many removals:** more than 5% of a dataset's active playgrounds would go. Check the "Gone from the dataset" list. If the changes are real, run again with `--allow-removals`.
 - **Invalid result:** as for the OSM sync.
 
-## Refresh the base map
-
-The **Base map** workflow (`.github/workflows/basemap.yml`) runs this for production on the 2nd of January, April, July and October. To run it now, open Actions → Base map → Run workflow, and choose `main` and `production`, or any branch and [staging](#staging). It takes an optional build date and a dry-run switch. A push to `main` that changes the workflow or `pg basemap` runs a dry run.
-
-By hand, with [pmtiles](https://github.com/protomaps/go-pmtiles/releases) and rclone installed and about 3 GB of free disk:
-
-```sh
-uv run pg basemap --publish --dry-run   # the newest build, the sizes and what would change
-uv run pg basemap --publish
-```
-
-It takes about 10 minutes, most of it downloading from Protomaps and uploading to Bunny. Without `--publish` it only extracts into `build/tiles/`, and a later `--publish` uses those files. `--build YYYYMMDD` picks an older build while Protomaps still lists it.
-
-- It uploads under new dated names and then switches `/data/manifest.json`, so visitors get the new base map on their next page load, with no purge. Archives stay stored for 30 days after the manifest stops naming them.
-- If it says the tile schema has a new major version, the style must change first: update `@protomaps/basemaps` in `web/`, then `TILE_SCHEMA_MAJOR` in `tools/src/pgtools/basemap.py`, in one PR.
-- To update the fonts and sprites, change `ASSETS_COMMIT` in the same file. They go to a new folder under `/basemap/`.
-- Bunny's storage API sometimes refuses a correct password with 401 (about one request in four on 2026-12-08). `pg` tries each storage call up to 9 times, so this only shows if it gets worse.
-
 ## CDN settings
 
 The pull zones' hostnames, settings and edge rules are code in `tools/src/pgtools/cdn.py`, and the hostnames are listed in `tools/src/pgtools/bunny.py`. Change them there, not in the Bunny dashboard:
@@ -277,6 +286,6 @@ After rotating, `uv run pg cdn-config` checks the API key.
 ## Restore
 
 - **0.x data:** the export from 2026-12-07 is on the owner's machine in `~/playgrounder-0.x-export/2026-12-07/`. Its `README.txt` describes the files.
-- **Playground data:** git holds every version. Revert the change in `data/`, then publish as above. The older file is uploaded again if it was already deleted.
-- **Web app:** to go back to an older version, check out its commit and deploy it as above. Never go back past a change to the browser database, that is, a migration added to `MIGRATIONS` in `web/src/store/db.ts`. Browsers that ran the newer app hold a higher database version, and IndexedDB refuses to open it for older code. Visits then stop loading and saving until the newer app is back. Nothing is lost, but fix forward instead: undo the broken part in a new commit and keep the migration.
-- **Base map:** if a new base map is broken, point the manifest back at the previous one with `uv run pg basemap --publish --build <its date>`. Its archives stay stored for 30 days, so nothing is extracted or uploaded. After that, the same command extracts them again, as long as Protomaps still lists the build.
+- **Playgrounds:** git holds every version. Revert the change in `data/`, then deploy as above. The older file is uploaded again if it was already deleted.
+- **App:** to go back to an older version, check out its commit and deploy it as above. Never go back past a change to the browser database, that is, a migration added to `MIGRATIONS` in `web/src/store/db.ts`. Browsers that ran the newer app hold a higher database version, and IndexedDB refuses to open it for older code. Visits then stop loading and saving until the newer app is back. Nothing is lost, but fix forward instead: undo the broken part in a new commit and keep the migration.
+- **Base map:** if a new base map is broken, point the manifest back at the previous one with `uv run pg deploy-basemap --build <its date>`. Its archives stay stored for 30 days, so nothing is extracted or uploaded. After that, the same command extracts them again, as long as Protomaps still lists the build.

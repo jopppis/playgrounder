@@ -1,4 +1,6 @@
-"""`pg basemap`: cut the base map out of a Protomaps daily build, and publish it.
+"""`pg deploy-basemap`: cut the base map out of a Protomaps daily build, and upload it.
+
+It deploys to production, or with --staging to staging.
 
 1. Picks the newest Protomaps daily build that can be downloaded, or the one --build names.
    It refuses a build whose tile schema has another major version than the one the app's
@@ -10,14 +12,11 @@
    An archive already extracted from the same build and region is reused.
 3. Downloads the style's fonts and sprites, at a pinned commit of protomaps/basemaps-assets,
    into build/basemap/.
-
-With --publish it then does these on production, or with --staging on staging:
-
-4. uploads the archives to /tiles/ and the fonts and sprites to /basemap/<commit>/, skipping
+4. Uploads the archives to /tiles/ and the fonts and sprites to /basemap/<commit>/, skipping
    what storage already holds. It never overwrites a stored archive: CDN edges cache byte
    ranges, and mixing two versions of a file corrupts reads.
-5. points the "basemap" entry of /data/manifest.json at them, and keeps its other entries;
-6. deletes archives in /tiles/ that are older than 30 days and that the manifest doesn't name.
+5. Points the "basemap" entry of /data/manifest.json at them, and keeps its other entries.
+6. Deletes archives in /tiles/ that are older than 30 days and that the manifest doesn't name.
 
 The app uses the new base map from its next page load. Nothing needs purging.
 """
@@ -41,7 +40,7 @@ from typing import Any
 
 import shapely
 
-from pgtools import build, bunny, geo, publish, schema
+from pgtools import build, bunny, deploy_playgrounds, geo, schema
 from pgtools.schema import Municipality
 
 BUILDS = "https://build-metadata.protomaps.dev/builds.json"
@@ -315,10 +314,7 @@ def manifest_entry(source: Build, world: Archive, finland: Archive) -> dict[str,
 
 
 def _run(args: argparse.Namespace) -> int:
-    if args.staging and not args.publish:
-        raise BasemapError("--staging goes with --publish")
-    # Without --publish, nothing touches storage.
-    site = bunny.choose_site(args, "basemap") if args.publish else None
+    site = bunny.choose_site(args, "deploy-basemap")
     source = choose_build(json.loads(_fetch(BUILDS)), args.build)
     print(f"Protomaps build {source.date}, tile schema {source.version}")
     folder: Path = args.out / TILES
@@ -326,7 +322,7 @@ def _run(args: argparse.Namespace) -> int:
     region = region_geojson(
         finland_region(schema.read_municipalities(args.data / schema.MUNICIPALITIES))
     )
-    stored = {f.name: f.size for f in bunny.list_folder(site, TILES)} if site else {}
+    stored = {f.name: f.size for f in bunny.list_folder(site, TILES)}
 
     with tempfile.TemporaryDirectory() as tmp:
         # A dry run changes nothing in build/tiles/, so its region file goes elsewhere.
@@ -355,10 +351,6 @@ def _run(args: argparse.Namespace) -> int:
 
     assets = assets_folder(args.out)
     download_assets(assets)
-    if site is None:
-        if not args.dry_run:
-            print(f"The base map is in {folder} and {assets}. Add --publish to upload it.")
-        return 0
 
     for archive in (world, finland):
         if archive.name in stored:
@@ -369,7 +361,7 @@ def _run(args: argparse.Namespace) -> int:
             bunny.upload(site, folder / archive.name, f"{TILES}/{archive.name}")
             print(f"uploaded /{TILES}/{archive.name}")
     upload_assets(site, assets, dry_run=args.dry_run)
-    publish.update_manifest(
+    deploy_playgrounds.update_manifest(
         site, {"basemap": manifest_entry(source, world, finland)}, dry_run=args.dry_run
     )
     keep = {world.name, finland.name}
@@ -381,24 +373,21 @@ def run(args: argparse.Namespace) -> int:
     try:
         return _run(args)
     except (BasemapError, schema.DataError) as error:
-        print(f"pg basemap: {error}")
+        print(f"pg deploy-basemap: {error}")
         return 1
 
 
 def register(subparsers) -> None:
     parser = subparsers.add_parser(
-        "basemap",
-        help="extract the base map, and publish it with --publish",
+        "deploy-basemap",
+        help="extract the base map and upload it",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--build", metavar="YYYYMMDD", help="use this Protomaps build (default: the newest)"
     )
-    parser.add_argument(
-        "--publish", action="store_true", help="upload the base map and update the manifest"
-    )
-    bunny.add_site_option(parser, "with --publish, publish to")
+    bunny.add_site_option(parser, "deploy to")
     parser.add_argument(
         "--dry-run",
         action="store_true",

@@ -5,7 +5,7 @@
 //   keeps only its background, earth and water, so the map outside Finland isn't blank.
 //
 // The layers come from @protomaps/basemaps, which must draw the tile schema major version
-// that pg basemap publishes (TILE_SCHEMA_MAJOR in tools/src/pgtools/basemap.py).
+// that pg deploy-basemap deploys (TILE_SCHEMA_MAJOR in tools/src/pgtools/deploy_basemap.py).
 //
 // The style also holds Esri's aerial imagery. Switching between the map and the aerial view
 // only shows and hides layers, so layers added on top, such as the playgrounds, stay.

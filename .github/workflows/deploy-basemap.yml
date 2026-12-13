@@ -1,9 +1,9 @@
-name: Base map
+name: Deploy base map
 
-# Refreshes the base map from the newest Protomaps build with `pg basemap --publish`.
-# Scheduled runs refresh production. Run by hand, it publishes to staging
+# Deploys the base map from the newest Protomaps build with `pg deploy-basemap`.
+# Scheduled runs deploy to production. Run by hand, it deploys to staging
 # (next.leikkipuistokartta.fi) from any branch, or to production from main.
-# RUNBOOK.md, "Refresh the base map" and "Staging", has the details.
+# RUNBOOK.md, "Deploy the base map" and "Staging", has the details.
 on:
   schedule:
     # 04:23 UTC on the 2nd of January, April, July and October. Scheduled runs use main.
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Where to publish. Production takes main only.'
+        description: 'Where to deploy. Production takes main only.'
         type: choice
         options: [staging, production]
         default: staging
@@ -23,24 +23,24 @@ on:
         description: 'Only show what would change'
         type: boolean
         default: false
-  # A change to the workflow or to pg basemap gets a dry run, which uploads nothing.
+  # A change to the workflow or to pg deploy-basemap gets a dry run, which uploads nothing.
   push:
     branches: [main]
     paths:
-      - '.github/workflows/basemap.yml'
-      - 'tools/src/pgtools/basemap.py'
+      - '.github/workflows/deploy-basemap.yml'
+      - 'tools/src/pgtools/deploy_basemap.py'
 
 permissions:
   contents: read
 
-# pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
-# the same site. Scheduled runs and pushes have no inputs, and go to production.
+# pg deploy-playgrounds and pg deploy-basemap both rewrite /data/manifest.json, so they never
+# run at once on the same site. Scheduled runs and pushes have no inputs, and go to production.
 concurrency:
   group: manifest-${{ inputs.target || 'production' }}
   cancel-in-progress: false
 
 jobs:
-  basemap:
+  deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: ${{ inputs.target || 'production' }}
@@ -71,7 +71,7 @@ jobs:
           sudo apt-get install -y -qq rclone
       # Each environment holds only its own site's secrets. Staging has no S3 secret, so its
       # archives go up through the HTTP API.
-      - name: pg basemap
+      - name: pg deploy-basemap
         env:
           BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
           BUNNY_S3_SECRET: ${{ secrets.BUNNY_S3_SECRET }}
@@ -80,8 +80,8 @@ jobs:
           BUILD: ${{ inputs.build }}
           DRY_RUN: ${{ github.event_name == 'push' || inputs.dry-run }}
         run: |
-          args=(--publish)
+          args=()
           if [ "$TARGET" = staging ]; then args+=(--staging); fi
           if [ -n "$BUILD" ]; then args+=(--build "$BUILD"); fi
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          uv run pg basemap "${args[@]}"
+          uv run pg deploy-basemap "${args[@]}"

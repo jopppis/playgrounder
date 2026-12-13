@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from pgtools import bunny, deploy
+from pgtools import bunny, deploy_app
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def dist(tmp_path):
 
 
 def run(folder, dry_run=False, build=False, staging=False):
-    return deploy.run(
+    return deploy_app.run(
         argparse.Namespace(dist=folder, dry_run=dry_run, build=build, staging=staging)
     )
 
@@ -35,7 +35,7 @@ def test_deploy_builds_the_app_first(dist, storage, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", npm)
     assert run(dist, build=True) == 0
-    assert calls == [(["npm", "run", "build"], deploy.WEB)]
+    assert calls == [(["npm", "run", "build"], deploy_app.WEB)]
     assert "index.html" in storage
 
 

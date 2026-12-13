@@ -1,17 +1,16 @@
-name: Data
+name: Deploy playgrounds
 
-# Publishes the playground data with `pg build` and `pg publish` to production when main
-# changes it, or changes the code that builds it. Publishing what is already stored changes
-# nothing.
-# Run by hand, it publishes the chosen branch's data to staging (next.leikkipuistokartta.fi),
-# or main's to production. Production refuses any other branch. Staging calls it to deploy a
-# pull request.
-# RUNBOOK.md, "Publish playground data" and "Staging", has the details.
+# Deploys the playgrounds with `pg deploy-playgrounds` to production when main changes data/,
+# or changes the code that builds it. Deploying what is already stored changes nothing.
+# Run by hand, it deploys the chosen branch's playgrounds to staging
+# (next.leikkipuistokartta.fi), or main's to production. Production refuses any other branch.
+# Staging calls it to deploy a pull request.
+# RUNBOOK.md, "Deploy the playgrounds" and "Staging", has the details.
 on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/data.yml'
+      - '.github/workflows/deploy-playgrounds.yml'
       - 'data/**'
       - 'tools/src/pgtools/**'
       - 'uv.lock'
@@ -23,26 +22,30 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Where to publish. Production takes main only.'
+        description: 'Where to deploy. Production takes main only.'
         type: choice
         options: [staging, production]
         default: staging
+      dry-run:
+        description: 'Only show what would change'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  publish:
+  deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # The URL puts a link to the site on the pull request or run. deploy.yml's job deploys to
-    # the same environment, and whichever succeeds last is the one shown, so both need it.
+    # The URL puts a link to the site on the pull request or run. deploy-app.yml's job deploys
+    # to the same environment, and whichever succeeds last is the one shown, so both need it.
     environment:
       name: ${{ inputs.target || 'production' }}
       url: ${{ inputs.target == 'staging' && 'https://next.leikkipuistokartta.fi/' || 'https://leikkipuistokartta.fi/' }}
-    # pg publish and pg basemap both rewrite /data/manifest.json, so they never run at once on
-    # the same site. A push has no inputs, and goes to production. The group is on the job, so
-    # that it holds when another workflow calls this one.
+    # pg deploy-playgrounds and pg deploy-basemap both rewrite /data/manifest.json, so they
+    # never run at once on the same site. A push has no inputs, and goes to production. The
+    # group is on the job, so that it holds when another workflow calls this one.
     concurrency:
       group: manifest-${{ inputs.target || 'production' }}
       cancel-in-progress: false
@@ -50,21 +53,22 @@ jobs:
       - name: Production takes main only
         if: inputs.target == 'production' && github.ref != 'refs/heads/main'
         run: |
-          echo "::error::Production data comes from main. Choose staging for $GITHUB_REF_NAME."
+          echo "::error::Production playgrounds come from main. Choose staging for $GITHUB_REF_NAME."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
-      - run: uv run pg build
       # Each environment holds only its own site's password.
-      - name: pg publish
+      - name: pg deploy-playgrounds
         env:
           BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
           BUNNY_STAGING_STORAGE_PASSWORD: ${{ secrets.BUNNY_STAGING_STORAGE_PASSWORD }}
           TARGET: ${{ inputs.target || 'production' }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           args=()
           if [ "$TARGET" = staging ]; then args+=(--staging); fi
-          uv run pg publish "${args[@]}"
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          uv run pg deploy-playgrounds "${args[@]}"

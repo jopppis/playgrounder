@@ -3,7 +3,7 @@ import json
 import pytest
 from conftest import ESPOO, HELSINKI, playground
 
-from pgtools import build, bunny, publish, schema
+from pgtools import build, schema
 
 
 @pytest.fixture
@@ -97,61 +97,3 @@ def test_build_refuses_invalid_data(data, tmp_path):
 
     with pytest.raises(build.BuildError, match="1 problems"):
         build.build(folder, tmp_path / "out")
-
-
-def test_publish_keeps_other_manifest_entries():
-    live = json.dumps({"format": 1, "playgrounds": {"url": "old"}, "basemap": {"world": "w"}})
-
-    merged = publish.merged_manifest(live.encode(), {"format": 1, "playgrounds": {"url": "new"}})
-
-    assert merged == {"format": 1, "playgrounds": {"url": "new"}, "basemap": {"world": "w"}}
-
-
-def test_publish_refuses_a_newer_manifest_format():
-    with pytest.raises(bunny.BunnyError, match="format 2"):
-        publish.merged_manifest(b'{"format": 2}', {"format": 1})
-
-
-def args(out, dry_run=False, staging=False):
-    return type("Args", (), {"out": out, "dry_run": dry_run, "staging": staging})
-
-
-def test_publish_uploads_the_file_then_the_manifest(data, tmp_path, storage):
-    path, _ = build.build(data([playground(1)]), tmp_path / "out")
-    storage["data/manifest.json"] = b'{"format": 1, "basemap": {"world": "w"}}'
-
-    assert publish.run(args(tmp_path / "out", dry_run=True)) == 0
-    assert list(storage) == ["data/manifest.json"]
-
-    assert publish.run(args(tmp_path / "out")) == 0
-    assert list(storage) == ["data/manifest.json", f"data/{path.name}"]
-    manifest = json.loads(storage["data/manifest.json"])
-    assert manifest["basemap"] == {"world": "w"}
-    assert manifest["playgrounds"]["url"] == f"/data/{path.name}"
-
-
-def test_publish_goes_to_production_unless_told_staging(data, tmp_path, storage):
-    build.build(data([playground(1)]), tmp_path / "out")
-
-    assert publish.run(args(tmp_path / "out")) == 0
-    assert storage.sites == {"production"}
-    assert storage.staging == {}
-
-    storage.sites.clear()
-    assert publish.run(args(tmp_path / "out", staging=True)) == 0
-    assert storage.sites == {"staging"}
-    assert storage.staging == storage
-
-
-def test_publish_without_a_build(tmp_path, storage, capsys):
-    assert publish.run(args(tmp_path / "nothing")) == 1
-    assert "run pg build first" in capsys.readouterr().out
-
-
-def test_publish_without_the_built_file(data, tmp_path, storage, capsys):
-    path, _ = build.build(data([playground(1)]), tmp_path / "out")
-    path.unlink()
-
-    assert publish.run(args(tmp_path / "out")) == 1
-    assert "run pg build first" in capsys.readouterr().out
-    assert storage == {}

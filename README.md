@@ -45,7 +45,7 @@ uv run pytest
 uv run ruff check && uv run ruff format --check
 ```
 
-Uploads of the application or map data need [rclone](https://rclone.org/install/), and `pg basemap` also needs [pmtiles](https://github.com/protomaps/go-pmtiles/releases).
+`pg deploy-basemap` needs [rclone](https://rclone.org/install/) and [pmtiles](https://github.com/protomaps/go-pmtiles/releases).
 
 [RUNBOOK.md](RUNBOOK.md) covers operating the live site. [AGENTS.md](AGENTS.md) describes the architecture and the project rules.
 

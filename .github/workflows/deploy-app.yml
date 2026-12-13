@@ -1,11 +1,11 @@
-name: Deploy
+name: Deploy app
 
-# Deploys the web app with `pg deploy-web`. CI calls this once its web checks pass on a push
+# Deploys the app with `pg deploy-app`. CI calls this once its web checks pass on a push
 # to main that changes web/, and deploys to production. Staging calls it to deploy a pull
 # request.
 # Run by hand, it deploys the chosen branch to staging (next.leikkipuistokartta.fi), or main
 # to production. Production refuses any other branch.
-# RUNBOOK.md, "Deploy the web app" and "Staging", has the details.
+# RUNBOOK.md, "Deploy the app" and "Staging", has the details.
 #
 # The packages' code runs only in the build job, which has no environment and so no secrets.
 # The deploy job, which has the storage password, never runs npm. In one job, a package could
@@ -76,7 +76,7 @@ jobs:
     # One deploy at a time to each site. A deploy that CI cancels is safe to stop: the assets
     # go first and index.html last, so the site keeps serving the previous build until the end.
     concurrency:
-      group: deploy-web-${{ inputs.target }}
+      group: deploy-app-${{ inputs.target }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,7 +91,7 @@ jobs:
       - run: uv sync --locked
       # Files under 100 MB go through the storage HTTP API, which needs only the storage
       # password. Each environment holds only its own site's password.
-      - name: pg deploy-web
+      - name: pg deploy-app
         env:
           BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
           BUNNY_STAGING_STORAGE_PASSWORD: ${{ secrets.BUNNY_STAGING_STORAGE_PASSWORD }}
@@ -101,4 +101,4 @@ jobs:
           args=(--no-build)
           if [ "$TARGET" = staging ]; then args+=(--staging); fi
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          uv run pg deploy-web "${args[@]}"
+          uv run pg deploy-app "${args[@]}"

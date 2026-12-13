@@ -1,13 +1,13 @@
 name: Staging
 
-# Deploys a pull request's app and data to staging (next.leikkipuistokartta.fi). Two buttons
-# start it: the `staging` label, and the "Deploy to staging" box that this workflow adds to the
-# description of each new pull request. Once the deploy starts, this workflow takes the label
-# off or clears the box, so that it works again. Its own edits start no workflows, so clearing
-# the box doesn't deploy again. Once the deploy is done, it comments on the pull request.
-# Like every pull request workflow, it runs on the pull request merged with main, so staging
-# shows what would go live. The base map stays as it is: run Base map by hand for that. Pull
-# requests from forks get no secrets, so they don't deploy, and get no box.
+# Deploys a pull request's app and playgrounds to staging (next.leikkipuistokartta.fi). Two
+# buttons start it: the `staging` label, and the "Deploy to staging" box that this workflow adds
+# to the description of each new pull request. Once the deploy starts, this workflow takes the
+# label off or clears the box, so that it works again. Its own edits start no workflows, so
+# clearing the box doesn't deploy again. Once the deploy is done, it comments on the pull
+# request. Like every pull request workflow, it runs on the pull request merged with main, so
+# staging shows what would go live. The base map stays as it is: run Deploy base map by hand
+# for that. Pull requests from forks get no secrets, so they don't deploy, and get no box.
 # RUNBOOK.md, "Staging", has the details.
 on:
   pull_request:
@@ -69,15 +69,15 @@ jobs:
 
   app:
     if: *deploy
-    uses: ./.github/workflows/deploy.yml
+    uses: ./.github/workflows/deploy-app.yml
     with:
       target: staging
     # Without it, the called jobs get no secrets, not even those of their own environment.
     secrets: inherit
 
-  data:
+  playgrounds:
     if: *deploy
-    uses: ./.github/workflows/data.yml
+    uses: ./.github/workflows/deploy-playgrounds.yml
     with:
       target: staging
     secrets: inherit
@@ -85,7 +85,7 @@ jobs:
   # Says on the pull request what went to staging, or that the deploy failed. GitHub's own
   # deployment entries on the pull request are easy to miss.
   comment:
-    needs: [app, data]
+    needs: [app, playgrounds]
     if: ${{ !cancelled() && needs.app.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -100,12 +100,12 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MERGE_SHA: ${{ github.sha }}
           APP: ${{ needs.app.result }}
-          DATA: ${{ needs.data.result }}
+          PLAYGROUNDS: ${{ needs.playgrounds.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ "$APP" = success ] && [ "$DATA" = success ]; then
+          if [ "$APP" = success ] && [ "$PLAYGROUNDS" = success ]; then
             body="Deployed to https://next.leikkipuistokartta.fi/: this pull request at $HEAD_SHA, merged with main as $MERGE_SHA, which the about page shows."
           else
-            body="The deploy to https://next.leikkipuistokartta.fi/ failed. App: $APP, data: $DATA. $RUN"
+            body="The deploy to https://next.leikkipuistokartta.fi/ failed. App: $APP, playgrounds: $PLAYGROUNDS. $RUN"
           fi
           gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent -f body="$body"

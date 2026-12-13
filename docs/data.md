@@ -158,7 +158,7 @@ CC BY 4.0 requires credit, and none of the datasets asks for particular wording.
 
 ## Published files
 
-`pg build` writes these to `build/data/` at the repo root, and `pg publish` uploads them to `/data/` on Bunny. The same master data always gives the same bytes.
+`pg build` writes these to `build/data/` at the repo root, and `pg deploy-playgrounds` builds and uploads them to `/data/` on Bunny. The same master data always gives the same bytes.
 
 ### `/data/manifest.json`
 
@@ -182,7 +182,7 @@ CC BY 4.0 requires credit, and none of the datasets asks for particular wording.
 ```
 
 - The app loads it first. It is never cached.
-- `pg publish` replaces the `playgrounds` entry and `pg basemap --publish` the `basemap` entry. Each keeps the other's.
+- `pg deploy-playgrounds` replaces the `playgrounds` entry and `pg deploy-basemap` the `basemap` entry. Each keeps the other's.
 - `format` goes up only for a change that older app versions can't read.
 - `updatedAt` is the newest `updated_at` in the master data, so the manifest changes only when the data does.
 
@@ -199,8 +199,8 @@ The `basemap` entry:
 
 ### `/tiles/` and `/basemap/`
 
-- `/tiles/<name>-<YYYYMMDD>.pmtiles`: the base map archives, read with HTTP range requests. A stored archive is never replaced, because CDN edges cache byte ranges and mixing two versions corrupts reads. `pg basemap --publish` deletes archives older than 30 days that the manifest doesn't name.
-- `/basemap/<commit>/`: the fonts (`fonts/`) and sprites (`sprites/v4/`) of [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets) at that commit, the first 12 characters of `ASSETS_COMMIT` in `tools/src/pgtools/basemap.py`. A new commit goes to a new folder. Old folders are not deleted.
+- `/tiles/<name>-<YYYYMMDD>.pmtiles`: the base map archives, read with HTTP range requests. A stored archive is never replaced, because CDN edges cache byte ranges and mixing two versions corrupts reads. `pg deploy-basemap` deletes archives older than 30 days that the manifest doesn't name.
+- `/basemap/<commit>/`: the fonts (`fonts/`) and sprites (`sprites/v4/`) of [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets) at that commit, the first 12 characters of `ASSETS_COMMIT` in `tools/src/pgtools/deploy_basemap.py`. A new commit goes to a new folder. Old folders are not deleted.
 
 All of them are cached forever (`pg cdn-config`).
 
