@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.13.2] - 2026-12-13
+
 ### Changed
 
 - The about page shows the version, such as 2026.12.13, linked to its release notes, in place of the commit's date. The commit's hash and its link stay.
