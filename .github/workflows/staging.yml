@@ -2,8 +2,10 @@ name: Staging
 
 # The `staging` label on a pull request is a button. Adding it deploys the pull request's app
 # and data to staging (next.leikkipuistokartta.fi), and this workflow takes the label off
-# again, so that adding it again deploys again. The base map stays as it is: run Base map by
-# hand for that. Pull requests from forks get no secrets, so they don't deploy.
+# again, so that adding it again deploys again. Like every pull request workflow, it runs on
+# the pull request merged with main, so staging shows what would go live. The base map stays
+# as it is: run Base map by hand for that. Pull requests from forks get no secrets, so they
+# don't deploy.
 # RUNBOOK.md, "Staging", has the details.
 on:
   pull_request:
@@ -26,14 +28,11 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
         run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/staging" --silent
 
-  # The pull request's own commit, not the merge with main that pull_request runs on, so
-  # that staging runs the same code as the branch.
   app:
     if: github.event.label.name == 'staging' && github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/deploy.yml
     with:
       target: staging
-      ref: ${{ github.event.pull_request.head.sha }}
     # Without it, the called jobs get no secrets, not even those of their own environment.
     secrets: inherit
 
@@ -42,5 +41,4 @@ jobs:
     uses: ./.github/workflows/data.yml
     with:
       target: staging
-      ref: ${{ github.event.pull_request.head.sha }}
     secrets: inherit

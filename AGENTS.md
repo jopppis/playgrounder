@@ -38,7 +38,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks for whichever of `web/` and
 
 Once a pull request that changes `web/` or `data/` is open, deploy it to staging and check the change there:
 
-1. `gh pr edit <number> --add-label staging`. The Staging workflow deploys the pull request's app and data, then takes the label off. Add it again after each push you want to try.
+1. `gh pr edit <number> --add-label staging`. The Staging workflow deploys the pull request's app and data, merged with `main`, then takes the label off. Add it again after each push you want to try.
 2. `gh pr checks <number> --watch` waits for it. The jobs are `unlabel`, `app / build`, `app / deploy` and `data / publish`.
 3. Check the change at https://next.leikkipuistokartta.fi/, in a browser if you have one, and say in the pull request what you checked.
 

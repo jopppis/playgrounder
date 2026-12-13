@@ -39,7 +39,7 @@ To go back to an older version, read [Restore](#restore) first.
 
 `https://next.leikkipuistokartta.fi/` is a second, separate site, so a change can be tried before it goes live. It runs whatever app, data and base map were last published to it.
 
-To put a pull request on staging, add the label `staging` to it. The Staging workflow (`.github/workflows/staging.yml`) deploys the app and data of the pull request's head commit, then takes the label off, so adding it again deploys again. The pull request shows the deployment, with a link to the site. The base map stays as it is. GitHub runs no pull request workflows while a pull request has conflicts, so resolve them first, or use Run workflow on its branch. A pull request from a fork can't deploy, because GitHub gives its runs no secrets.
+To put a pull request on staging, add the label `staging` to it. The Staging workflow (`.github/workflows/staging.yml`) deploys the app and data of the pull request merged with `main`, which is what would go live, then takes the label off, so adding it again deploys again. The about page on staging shows that merge commit, not the branch's last commit. The pull request shows the deployment, with a link to the site. The base map stays as it is. GitHub runs no pull request workflows while a pull request has conflicts, so resolve them first, or use Run workflow on its branch. A pull request from a fork can't deploy, because GitHub gives its runs no secrets.
 
 Each `pg` command that publishes goes to one site: production, or staging with `--staging`. The workflows that publish take the same choice when run by hand, with `staging` as the default, and take production from `main` only:
 
