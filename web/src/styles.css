@@ -443,34 +443,46 @@ summary,
 }
 
 /* One per line: the labels are long enough to wrap unevenly side by side. */
-/* A link to the chosen map app and a chevron that lists the others: two buttons joined, as
-   tall as the visit button above them. */
+/* One button, as tall as the visit button above it: a link to the chosen map app, and at its
+   end a chevron that lists the others. Each part shows its own hover. */
 .map-app-button {
   display: flex;
+  min-height: 3rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 4px;
+  background: Canvas;
 }
 
-.map-app-button .button {
-  box-sizing: border-box;
-  min-height: 3rem;
-  justify-content: center;
+.map-app-main,
+.map-app-more {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 3px;
+  background: none;
   color: inherit;
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .map-app-main {
   flex: 1;
   min-width: 0;
-  border-radius: 4px 0 0 4px;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
 }
 
 .map-app-more {
   flex: none;
+  justify-content: center;
   width: 3rem;
-  margin-left: -1px;
-  border-radius: 0 4px 4px 0;
+  padding: 0;
 }
 
-.map-app-button .button:hover,
+.map-app-main:hover,
+.map-app-more:hover,
 .map-app-more[aria-expanded="true"] {
   background: var(--hover);
 }

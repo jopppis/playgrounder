@@ -44,7 +44,7 @@ Decided by the owner on 2026-12-14, while trying step 2's spike:
 
 Decided by the owner on 2026-12-14, while trying step 4:
 
-12. **No directions.** The map app button opens the playground's point, or for Google Maps the search for its name, with the links 0.x had. Its label names the app, as the old links did, and it is drawn as two of the app's ordinary buttons joined, as tall as the visit button.
+12. **No directions.** The map app button opens the playground's point, or for Google Maps the search for its name, with the links 0.x had. Its label names the app, as the old links did, and it is drawn as one of the app's ordinary buttons, as tall as the visit button, with the chevron at its end. The chevron is still a button of its own inside it.
 
 ## Open decisions
 

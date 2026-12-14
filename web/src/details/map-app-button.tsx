@@ -80,14 +80,14 @@ export function MapAppButton({ name, point }: { name: string | undefined; point:
         if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
-      <a class="button map-app-main" href={mapAppLink(current, name, point)} {...target(current)}>
+      <a class="map-app-main" href={mapAppLink(current, name, point)} {...target(current)}>
         <Icon icon={ExternalLink} size={18} />
         {t(`showIn.${current}`)}
       </a>
       <button
         ref={toggle}
         type="button"
-        class="button map-app-more"
+        class="map-app-more"
         aria-label={t('chooseMapApp')}
         title={t('chooseMapApp')}
         aria-expanded={open}
