@@ -145,13 +145,34 @@ function Rating({ playgroundId, rating }: { playgroundId: number; rating?: numbe
   );
 }
 
+/**
+ * The visit's days, and a button that adds one. The button first opens a date field, set to
+ * today, and the day is added once the user confirms it. Escape or Peruuta closes the field.
+ */
 function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: string[] }) {
+  const [adding, setAdding] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  // Set when the field closes, so that the focus returns to the button that opened it.
+  const refocus = useRef(false);
   const latest = today();
+
+  useEffect(() => {
+    if (adding) field.current?.focus();
+    else if (refocus.current) addButton.current?.focus();
+    refocus.current = false;
+  }, [adding]);
+
+  const close = () => {
+    refocus.current = true;
+    setAdding(false);
+  };
   const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
     event.preventDefault();
     const day = new FormData(event.currentTarget).get('day');
     if (typeof day === 'string' && DAY.test(day) && day <= today()) {
       void recordVisit(playgroundId, day);
+      close();
     }
   };
   return (
@@ -177,20 +198,44 @@ function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: stri
           </li>
         ))}
       </ul>
-      <form class="add-visit" onSubmit={onSubmit}>
-        <input
-          type="date"
-          name="day"
-          aria-label={t('visitDate')}
-          defaultValue={latest}
-          max={latest}
-          required
-        />
-        <button type="submit" class="button">
+      {adding ? (
+        <form
+          class="add-visit"
+          onSubmit={onSubmit}
+          onKeyDown={(event) => {
+            // Closes the field, not the playground.
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            close();
+          }}
+        >
+          <input
+            ref={field}
+            type="date"
+            name="day"
+            aria-label={t('visitDate')}
+            defaultValue={latest}
+            max={latest}
+            required
+          />
+          <button type="submit" class="button primary">
+            {t('add')}
+          </button>
+          <button type="button" class="button" onClick={close}>
+            {t('cancel')}
+          </button>
+        </form>
+      ) : (
+        <button
+          ref={addButton}
+          type="button"
+          class="button add-visit-open"
+          onClick={() => setAdding(true)}
+        >
           <Icon icon={CalendarPlus} size={18} />
           {t('addVisit')}
         </button>
-      </form>
+      )}
     </section>
   );
 }

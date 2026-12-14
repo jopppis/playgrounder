@@ -24,6 +24,33 @@ test('visits are saved', async ({ page }) => {
   await expect(dates).toHaveText([formatFinnish(today())]);
 });
 
+test('another day is added from a date field that the add button opens', async ({ page }) => {
+  await page.goto('/#p=2');
+  const panel = details(page);
+  await markVisited(panel);
+  const dates = panel.getByRole('region', { name: 'Käyntipäivät' });
+  const add = dates.getByRole('button', { name: 'Lisää käynti' });
+  const day = dates.getByRole('textbox', { name: 'Käyntipäivä' });
+  await expect(day).toBeHidden();
+
+  // Escape closes the field, back to its button, and the playground stays open.
+  await add.click();
+  await expect(day).toBeFocused();
+  await expect(day).toHaveValue(today());
+  await page.keyboard.press('Escape');
+  await expect(day).toBeHidden();
+  await expect(add).toBeFocused();
+  await expect(panel.getByRole('heading', { name: 'Leikkipuisto Soihtu' })).toBeVisible();
+
+  await add.click();
+  await day.fill('2026-06-03');
+  await dates.getByRole('button', { name: 'Lisää', exact: true }).click();
+  await expect(dates.getByRole('listitem')).toHaveText([formatFinnish(today()), '3.6.2026']);
+  await expect(day).toBeHidden();
+  await expect(add).toBeFocused();
+  await expect.poll(() => storedVisit(page, 2)).toMatchObject({ dates: ['2026-06-03', today()] });
+});
+
 test('unmarking a visit asks first when it would lose a rating', async ({ page }) => {
   await page.goto('/#p=2');
   const panel = details(page);

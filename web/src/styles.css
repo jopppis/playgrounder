@@ -691,6 +691,10 @@ summary,
   margin-top: 0.5rem;
 }
 
+.add-visit-open {
+  margin-top: 0.5rem;
+}
+
 .note {
   display: block;
   align-self: stretch;
