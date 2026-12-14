@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging, its fourth version after the owner's tries on an iPhone and a desktop, and waits for the owner to pick a variant. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Steps 1 and 2 are done: the sheet uses CSS scroll snap. Step 3 is on staging. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -40,6 +40,7 @@ Decided by the owner on 2026-12-14, while reviewing the mockups:
 Decided by the owner on 2026-12-14, while trying step 2's spike:
 
 10. **Size:** a few KB of JS don't matter, and size doesn't choose between designs. The budget in `web/scripts/check-size.ts` went from 40 KB to 50 KB, so that the check still catches a large dependency or a mistake without failing this plan's steps.
+11. **The sheet** uses CSS scroll snap, as the browser's own way to drag, fling and stop. The spike's pointer events variant goes no further.
 
 ## Open decisions
 
@@ -69,7 +70,7 @@ Decided by the owner on 2026-12-14, while trying step 2's spike:
   - With nothing selected on a phone, the centre is the middle of the map above the sheet: above the low sheet on home, and the middle of the screen once the sheet is closed. How the map starts stays as it is: the view in the URL, then the saved view, then Finland, and the user's location when the browser already allows it.
 - **MapLibre's controls** at the bottom right, and the attribution, move up with the sheet, by a CSS custom property that the sheet sets.
 - **The centre in the URL** becomes the centre of the part that shows, as MapLibre counts it with padding. A shared link then opens with its place in view, beside the panel or above the sheet. The nearest list counts from the same centre.
-- **The sheet's heights** are closed, low (as tall as home), a page's own height up to full, and full. Step 2 picks how dragging works: CSS scroll snap, where the browser does the dragging and its momentum with no code, or a small pointer handler.
+- **The sheet's heights** are closed, low (as tall as home), a page's own height up to full, and full. They are CSS scroll snap points, and the browser does the dragging and its momentum (decision 11).
 - **The state** in `web/src/state.ts`:
   - `sidebarOpen` becomes whether the panel is open, and `sidebarCovers` goes.
   - A new signal says whether the Valikko list is open.
@@ -116,6 +117,8 @@ Decided by the owner on 2026-12-14, while trying step 2's spike:
      - Then scroll snap felt smoother, and pointer events quicker. Since d8a59af the pointer events sheet has a layer of its own, a move restyles only the map rather than the whole page, and after a drag the sheet glides on at the finger's speed, in 200 to 450 ms.
    - **Sizes** (decision 10): scroll snap added 1.0 KB of gzipped JS, and pointer events 1.8 KB. The map's padding was 0.1 KB of either.
 
+   **Done 2026-12-14.** The owner picked scroll snap, as the browser's native way (decision 11). The spike stays on the branch `map-layout-spike`, and step 8 starts from its `web/src/sheet/snap-sheet.tsx`, the padding in `followSheet` in `web/src/map/map-view.tsx`, and their styles. The variant switch and the pointer events sheet stay behind.
+
 ### Phase 1: Within today's layout
 
 These parts look the same in both layouts, so they come first, and the layout steps get smaller.
@@ -126,6 +129,8 @@ These parts look the same in both layouts, so they come first, and the layout st
    - The e2e specs that tick the checkbox (visits, ratings, backup, stats) use a helper, `markVisited`.
 
    Done when marking and unmarking work by mouse, keyboard and screen reader on staging.
+
+   **On staging 2026-12-14**, waiting for the owner's tries. The button is 48 px tall and as wide as the panel. Visited, its edge and disc are a new green, `--visited` (#17823b, 5.0:1 under white). A new e2e test unmarks a visit by keyboard, and cancels and confirms the question that a rating brings.
 
 4. **The Reittiohjeet split button** (boards 15 to 17, decision 7).
    - `web/src/details/map-links.ts` gives each device its list of apps, each with its link:
@@ -177,7 +182,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
 8. **Phones** (boards 1 to 6 and 13).
    - The search field on the map, with the layers button beside it. The menu button and the details panel below the map go.
-   - The sheet, as step 2 chose, holds:
+   - The scroll snap sheet from step 2's spike holds:
      - home, low;
      - the Valikko list;
      - pages, at their own height;
