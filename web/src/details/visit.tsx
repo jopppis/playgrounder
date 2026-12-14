@@ -62,13 +62,7 @@ export function VisitSection({
         </button>
         {children}
       </div>
-      {visited && visit && (
-        <>
-          <Rating playgroundId={playgroundId} rating={visit.rating} />
-          <VisitDates playgroundId={playgroundId} dates={visit.dates} />
-          <Note playgroundId={playgroundId} note={visit.note ?? ''} />
-        </>
-      )}
+      {visited && visit && <Rating playgroundId={playgroundId} rating={visit.rating} />}
       {storage.value === 'failed' && <p role="alert">{t('storageFailed')}</p>}
       <dialog
         ref={confirm}
@@ -92,6 +86,18 @@ export function VisitSection({
         </form>
       </dialog>
     </section>
+  );
+}
+
+/** The days of a visit and its note, which the panel shows under Kaikki tiedot. */
+export function VisitRecord({ playgroundId }: { playgroundId: number }) {
+  const visit = visits.value.get(playgroundId);
+  if (!isVisited(visit) || !visit) return null;
+  return (
+    <>
+      <VisitDates playgroundId={playgroundId} dates={visit.dates} />
+      <Note playgroundId={playgroundId} note={visit.note ?? ''} />
+    </>
   );
 }
 

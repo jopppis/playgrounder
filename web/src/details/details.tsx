@@ -2,17 +2,27 @@
 // it on a phone. The map gives the panel its space and keeps its own content still (see
 // src/map/map-view.tsx).
 
-import { X } from 'lucide';
+import { signal } from '@preact/signals';
+import { ChevronDown, X } from 'lucide';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
+import {
+  closeDetails,
+  placing,
+  playgrounds,
+  selected,
+  selectedId,
+  sidebarCovers,
+  visits,
+} from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
+import { isVisited } from '../store/visits';
 import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
 import { MapAppButton } from './map-app-button';
-import { VisitSection } from './visit';
+import { VisitRecord, VisitSection } from './visit';
 
 /** Shows while a playground is open, also while the playgrounds load, or while adding one. */
 export function Details({ failed }: { failed: boolean }) {
@@ -68,7 +78,7 @@ export function Details({ failed }: { failed: boolean }) {
  */
 function PlaygroundDetails({ playground }: { playground: Playground }) {
   const [editing, setEditing] = useState(false);
-  const { name, municipality, source, supervised } = playground.properties;
+  const { name, municipality, supervised } = playground.properties;
   const title = name ?? t('unnamed');
   if (placing.value === 'move') {
     return (
@@ -105,8 +115,44 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
       <VisitSection playgroundId={playground.id}>
         <MapAppButton name={name} point={coordinates} />
       </VisitSection>
-      <p class="details-source">{t(`source.${source}`)}</p>
-      <EditActions playground={playground} onEdit={() => setEditing(true)} />
+      {isVisited(visits.value.get(playground.id)) ? (
+        <details
+          class="more"
+          open={moreOpen.value}
+          onToggle={(event) => {
+            moreOpen.value = event.currentTarget.open;
+          }}
+        >
+          <summary>
+            {t('allDetails')}
+            <Icon icon={ChevronDown} size={20} />
+          </summary>
+          <More playground={playground} onEdit={() => setEditing(true)} />
+        </details>
+      ) : (
+        <More playground={playground} onEdit={() => setEditing(true)} />
+      )}
+    </>
+  );
+}
+
+/**
+ * Whether Kaikki tiedot is open. Closed at start, it stays as the user left it for the next
+ * playground.
+ */
+const moreOpen = signal(false);
+
+/**
+ * What a visited playground keeps under Kaikki tiedot: the visit's days and note, the source
+ * and edit mode. The visit, the map app and the rating stay above it. An unvisited playground
+ * shows the source and edit mode as they are.
+ */
+function More({ playground, onEdit }: { playground: Playground; onEdit: () => void }) {
+  return (
+    <>
+      <VisitRecord playgroundId={playground.id} />
+      <p class="details-source">{t(`source.${playground.properties.source}`)}</p>
+      <EditActions playground={playground} onEdit={onEdit} />
     </>
   );
 }

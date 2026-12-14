@@ -14,13 +14,17 @@ test('visits are saved', async ({ page }) => {
   await expect(panel.getByRole('heading', { name: 'Leikkipuisto Soihtu' })).toBeVisible();
 
   await markVisited(panel);
+  // A visited playground's days are under Kaikki tiedot, closed at first.
   const dates = panel.getByRole('region', { name: 'Käyntipäivät' }).getByRole('listitem');
+  await expect(dates).toBeHidden();
+  await panel.getByText('Kaikki tiedot').click();
   await expect(dates).toHaveText([formatFinnish(today())]);
   await expect.poll(() => storedVisit(page, 2)).toMatchObject({ dates: [today()] });
 
   await page.reload();
   await expect(panel.getByRole('heading', { name: 'Leikkipuisto Soihtu' })).toBeVisible();
   await expect(visitedButton(panel)).toBeVisible();
+  await panel.getByText('Kaikki tiedot').click();
   await expect(dates).toHaveText([formatFinnish(today())]);
 });
 
@@ -28,6 +32,7 @@ test('another day is added from a date field that the add button opens', async (
   await page.goto('/#p=2');
   const panel = details(page);
   await markVisited(panel);
+  await panel.getByText('Kaikki tiedot').click();
   const dates = panel.getByRole('region', { name: 'Käyntipäivät' });
   const add = dates.getByRole('button', { name: 'Lisää käynti' });
   const day = dates.getByRole('textbox', { name: 'Käyntipäivä' });

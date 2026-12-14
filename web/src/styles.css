@@ -597,6 +597,42 @@ summary,
   color: var(--brand);
 }
 
+/* Kaikki tiedot: a visited playground's days, note, source and edit mode, closed at first. */
+.details .more {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary svg {
+  color: var(--muted);
+}
+
+.more[open] summary svg {
+  rotate: 180deg;
+}
+
+.more .visit-dates {
+  margin-top: 0.5rem;
+}
+
+.more .note {
+  margin-top: 1.25rem;
+}
+
 .details .details-source {
   margin-top: 1.5rem;
   color: var(--muted);

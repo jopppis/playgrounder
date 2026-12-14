@@ -53,6 +53,10 @@ Decided by the owner on 2026-12-14, before step 6:
     - Muutoksesi karttaan keeps its count in the Valikko list.
     - The backup's age is on the Omat tiedot page, which already says it. The backup reminder still shows on home when one is due.
 
+Decided by the owner on 2026-12-14, while trying step 6:
+
+14. **Kaikki tiedot.** A visited playground shows its visit, the map app button and its rating. Its days, note, source and edit mode are under a disclosure, Kaikki tiedot, closed at first and left as the user leaves it for the next playground until a reload. An unvisited playground shows its source and edit mode as before.
+
 ## Open decisions
 
 1. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.

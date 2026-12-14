@@ -163,6 +163,8 @@ const fi = {
   'source.manual': 'Lähde: käyttäjän lisäämä',
 
   visited: 'Vierailtu',
+  // Opens a visited playground's days, note, source and edit mode.
+  allDetails: 'Kaikki tiedot',
   markVisited: 'Merkitse käydyksi',
   rating: 'Oma arvio',
   stars: starsFi,
@@ -402,6 +404,7 @@ const en: Strings = {
   'source.manual': 'Source: added by a user',
 
   visited: 'Visited',
+  allDetails: 'All details',
   markVisited: 'Mark as visited',
   rating: 'Your rating',
   stars: starsEn,
