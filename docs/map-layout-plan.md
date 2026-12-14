@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging, its second version after the owner's first tries on an iPhone, and waits for the owner to pick a variant. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging, its third version after the owner's tries on an iPhone and a desktop, and waits for the owner to pick a variant. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -109,6 +109,10 @@ Decided by the owner on 2026-12-14, while trying step 2's spike:
    - **On an iPhone in Safari**, the owner found that the scroll snap sheet didn't scroll, and that the switch did nothing.
      - The scroller took no pointer events, with `pointer-events: none`, so that the map behind it would get them. Chrome still scrolls such a scroller when a drag starts on the sheet inside it, and Safari evidently doesn't. Since 69b568a the scroller takes the pointer, and while the sheet is still, a clip cuts it off at the sheet's top, so that the map above the sheet gets touches.
      - The switch went to the same URL when it had no `?sheet=`, which changed only the hash. It reloads now.
+   - **Second tries**, by the owner on 2026-12-14:
+     - In Safari on an iPhone, both variants worked about the same.
+     - On a desktop with a touch screen, in a window narrow enough for the phone layout, both worked as on a phone.
+     - With a mouse, pointer events didn't move at all, since only a drag moved them. Scroll snap moved late: the clip went only on a touch, so a wheel moved the sheet up behind it, and it showed once scrolling stopped. Since 74b1a12 a wheel or a trackpad moves the pointer events sheet a height at a time, as a mouse wheel moves the scroll snap sheet, and the clip goes as soon as anything scrolls.
    - **Sizes** (decision 10): scroll snap added 1.0 KB of gzipped JS, and pointer events 1.8 KB. The map's padding was 0.1 KB of either.
 
 ### Phase 1: Within today's layout
