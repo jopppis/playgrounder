@@ -7,6 +7,8 @@ test('a moved and an added playground are in the exported changes', async ({ pag
   // The buttons that change a playground show only in edit mode.
   const move = panel.getByRole('button', { name: 'Muuta sijaintia' });
   await expect(move).toBeHidden();
+  // Edit mode is under Kaikki tiedot.
+  await panel.getByText('Kaikki tiedot').click();
   await panel.getByRole('checkbox', { name: 'Muokkaustila' }).check();
   await move.click();
   await expect(panel.getByText('Vedä tai napauta karttaa')).toBeVisible();
@@ -40,6 +42,7 @@ test('a moved and an added playground are in the exported changes', async ({ pag
   await panel.getByRole('radio', { name: 'Ei', exact: true }).check();
   await panel.getByRole('button', { name: 'Lisää', exact: true }).click();
   await expect(panel.getByRole('heading', { name: 'Testipuisto' })).toBeVisible();
+  await panel.getByText('Kaikki tiedot').click();
   await expect(panel.getByText('Lisäsit tämän leikkipaikan.')).toBeVisible();
   await panel.getByRole('button', { name: 'Sulje' }).click();
   await expect(changes.getByRole('listitem')).toHaveCount(2);

@@ -8,18 +8,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import {
-  closeDetails,
-  placing,
-  playgrounds,
-  selected,
-  selectedId,
-  sidebarCovers,
-  visits,
-} from '../state';
+import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
-import { isVisited } from '../store/visits';
 import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
 import { MapAppButton } from './map-app-button';
 import { VisitRecord, VisitSection } from './visit';
@@ -78,7 +69,7 @@ export function Details({ failed }: { failed: boolean }) {
  */
 function PlaygroundDetails({ playground }: { playground: Playground }) {
   const [editing, setEditing] = useState(false);
-  const { name, municipality, supervised } = playground.properties;
+  const { name, municipality, source, supervised } = playground.properties;
   const title = name ?? t('unnamed');
   if (placing.value === 'move') {
     return (
@@ -115,47 +106,31 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
       <VisitSection playgroundId={playground.id}>
         <MapAppButton name={name} point={coordinates} />
       </VisitSection>
-      {isVisited(visits.value.get(playground.id)) ? (
-        <details
-          class="more"
-          open={moreOpen.value}
-          onToggle={(event) => {
-            moreOpen.value = event.currentTarget.open;
-          }}
-        >
-          <summary>
-            {t('allDetails')}
-            <Icon icon={ChevronDown} size={20} />
-          </summary>
-          <More playground={playground} onEdit={() => setEditing(true)} />
-        </details>
-      ) : (
-        <More playground={playground} onEdit={() => setEditing(true)} />
-      )}
+      <details
+        class="more"
+        open={moreOpen.value}
+        onToggle={(event) => {
+          moreOpen.value = event.currentTarget.open;
+        }}
+      >
+        <summary>
+          {t('allDetails')}
+          <Icon icon={ChevronDown} size={20} />
+        </summary>
+        <VisitRecord playgroundId={playground.id} />
+        <p class="details-source">{t(`source.${source}`)}</p>
+        <EditActions playground={playground} onEdit={() => setEditing(true)} />
+      </details>
     </>
   );
 }
 
 /**
- * Whether Kaikki tiedot is open. Closed at start, it stays as the user left it for the next
+ * Whether Kaikki tiedot is open: the visit's days and note, the source and edit mode, below the
+ * visit, the map app and the rating. Closed at start, it stays as the user left it for the next
  * playground.
  */
 const moreOpen = signal(false);
-
-/**
- * What a visited playground keeps under Kaikki tiedot: the visit's days and note, the source
- * and edit mode. The visit, the map app and the rating stay above it. An unvisited playground
- * shows the source and edit mode as they are.
- */
-function More({ playground, onEdit }: { playground: Playground; onEdit: () => void }) {
-  return (
-    <>
-      <VisitRecord playgroundId={playground.id} />
-      <p class="details-source">{t(`source.${playground.properties.source}`)}</p>
-      <EditActions playground={playground} onEdit={onEdit} />
-    </>
-  );
-}
 
 /** A new playground: where it is and what it has. Once added, its details open. */
 function AddPlayground() {
