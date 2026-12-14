@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging and waits for the owner to try it on phones. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging, its second version after the owner's first tries on an iPhone, and waits for the owner to pick a variant. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -37,15 +37,18 @@ Decided by the owner on 2026-12-14, while reviewing the mockups:
 8. **Base map:** a layers button with a menu of two choices with thumbnails, Kartta and Ilmakuva (board 7).
 9. **Icons:** X closes, and chevrons only resize or open a list.
 
+Decided by the owner on 2026-12-14, while trying step 2's spike:
+
+10. **Size:** a few KB of JS don't matter, and size doesn't choose between designs. The budget in `web/scripts/check-size.ts` went from 40 KB to 50 KB, so that the check still catches a large dependency or a mistake without failing this plan's steps.
+
 ## Open decisions
 
-1. **The size budget.** The app's JS was 38.1 KB gzipped of its 40 KB budget on 2026-12-13. The sheet, the split button and the menus must fit in the rest, with what the old layout frees, or the owner raises the budget in `web/scripts/check-size.ts` and AGENTS.md. Step 2 measures it.
-2. **What the home rows showed.** Today's rows say how many playgrounds the filters leave, how many changes wait, and when the last backup was. The shortcuts have no room for them. Proposed:
+1. **What the home rows showed.** Today's rows say how many playgrounds the filters leave, how many changes wait, and when the last backup was. The shortcuts have no room for them. Proposed:
    - Suodattimet is drawn pressed while filters are on, and the progress line says it counts only the filtered playgrounds, as today.
    - Muutoksesi karttaan keeps its count in the Valikko list.
    - The backup's age moves to the Omat tiedot page. The backup reminder still shows on home when one is due.
-3. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.
-4. **Zoom buttons on phones.** They stay, as MapLibre's own controls, by the owner's earlier decision (AGENTS.md). People pinch to zoom on a phone, so they could go there.
+2. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.
+3. **Zoom buttons on phones.** They stay, as MapLibre's own controls, by the owner's earlier decision (AGENTS.md). People pinch to zoom on a phone, so they could go there.
 
 ## How it ships
 
@@ -92,22 +95,21 @@ Decided by the owner on 2026-12-14, while reviewing the mockups:
      - The sheet clears the home indicator, with `env(safe-area-inset-bottom)`, and the status bar band stays.
    - Measure what each adds to the gzipped JS, and what the padding change adds.
 
-   Done when the owner has picked one, and open decision 1 is settled: it fits, or there is a new budget.
+   Done when the owner has picked one.
 
-   **On staging 2026-12-14**, from the branch `map-layout-spike`. On a phone, one sheet over the full-screen map holds today's sidebar, or the open playground's details. `?sheet=snap` or `?sheet=drag` chooses the variant, `?sheet=off` today's layout. The browser keeps the choice, and a button at the top right of the map switches, also in a Home Screen app, which opens at `/`. The spike adds `viewport-fit=cover` to the viewport tag, so that iOS gives `env(safe-area-inset-bottom)` a value.
-   - **Sizes**, as `npm run size` counts them, in bytes. `map-layout` is 38,980 of the budget's 40,960. Each count below includes what both variants share: the sheet's place in the app and the map's padding.
-
-     | Variant | Gzipped app JS | Added | Left in the budget |
-     | --- | --- | --- | --- |
-     | Scroll snap | 39,965 | 985 | 995 |
-     | Pointer events | 40,831 | 1,851 | 129 |
-
-     The padding is 139 bytes of either.
+   **On staging 2026-12-14**, from the branch `map-layout-spike`. On a phone, one sheet over the full-screen map holds today's sidebar, or the open playground's details. `?sheet=snap` or `?sheet=drag` chooses the variant, `?sheet=off` today's layout. The browser keeps the choice, and the button at the top right of the map switches, also in a Home Screen app, which opens at `/`. The spike adds `viewport-fit=cover` to the viewport tag, so that iOS gives `env(safe-area-inset-bottom)` a value.
+   - **The variants:**
+     - Scroll snap: the sheet is the bottom of a transparent scroller as tall as the screen. Moving the sheet scrolls it, and the browser drags, flings and stops at the heights, which are scroll snap points.
+     - Pointer events: the sheet is a panel fixed to the bottom of the screen. Code moves it with the finger, and on release slides it to the nearest height, or one further in a fling's direction.
    - **In Chromium**, emulating phones of 390 × 844 and 375 × 667 with touch, both variants open low, drag to full and shut, open a page at its own height, scroll a home taller than the screen, and keep an opened playground in view above the sheet.
    - **How they differ:**
      - With scroll snap, one drag carries on from moving the sheet into scrolling its content, and back down again. With pointer events, the content scrolls on its own at full height, and a pull down from its top lowers the sheet, as iOS's own sheets do.
      - With scroll snap, the browser raises a low sheet to show what Tab moves the focus to. With pointer events, it stays below the screen unless the code raises the sheet.
      - Pointer events need code for what scroll snap gets from the browser: the heights, the fling, and handing a touch between the content and the sheet.
+   - **On an iPhone in Safari**, the owner found that the scroll snap sheet didn't scroll, and that the switch did nothing.
+     - The scroller took no pointer events, with `pointer-events: none`, so that the map behind it would get them. Chrome still scrolls such a scroller when a drag starts on the sheet inside it, and Safari evidently doesn't. Since 69b568a the scroller takes the pointer, and while the sheet is still, a clip cuts it off at the sheet's top, so that the map above the sheet gets touches.
+     - The switch went to the same URL when it had no `?sheet=`, which changed only the hash. It reloads now.
+   - **Sizes** (decision 10): scroll snap added 1.0 KB of gzipped JS, and pointer events 1.8 KB. The map's padding was 0.1 KB of either.
 
 ### Phase 1: Within today's layout
 
@@ -152,7 +154,7 @@ These parts look the same in both layouts, so they come first, and the layout st
    - The visits filter, "Piilota nimettömät" and "Poista suodattimet" leave home. They are on the Suodattimet page, which takes board 2's layout.
    - The blue bar goes. The X stays, and the language button becomes the In English row.
    - The install hint and the backup reminder stay at the top of home.
-   - Open decision 2 settled as the owner chooses.
+   - Open decision 1 settled as the owner chooses.
    - The e2e specs and `openPage` follow the new home.
 
    Done when every page opens from the shortcuts or the Valikko list and returns home, on staging, on a phone and a desktop.
@@ -191,7 +193,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 ### Phase 4: Go live
 
 10. **Merge `map-layout` into `main`.**
-    - Merge `main` in once more, and add the changes for people using the site to CHANGELOG.md under Unreleased.
+    - Merge `main` in once more, and add to CHANGELOG.md under Unreleased the changes for people using the site, and the new size budget (decision 10).
     - Put the pull request on staging and try every board once more on the three kinds of device.
     - Mark it ready for review, and merge it once the owner agrees. The merge releases a version and goes live.
 
@@ -204,7 +206,6 @@ These parts look the same in both layouts, so they come first, and the layout st
 ## Main risks
 
 - **Gestures on iOS.** Dragging the sheet, panning the map and Safari's own pull and bounce compete for the same touches. Step 2 tries them on real phones before anything is built on them.
-- **The size budget.** 1.9 KB is left. Phase 1 adds code before Phase 3 removes the old layout, so the draft pull request's size check may fail until step 9. The merge needs it to pass. Step 2's numbers say whether to raise the budget first.
 - **A long-lived branch.** `main` keeps moving, with Renovate's updates, data and fixes. Merging `main` into `map-layout` whenever it changes keeps each conflict small.
 - **The map's centre.** Padding changes what the URL's centre and the nearest list count from. Old links still open, with their centre in the part that shows.
 - **Keyboard and screen reader use.** The focus has to move between the map and the sheet as it does now between the map and the panels. Every drag needs a button that does the same: the handle, Sulje and ☰.
