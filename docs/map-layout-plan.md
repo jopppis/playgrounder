@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: planned 2026-12-14. No step is done yet. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging and waits for the owner to try it on phones. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -82,6 +82,8 @@ Decided by the owner on 2026-12-14, while reviewing the mockups:
 
    Done when the draft pull request is open and its checks have run.
 
+   **Done 2026-12-14.** The draft pull request is #139, and its checks pass.
+
 2. Spike the sheet on a throwaway branch off `map-layout`, deployed to staging by hand (RUNBOOK, "Staging"). Build a sheet with closed, low and full heights over the full-screen map, twice: with CSS scroll snap, and with pointer events.
    - Try both on an iPhone, in Safari and as a Home Screen app, and on an Android phone:
      - The map pans and pinches around the sheet.
@@ -91,6 +93,21 @@ Decided by the owner on 2026-12-14, while reviewing the mockups:
    - Measure what each adds to the gzipped JS, and what the padding change adds.
 
    Done when the owner has picked one, and open decision 1 is settled: it fits, or there is a new budget.
+
+   **On staging 2026-12-14**, from the branch `map-layout-spike`. On a phone, one sheet over the full-screen map holds today's sidebar, or the open playground's details. `?sheet=snap` or `?sheet=drag` chooses the variant, `?sheet=off` today's layout. The browser keeps the choice, and a button at the top right of the map switches, also in a Home Screen app, which opens at `/`. The spike adds `viewport-fit=cover` to the viewport tag, so that iOS gives `env(safe-area-inset-bottom)` a value.
+   - **Sizes**, as `npm run size` counts them, in bytes. `map-layout` is 38,980 of the budget's 40,960. Each count below includes what both variants share: the sheet's place in the app and the map's padding.
+
+     | Variant | Gzipped app JS | Added | Left in the budget |
+     | --- | --- | --- | --- |
+     | Scroll snap | 39,965 | 985 | 995 |
+     | Pointer events | 40,831 | 1,851 | 129 |
+
+     The padding is 139 bytes of either.
+   - **In Chromium**, emulating phones of 390 × 844 and 375 × 667 with touch, both variants open low, drag to full and shut, open a page at its own height, scroll a home taller than the screen, and keep an opened playground in view above the sheet.
+   - **How they differ:**
+     - With scroll snap, one drag carries on from moving the sheet into scrolling its content, and back down again. With pointer events, the content scrolls on its own at full height, and a pull down from its top lowers the sheet, as iOS's own sheets do.
+     - With scroll snap, the browser raises a low sheet to show what Tab moves the focus to. With pointer events, it stays below the screen unless the code raises the sheet.
+     - Pointer events need code for what scroll snap gets from the browser: the heights, the fling, and handing a touch between the content and the sheet.
 
 ### Phase 1: Within today's layout
 
