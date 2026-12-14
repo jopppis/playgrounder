@@ -443,12 +443,12 @@ summary,
 }
 
 /* One per line: the labels are long enough to wrap unevenly side by side. */
-/* One button, as tall as the visit button above it: a link to the chosen map app, and at its
+/* One button, 40 px like the others: a link to the chosen map app, and at its
    end a chevron that lists the others. Each part shows its own hover. */
 .map-app-button {
   display: flex;
   box-sizing: border-box;
-  min-height: 3rem;
+  min-height: 2.5rem;
   border: 1px solid var(--control-edge);
   border-radius: 4px;
   background: Canvas;
@@ -478,7 +478,7 @@ summary,
 .map-app-more {
   flex: none;
   justify-content: center;
-  width: 3rem;
+  width: 2.5rem;
   padding: 0;
 }
 
@@ -604,7 +604,6 @@ summary,
 
 .button.visited {
   justify-content: center;
-  min-height: 3rem;
   font-weight: 600;
 }
 

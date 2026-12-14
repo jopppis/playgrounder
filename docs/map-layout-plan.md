@@ -44,7 +44,7 @@ Decided by the owner on 2026-12-14, while trying step 2's spike:
 
 Decided by the owner on 2026-12-14, while trying step 4:
 
-12. **No directions.** The map app button opens the playground's point, or for Google Maps the search for its name, with the links 0.x had. Its label names the app, as the old links did, and it is drawn as one of the app's ordinary buttons, as tall as the visit button, with the chevron at its end. The chevron is still a button of its own inside it.
+12. **No directions.** The map app button opens the playground's point, or for Google Maps the search for its name, with the links 0.x had. Its label names the app, as the old links did, and it is drawn as one of the app's ordinary buttons, 40 px tall like the visit button, with the chevron at its end. The chevron is still a button of its own inside it.
 
 ## Open decisions
 
@@ -134,7 +134,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when marking and unmarking work by mouse, keyboard and screen reader on staging.
 
-   **Done 2026-12-14**, when the owner moved on to step 4. The button is 48 px tall and as wide as the panel. Visited, its edge and disc are a new green, `--visited` (#17823b, 5.0:1 under white). A new e2e test unmarks a visit by keyboard, and cancels and confirms the question that a rating brings.
+   **Done 2026-12-14**, when the owner moved on to step 4. The button is as wide as the panel, and 40 px tall like the app's other buttons. Visited, its edge and disc are a new green, `--visited` (#17823b, 5.0:1 under white). A new e2e test unmarks a visit by keyboard, and cancels and confirms the question that a rating brings.
 
 4. **The map app button** (boards 15 to 17, decisions 7 and 12).
    - `web/src/details/map-links.ts` gives each device its list of apps, each with its link:
