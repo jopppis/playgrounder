@@ -77,7 +77,10 @@ export function MapAppButton({ name, point }: { name: string | undefined; point:
       class="map-app-button"
       // Tab out of the list closes it.
       onFocusOut={(event) => {
-        if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+        // Safari doesn't focus what is clicked, so the focus may go to nothing, which isn't
+        // leaving.
+        const to = event.relatedTarget as Node | null;
+        if (to && !root.current?.contains(to)) setOpen(false);
       }}
     >
       <a class="map-app-main" href={mapAppLink(current, name, point)} {...target(current)}>

@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Steps 1 to 3 are done, and the sheet uses CSS scroll snap. Step 4 is on staging. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Steps 1 to 4 are done, and the sheet uses CSS scroll snap. Step 5 is on staging. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -154,7 +154,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when on staging the menu works on each device type, and each link opens the right app.
 
-   **On staging 2026-12-14**, waiting for the owner's tries.
+   **Done 2026-12-14**, when the owner moved on to step 5. Afterwards the visit and map app buttons became 40 px, like the app's other buttons, which went from 36 to 40 px to match the visit filter's segments. Lisää käynti now opens its date field, with Lisää and Peruuta, rather than showing it all the time.
    - The first version gave directions, labelled Reittiohjeet, in a box of its own. The owner wanted no directions, the app's name in the label, and the app's ordinary buttons (decision 12). The links are now the ones 0.x had: Apple Kartat `?ll=lat,lon`, Google Maps' search for the name or the point, the geo: link, and OpenStreetMap's marked point.
    - `mapApps` in `web/src/details/map-links.ts` lists each device's apps, its own first, and `chosenMapApp` falls back to that one. Android starts with Google Maps, and its geo: link is the second choice.
    - The list is a popover, in the top layer, placed beside the button as it opens, since the panel's scrolling would cut it off. It closes when anything else scrolls.
@@ -164,6 +164,11 @@ These parts look the same in both layouts, so they come first, and the layout st
    - The thumbnails are two small images in `web/public/`, outside the JS budget.
 
    Done when the base map changes from the menu by mouse, keyboard and touch, and the choice is kept as today.
+
+   **On staging 2026-12-14**, waiting for the owner's tries.
+   - The button is 36 px (`--control-size`), as big as the menu button and MapLibre's buttons beside it, rather than 44 px.
+   - The thumbnails show the same block in Kallio, Helsinki. The map's are two images of our own map, light and dark, imported in `web/src/map/` rather than put in `web/public/`, so that the service worker caches them with the build. The aerial one is Esri's own tile of the block, loaded as the menu opens, since Esri's terms don't let us store copies of its imagery.
+   - A pointer's choice closes the menu. The arrow keys choose and leave it open, and Escape closes it, back to the button. An e2e test tries both and that the choice stays after a reload.
 
 ### Phase 2: The new home
 
