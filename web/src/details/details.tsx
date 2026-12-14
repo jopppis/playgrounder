@@ -10,8 +10,8 @@ import { Icon } from '../icon';
 import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
-import { Directions } from './directions';
 import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
+import { MapAppButton } from './map-app-button';
 import { VisitSection } from './visit';
 
 /** Shows while a playground is open, also while the playgrounds load, or while adding one. */
@@ -103,7 +103,7 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
         </ul>
       )}
       <VisitSection playgroundId={playground.id}>
-        <Directions name={name} point={coordinates} />
+        <MapAppButton name={name} point={coordinates} />
       </VisitSection>
       <p class="details-source">{t(`source.${source}`)}</p>
       <EditActions playground={playground} onEdit={() => setEditing(true)} />

@@ -1,6 +1,6 @@
 import { details, expect, storedSetting, test } from './fixtures.ts';
 
-test('the chosen map app gives the directions from then on', async ({ page, context }) => {
+test('the chosen map app shows the playground from then on', async ({ page, context }) => {
   // The map apps' pages don't load in tests.
   await context.route(/^https:\/\/www\.(google\.com|openstreetmap\.org)\//, (route) =>
     route.fulfill({ body: '' }),
@@ -8,7 +8,7 @@ test('the chosen map app gives the directions from then on', async ({ page, cont
   await page.goto('/#p=2');
   const panel = details(page);
   // Desktop Chrome on Linux lists Google Maps, its own, and OpenStreetMap.
-  const directions = panel.getByRole('link', { name: 'Reittiohjeet Google Maps' });
+  const directions = panel.getByRole('link', { name: 'Näytä Google Mapsissa' });
   await expect(directions).toHaveAttribute(
     'href',
     'https://www.google.com/maps/search/?api=1&query=Leikkipuisto+Soihtu+near+60.254466%2C24.930758',
@@ -36,14 +36,14 @@ test('the chosen map app gives the directions from then on', async ({ page, cont
   const opened = context.waitForEvent('page');
   await apps.getByRole('link', { name: 'OpenStreetMap' }).click();
   expect((await opened).url()).toBe(
-    'https://www.openstreetmap.org/directions?to=60.254466%2C24.930758',
+    'https://www.openstreetmap.org/?mlat=60.254466&mlon=24.930758#map=18/60.254466/24.930758',
   );
   await expect(apps).toBeHidden();
   await expect.poll(() => storedSetting(page, 'mapApp')).toBe('osm');
 
   await page.reload();
-  await expect(panel.getByRole('link', { name: 'Reittiohjeet OpenStreetMap' })).toHaveAttribute(
+  await expect(panel.getByRole('link', { name: 'Näytä OpenStreetMapissa' })).toHaveAttribute(
     'href',
-    'https://www.openstreetmap.org/directions?to=60.254466%2C24.930758',
+    'https://www.openstreetmap.org/?mlat=60.254466&mlon=24.930758#map=18/60.254466/24.930758',
   );
 });

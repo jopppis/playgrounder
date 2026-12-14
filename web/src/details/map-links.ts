@@ -1,26 +1,26 @@
-// Directions to a playground in another map app. Each device lists the apps it can open, and
-// the first is its own:
+// A playground in another map app: its point, or for Google Maps a search for its name. No
+// directions. Each device lists the apps it can open, and the first is its own:
 //
 // - Apple devices (iPhone, iPad, Mac): Apple Maps, then Google Maps.
 // - Android: Google Maps, then a geo: link, which opens the user's default map app. Android
-//   documents geo:lat,lon?q=lat,lon(label) as a pin with a label. It has no directions.
+//   documents geo:lat,lon?q=lat,lon(label) as a pin with a label; geo:lat,lon alone only
+//   centres the map.
 // - Elsewhere: Google Maps.
 //
 // OpenStreetMap, where most of the data comes from, is last on every device.
 //
-// The links, as their makers document them on 2026-12-14:
+// The links, as 0.x had them:
 //
-// - Apple Maps: https://maps.apple.com/directions?destination=lat,lon, Apple's unified Maps URLs,
-//   in iOS 18.4, macOS 15.4 and later.
-//   https://developer.apple.com/documentation/mapkit/unified-map-urls
-// - Google Maps: a named playground searches for its name near its point, as 0.x did, to find
-//   the place's page with photos, reviews and directions. An unnamed one gets directions to its
-//   point. https://developers.google.com/maps/documentation/urls/get-started
-// - OpenStreetMap: directions?to=lat,lon, which its directions page reads, with the start left
-//   for the user. https://github.com/openstreetmap/openstreetmap-website, in
-//   app/assets/javascripts/index_modules/directions.js.
+// - Apple Maps: the map centred on the point, ?ll=lat,lon, which every version opens.
+// - Google Maps: a named playground searches for its name near its point, to find the place's
+//   page with photos and reviews. An unnamed one has its point marked.
+//   https://developers.google.com/maps/documentation/urls/get-started
+// - OpenStreetMap: the point marked. Its search finds few playgrounds by name.
 
 type Point = [lon: number, lat: number];
+
+/** How far in OpenStreetMap shows the playground. */
+const OSM_ZOOM = 18;
 
 export type MapApp = 'apple' | 'google' | 'geo' | 'osm';
 
@@ -41,15 +41,13 @@ export function mapAppLink(app: MapApp, name: string | undefined, [lon, lat]: Po
   const point = `${lat},${lon}`;
   switch (app) {
     case 'apple':
-      return `https://maps.apple.com/directions?${query({ destination: point })}`;
+      return `https://maps.apple.com/?${query({ ll: point })}`;
     case 'google':
-      return name
-        ? `https://www.google.com/maps/search/?${query({ api: '1', query: `${name} near ${point}` })}`
-        : `https://www.google.com/maps/dir/?${query({ api: '1', destination: point })}`;
+      return `https://www.google.com/maps/search/?${query({ api: '1', query: name ? `${name} near ${point}` : point })}`;
     case 'geo':
       return `geo:${point}?q=${point}${name ? `(${geoLabel(name)})` : ''}`;
     case 'osm':
-      return `https://www.openstreetmap.org/directions?${query({ to: point })}`;
+      return `https://www.openstreetmap.org/?${query({ mlat: `${lat}`, mlon: `${lon}` })}#map=${OSM_ZOOM}/${lat}/${lon}`;
   }
 }
 

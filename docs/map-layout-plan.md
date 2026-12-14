@@ -16,7 +16,7 @@ This plan moves the app from today's sidebar and details panel to the layout of 
 | Closing | X in the sidebar's bar | X at the sheet's top right. ☰ in the search field brings it back | The chevron at the end of the search field collapses the panel to the field, and ☰ brings it back |
 | Base map | Kartta / Ilmakuva switch | A layers button with a menu | The same |
 | Visited | A checkbox | "Merkitse käydyksi" button, then "Vierailtu" pressed | The same |
-| Map links | Three links | One split button, Reittiohjeet, with a menu of map apps | The same |
+| Map links | Three links | One split button, "Näytä Google Mapsissa" or another app, with a menu of map apps | The same |
 
 ## Decisions
 
@@ -28,11 +28,11 @@ Decided by the owner on 2026-12-14, while reviewing the mockups:
 4. **Closing on a phone:** every sheet has Sulje (X) at its top right: home, pages and playgrounds. Dragging down closes it too. Once closed, ☰ at the end of the search field opens it again (board 13). A strip at the bottom was the alternative, and the owner chose the menu button.
 5. **Collapsing on a wide screen:** the chevron at the end of the search field collapses the panel to the search field, and ☰ in its place brings it back (board 11). Collapsing to a lone menu button was the alternative, and the owner chose the search field.
 6. **Visited:** a button replaces the checkbox. Unvisited, it's "Merkitse käydyksi", filled blue with a check. Visited, it's "Vierailtu", outlined, with a green disc and a check (boards 4 and 5).
-7. **Reittiohjeet** is a split button, after a reference image from the owner (boards 15 to 17).
-   - The main part opens directions in the app named under its label.
+7. **The map app button** is a split button, after a reference image from the owner (boards 15 to 17). It was Reittiohjeet, with directions, until the owner tried it on 2026-12-14 (decision 12).
+   - The main part shows the playground in the app its label names, such as "Näytä Google Mapsissa".
    - The chevron opens a menu of map apps. Choosing one opens it and makes it the button's app from then on. The menu marks the current one with a fill and a check.
    - The first choice is the device's own app: Apple Kartat on iPhone, iPad and Mac, Google Maps elsewhere. Android also lists the phone's own map app, by today's geo: link. Every device lists OpenStreetMap.
-   - Google Maps opens a named playground's place page, found by its name near its point, as today's "Hae Google Mapsista" link does. An unnamed one opens directions to its point.
+   - Google Maps opens a named playground's place page, found by its name near its point, as today's "Hae Google Mapsista" link does. An unnamed one shows its point.
    - On a phone the menu opens upward, and on a wide screen downward.
 8. **Base map:** a layers button with a menu of two choices with thumbnails, Kartta and Ilmakuva (board 7).
 9. **Icons:** X closes, and chevrons only resize or open a list.
@@ -41,6 +41,10 @@ Decided by the owner on 2026-12-14, while trying step 2's spike:
 
 10. **Size:** a few KB of JS don't matter, and size doesn't choose between designs. The budget in `web/scripts/check-size.ts` went from 40 KB to 50 KB, so that the check still catches a large dependency or a mistake without failing this plan's steps.
 11. **The sheet** uses CSS scroll snap, as the browser's own way to drag, fling and stop. The spike's pointer events variant goes no further.
+
+Decided by the owner on 2026-12-14, while trying step 4:
+
+12. **No directions.** The map app button opens the playground's point, or for Google Maps the search for its name, with the links 0.x had. Its label names the app, as the old links did, and it is drawn as two of the app's ordinary buttons joined, as tall as the visit button.
 
 ## Open decisions
 
@@ -132,17 +136,17 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    **Done 2026-12-14**, when the owner moved on to step 4. The button is 48 px tall and as wide as the panel. Visited, its edge and disc are a new green, `--visited` (#17823b, 5.0:1 under white). A new e2e test unmarks a visit by keyboard, and cancels and confirms the question that a rating brings.
 
-4. **The Reittiohjeet split button** (boards 15 to 17, decision 7).
+4. **The map app button** (boards 15 to 17, decisions 7 and 12).
    - `web/src/details/map-links.ts` gives each device its list of apps, each with its link:
-     - Apple Kartat on Apple devices, with directions;
-     - Google Maps: today's search link for a named playground, directions to the point for an unnamed one;
+     - Apple Kartat on Apple devices;
+     - Google Maps: today's search link for a named playground, its point for an unnamed one;
      - the phone's own map app on Android, by today's geo: link;
-     - OpenStreetMap, with directions to the point.
+     - OpenStreetMap, with the point marked.
 
      Check each link against its maker's current documentation.
    - A new setting, `mapApp`. It starts as `ownMapApp` decides. An app the device doesn't list falls back to that.
    - In `web/src/details/details.tsx`:
-     - The main part is a link, "Reittiohjeet" over the app's name.
+     - The main part is a link that names the app, such as "Näytä Google Mapsissa".
      - The chevron is a button with `aria-expanded`. It opens a menu of links, with the current one marked by `aria-current`, a fill and a check.
      - Escape or a click outside closes the menu, and the focus returns to the chevron.
      - The three links go.
@@ -151,10 +155,7 @@ These parts look the same in both layouts, so they come first, and the layout st
    Done when on staging the menu works on each device type, and each link opens the right app.
 
    **On staging 2026-12-14**, waiting for the owner's tries.
-   - The links, from their makers' documentation that day:
-     - Apple Kartat: `maps.apple.com/directions?destination=lat,lon`, Apple's unified Maps URLs. Apple documents them for iOS 18.4, macOS 15.4 and later, and says nothing of older versions. An older iPhone needs trying.
-     - Google Maps: the search for a named playground, as before, and `/maps/dir/?api=1&destination=lat,lon` for an unnamed one.
-     - OpenStreetMap: `/directions?to=lat,lon`, which openstreetmap.org's own directions code reads. Its wiki doesn't document it.
+   - The first version gave directions, labelled Reittiohjeet, in a box of its own. The owner wanted no directions, the app's name in the label, and the app's ordinary buttons (decision 12). The links are now the ones 0.x had: Apple Kartat `?ll=lat,lon`, Google Maps' search for the name or the point, the geo: link, and OpenStreetMap's marked point.
    - `mapApps` in `web/src/details/map-links.ts` lists each device's apps, its own first, and `chosenMapApp` falls back to that one. Android starts with Google Maps, and its geo: link is the second choice.
    - The list is a popover, in the top layer, placed beside the button as it opens, since the panel's scrolling would cut it off. It closes when anything else scrolls.
 

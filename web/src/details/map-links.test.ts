@@ -34,18 +34,18 @@ describe('chosenMapApp', () => {
 });
 
 describe('mapAppLink', () => {
-  it('gives directions in Apple Maps', () => {
+  it('shows the point in Apple Maps', () => {
     expect(mapAppLink('apple', NAME, SOIHTU)).toBe(
-      'https://maps.apple.com/directions?destination=60.254466%2C24.930758',
+      'https://maps.apple.com/?ll=60.254466%2C24.930758',
     );
   });
 
-  it('searches Google Maps for a named playground, and gives directions to an unnamed one', () => {
+  it('searches Google Maps for a named playground, and shows the point of an unnamed one', () => {
     expect(mapAppLink('google', NAME, SOIHTU)).toBe(
       'https://www.google.com/maps/search/?api=1&query=Leikkipuisto+Soihtu+near+60.254466%2C24.930758',
     );
     expect(mapAppLink('google', undefined, SOIHTU)).toBe(
-      'https://www.google.com/maps/dir/?api=1&destination=60.254466%2C24.930758',
+      'https://www.google.com/maps/search/?api=1&query=60.254466%2C24.930758',
     );
   });
 
@@ -61,9 +61,9 @@ describe('mapAppLink', () => {
     );
   });
 
-  it('gives directions in OpenStreetMap', () => {
+  it('shows the point in OpenStreetMap', () => {
     expect(mapAppLink('osm', NAME, SOIHTU)).toBe(
-      'https://www.openstreetmap.org/directions?to=60.254466%2C24.930758',
+      'https://www.openstreetmap.org/?mlat=60.254466&mlon=24.930758#map=18/60.254466/24.930758',
     );
   });
 });

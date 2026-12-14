@@ -1,12 +1,12 @@
-// Reittiohjeet: a split button. Its main part opens the playground in the map app named under
-// its label, and its chevron opens a list of the device's map apps. Choosing one opens it and
+// A split button that shows the playground in another map app. Its main part opens the app it
+// names, and its chevron opens a list of the device's map apps. Choosing one opens it and
 // makes it the button's app from then on. The list opens upward on a phone, where the panel is
 // at the bottom of the screen, and downward on a wide screen.
 //
 // The list is a popover, in the top layer, so that the panel's scrolling doesn't cut it off. It
 // is placed beside the button as it opens, and closes when anything else scrolls.
 
-import { Check, ChevronDown, ChevronUp, Navigation } from 'lucide';
+import { Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icon';
@@ -21,7 +21,7 @@ function target(app: MapApp) {
   return app === 'geo' ? {} : { target: '_blank', rel: 'noreferrer' };
 }
 
-export function Directions({ name, point }: { name: string | undefined; point: Point }) {
+export function MapAppButton({ name, point }: { name: string | undefined; point: Point }) {
   const apps = mapApps(navigator.userAgent);
   const current = chosenMapApp(mapApp.value, apps);
   const [open, setOpen] = useState(false);
@@ -74,23 +74,20 @@ export function Directions({ name, point }: { name: string | undefined; point: P
   return (
     <div
       ref={root}
-      class="directions"
+      class="map-app-button"
       // Tab out of the list closes it.
       onFocusOut={(event) => {
         if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
-      <a class="directions-main" href={mapAppLink(current, name, point)} {...target(current)}>
-        <Icon icon={Navigation} size={20} />
-        <span>
-          <span class="directions-label">{t('directions')}</span>
-          <span class="directions-app">{t(`mapApp.${current}`)}</span>
-        </span>
+      <a class="button map-app-main" href={mapAppLink(current, name, point)} {...target(current)}>
+        <Icon icon={ExternalLink} size={18} />
+        {t(`showIn.${current}`)}
       </a>
       <button
         ref={toggle}
         type="button"
-        class="directions-more"
+        class="button map-app-more"
         aria-label={t('chooseMapApp')}
         title={t('chooseMapApp')}
         aria-expanded={open}

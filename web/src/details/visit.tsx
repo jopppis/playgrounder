@@ -21,7 +21,7 @@ import { isVisited, NOTE_MAX_LENGTH, removalLoss, today } from '../store/visits'
 const NOTE_SAVE_MS = 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The user's record of a playground. `children` go below the visit button, such as directions. */
+/** The user's record of a playground. `children` go below the visit button, such as the map app button. */
 export function VisitSection({
   playgroundId,
   children,
