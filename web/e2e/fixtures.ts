@@ -38,12 +38,12 @@ export function today(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Helsinki' });
 }
 
-/** The details panel. */
+/** A playground's details, in the panel or the sheet. */
 export function details(page: Page) {
   return page.getByRole('complementary', { name: 'Leikkipaikan tiedot' });
 }
 
-/** The sidebar: search, filters and statistics. */
+/** The sidebar: home, its pages and the search results, in the panel or the sheet. */
 export function sidebar(page: Page) {
   return page.getByRole('complementary', { name: 'Haku, suodattimet ja tilastot' });
 }

@@ -85,7 +85,6 @@ export function MapView({ manifest, savedView }: MapViewProps) {
 
     let removed = false;
     const stops = [
-      keepContentOnResize(map),
       syncHash(map, initial),
       followView(map),
       goToTargets(map),
@@ -173,47 +172,6 @@ function syncHash(map: MapLibreMap, start: HashState): () => void {
     map.off('moveend', write);
     removeEventListener('hashchange', read);
     stopEffect();
-  };
-}
-
-/**
- * Keeps the map's content where it is on the screen when one side of the map moves, such as
- * when the details panel opens beside or below it. MapLibre keeps the centre instead, which
- * would shift everything by half the panel. When both the width and the height change, such
- * as when a phone turns, the centre stays.
- *
- * Until the user first touches the map, the map keeps its centre on every resize. A link to a
- * playground opens its panel as the map starts, before the user has seen the map, and the
- * playground, or the view in the link, belongs in the centre of the space the panel leaves.
- *
- * While the user places a playground, the centre stays too: it is where the pin is.
- */
-function keepContentOnResize(map: MapLibreMap): () => void {
-  const container = map.getContainer();
-  let before = container.getBoundingClientRect();
-  let touched = false;
-  const touch = () => {
-    touched = true;
-  };
-  const onResize = () => {
-    const after = container.getBoundingClientRect();
-    const oneSide = (after.width === before.width) !== (after.height === before.height);
-    // How far the map's centre moved on the screen.
-    const dx = after.left + after.width / 2 - (before.left + before.width / 2);
-    const dy = after.top + after.height / 2 - (before.top + before.height / 2);
-    before = after;
-    if (touched && oneSide && (dx || dy) && !placing.peek()) {
-      map.jumpTo({ center: map.unproject([after.width / 2 + dx, after.height / 2 + dy]) });
-    }
-  };
-  // Before the playground layer's listener, which relies on this one having run.
-  map.on('resize', onResize);
-  // A tap, drag, scroll or key on the map or its controls.
-  const inputs = ['pointerdown', 'wheel', 'keydown'] as const;
-  for (const type of inputs) container.addEventListener(type, touch, { passive: true });
-  return () => {
-    map.off('resize', onResize);
-    for (const type of inputs) container.removeEventListener(type, touch);
   };
 }
 

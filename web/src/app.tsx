@@ -18,6 +18,11 @@ import { base, edits, filters, mapApp, master, placing, sidebarOpen, wide } from
 import type { Settings } from './store/db';
 import { dropSettledEdits, loadLocal, storage } from './store/local';
 
+// The app: the map, which fills the screen, and over it the search field and the panel. On a
+// wide screen the panel lies at the map's top left (src/sidebar/panel.tsx), and on a phone it
+// is a sheet at the bottom (src/sheet/phone.tsx). The panel holds the sidebar's home, a page,
+// the search results or a playground.
+
 /** How long the map waits for the saved settings before it starts without them. */
 const SETTINGS_WAIT_MS = 1000;
 

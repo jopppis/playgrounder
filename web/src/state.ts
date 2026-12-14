@@ -12,7 +12,7 @@ import { isVisited, type Visit } from './store/visits';
 /** Which base map is shown. */
 export const base = signal<Base>('map');
 
-/** The map app the user chose for directions, as saved. The device may not list it. */
+/** The map app the user chose, as saved. The device may not list it. */
 export const mapApp = signal<unknown>(undefined);
 
 /** The published playground file, once it has loaded. */
@@ -87,7 +87,7 @@ export const mapTarget = signal<MapTarget | undefined>(undefined);
 // The same width as in styles.css.
 const WIDE = typeof matchMedia === 'function' ? matchMedia('(min-width: 48rem)') : undefined;
 
-/** Whether the panels go beside the map. On a narrower screen, the sidebar covers the map. */
+/** Whether the screen is wide: a panel at the map's top left, rather than a bottom sheet. */
 export const wide = signal(WIDE?.matches ?? true);
 WIDE?.addEventListener('change', (event) => {
   wide.value = event.matches;

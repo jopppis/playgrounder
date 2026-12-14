@@ -281,7 +281,7 @@ summary,
   }
 }
 
-/* The sidebar and the details panel. */
+/* The panel's content: the sidebar, or a playground's details. */
 
 .panel {
   /* The side padding, which the bar at the top reaches across. */

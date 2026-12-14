@@ -33,9 +33,9 @@ export interface Settings {
   language?: Lang;
   /** Whether the user hid the hint to add the app to the Home Screen of an iPhone or iPad. */
   installHintHidden?: boolean;
-  /** Whether the user left the sidebar open on a wide screen, where it then opens at start. */
+  /** Whether the user left the panel or the sheet open. False once closed: it then starts closed. */
   sidebarOpen?: boolean;
-  /** The map app the user chose for directions. Another device may not list it. */
+  /** The map app the user chose. Another device may not list it. */
   mapApp?: MapApp;
 }
 

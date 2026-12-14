@@ -3,8 +3,7 @@
 // - Opening a page adds a history entry, so Back, also a phone's back gesture, returns to the
 //   home page.
 // - Each entry records the page and whether the sidebar is open, and a reload keeps them. A
-//   fresh start has neither: the sidebar starts closed, or open on a wide screen where the user
-//   left it open (src/app.tsx).
+//   fresh start has neither: the sidebar starts open, unless the user closed it (src/app.tsx).
 // - The URL stays as the map writes it. Going back or forward changes only the page: the map's
 //   current view and the open playground replace the entry's, so the map doesn't move.
 

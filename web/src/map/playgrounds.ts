@@ -343,9 +343,10 @@ export function boundsOf(
 }
 
 /**
- * Keeps the open playground in view: when it opens off the map's edge, and when the map gets
- * smaller over it, such as when the details panel opens or grows. A playground the user has
- * moved off the map stays off it, and so does one the user is moving under the pin.
+ * Keeps the open playground in view: when it opens off the map's edge or under the panel, and
+ * when the screen gets smaller over it, as when a phone turns. A playground the user has moved
+ * off the map stays off it, and so does one the user is moving under the pin. A new size of the
+ * panel moves the map's padding, which reveals the playground itself (src/map/map-view.tsx).
  */
 function keepSelectedInView(map: MapLibreMap): () => void {
   const container = map.getContainer();
@@ -356,9 +357,8 @@ function keepSelectedInView(map: MapLibreMap): () => void {
     before = after;
     const playground = selected.peek();
     if (!playground || placing.peek()) return;
-    // Where the playground is on the screen. Once the user has touched the map, it keeps its
-    // content still as it resizes (src/map/map-view.tsx), so this is where it was before.
-    // Until then the map keeps its centre, and this is close to it.
+    // Where the playground is on the screen. The map keeps its centre as it resizes, so this is
+    // close to where it was before.
     const { x, y } = map.project(playground.geometry.coordinates);
     const [left, top] = [after.left + x, after.top + y];
     if (left >= was.left && left <= was.right && top >= was.top && top <= was.bottom) {
