@@ -229,6 +229,14 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when on staging, on an iPhone (Safari and a Home Screen app) and an Android phone, every flow of boards 1 to 6 and 13 works, and the tests pass on both projects.
 
+   **Built 2026-12-14**, with step 7. `web/src/sheet/phone.tsx` lays out the search field and the sheet, and `web/src/sheet/snap-sheet.tsx` is the spike's scroll snap sheet.
+   - The sheet opens at start, low, unless the user closed it, as on a wide screen. Home and a playground open low, at most 23rem or half the screen. Valikko's list, a page and the search results open at their own height, up to below the search field, which stays in view.
+   - Home's Sulje lies at the sheet's top right, beside the progress. A page's Sulje closes the sheet, and its Back returns home.
+   - A municipality chosen from the results or a page closes the sheet, so that the map shows its playgrounds, as the sidebar did. ☰ brings back what it showed.
+   - The sheet's own moves are animated by the app, 300 ms easing out, rather than by a smooth `scrollTo`: Chromium drops a smooth scroll that starts after a tap. The last pixel of each move is a scroll with snapping back on, as Chromium otherwise snaps back to where it last snapped. A closed sheet keeps snapping off.
+   - The Playwright phone project runs `web/e2e/phone.spec.ts` and the offline test.
+   - In headless Chromium a band of the page's colour sometimes shows across the map above the sheet, at the same place in the spike. It has not been seen on a phone: worth a look when trying the step.
+
 9. **Clean up.**
    - Remove what the old layout left: the `.sidebar`, `.details`, `.map-top` and `.sidebar-button` styles, `sidebarCovers`, `keepContentOnResize` if nothing uses it, and strings no longer used, in both languages.
    - Update the comments at the top of `app.tsx`, `sidebar/sidebar.tsx` and `details/details.tsx`, and `docs/screenshot.webp` with the README's screenshot.

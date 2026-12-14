@@ -32,6 +32,12 @@
   --notice: color-mix(in srgb, var(--brand) 15%, Canvas);
   /* The map's buttons: MapLibre's are 29 px, which is small to tap. */
   --control-size: 36px;
+  /* Where the page starts below the status bar's band (below) or a phone's notch. */
+  --safe-top: max(var(--status-blur, 0px), env(safe-area-inset-top));
+  /* The gap between the screen's edge and what lies on the map. */
+  --edge: 0.75rem;
+  /* The search field's height. */
+  --search-height: 3rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -63,26 +69,17 @@ main {
       box-sizing: border-box;
       border-top: var(--status-blur) solid Canvas;
     }
-
-    .sidebar {
-      top: var(--status-blur);
-    }
   }
 }
 
-/* The map, with the details panel below it on a phone. On a wide screen the map fills the
-   window, and the panel lies over it. */
+/* The map fills the screen, and the panel or the sheet lies over it. */
 main {
   position: relative;
-  display: flex;
-  flex-direction: column;
 }
 
 .map-area {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
 }
 
 .map {
@@ -128,79 +125,6 @@ summary,
   background-size: contain;
 }
 
-/* Along the top of the map: the button that opens the sidebar and a failure to load at the
-   left, and the base map switcher at the right. The attribution spans the bottom of a phone
-   screen until the map moves. Where they don't fit side by side, as on a narrow phone with a
-   filter on or with large text, the switcher goes below. */
-.map-top {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  left: 10px;
-  /* Above the map, which comes after it in the page. */
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 10px;
-  /* The map between them still takes the pointer. */
-  pointer-events: none;
-}
-
-.map-top > * {
-  pointer-events: auto;
-}
-
-.map-corner {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: 20rem;
-}
-
-.sidebar-button,
-.map-corner [role="alert"] {
-  border-radius: 4px;
-  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
-  background: Canvas;
-  color: CanvasText;
-  font: inherit;
-  font-size: 0.875rem;
-}
-
-.sidebar-button {
-  display: flex;
-  align-items: center;
-  /* The size of MapLibre's buttons, or taller with large text. */
-  min-width: var(--control-size);
-  min-height: var(--control-size);
-  /* The 24 px icon is in the middle of a square as wide as the map's other buttons. */
-  padding: 0 calc((var(--control-size) - 24px) / 2);
-  border: 0;
-  cursor: pointer;
-}
-
-/* MapLibre's icons are #333, and light grey in dark mode. */
-.sidebar-button svg {
-  color: color-mix(in srgb, CanvasText 80%, Canvas);
-}
-
-.sidebar-button[hidden] {
-  display: none;
-}
-
-.sidebar-button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.map-corner [role="alert"] {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  font-weight: 600;
-}
-
 /* The pin that places a playground. Its tip, at 22 of the icon's 24 units, is at the map's
    centre: the centre of the part beside or above the panel (src/map/map-view.tsx). Filled, so
    that it shows on the aerial imagery too. */
@@ -219,9 +143,13 @@ summary,
   fill: Canvas;
 }
 
+/* The layers button, at the map's top right. On a phone it is beside the search field. */
 .base-switcher {
-  position: relative;
-  margin-left: auto;
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  /* Above the map, which comes after it in the page. */
+  z-index: 3;
 }
 
 /* As big as the menu button and the map's own buttons. */
@@ -459,23 +387,6 @@ summary,
   margin-left: auto;
 }
 
-/* On a phone the sidebar covers the map, and the details panel is a sheet below it. */
-
-.sidebar {
-  position: fixed;
-  inset: 0;
-  /* Above the map's controls. */
-  z-index: 10;
-  padding: 0 var(--pad-x) 1.5rem;
-}
-
-.details {
-  flex: none;
-  max-height: 50%;
-  padding: 0 var(--pad-x) max(1rem, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rule);
-}
-
 /* The panel on a wide screen, over the map at its top left (src/sidebar/panel.tsx): the search
    field, then home, as tall as it needs. */
 .wide-panel {
@@ -556,6 +467,159 @@ summary,
 /* Home has no bar of its own: the search field is above it. */
 .wide-panel.compact > .panel {
   padding-top: 1rem;
+}
+
+/* On a phone (src/sheet/phone.tsx): the search field on the map, with the layers button
+   beside it, and one sheet at the bottom. */
+
+:root {
+  /* Where a full sheet's top stops: below the search field, which stays in view. */
+  --sheet-top: calc(var(--safe-top) + var(--edge) + var(--search-height) + 0.5rem);
+  /* The low sheet: home, or the top of a playground, and no more than half the screen. */
+  --sheet-low: calc(min(23rem, 50%) + env(safe-area-inset-bottom));
+}
+
+/* No pull to refresh, and no bounce of the page. */
+html:has(.sheet-root),
+html:has(.sheet-root) body {
+  overscroll-behavior: none;
+}
+
+.phone-search {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--edge));
+  right: calc(var(--edge) * 2 + var(--control-size) + env(safe-area-inset-right));
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  z-index: 5;
+}
+
+.phone-search .search {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 10%),
+    0 2px 8px rgb(0 0 0 / 15%);
+}
+
+.phone-search [role="alert"] {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
+}
+
+/* Level with the search field. */
+html:has(.sheet-root) .base-switcher {
+  top: calc(var(--safe-top) + var(--edge) + (var(--search-height) - var(--control-size)) / 2);
+  right: calc(var(--edge) + env(safe-area-inset-right));
+}
+
+/* MapLibre's controls and the attribution ride above the sheet, up to half the screen, and
+   clear the home indicator. They follow the sheet as it scrolls, without a transition. */
+html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
+  translate: 0 calc(-1 * max(min(var(--sheet-visible, 0px), 50svh), env(safe-area-inset-bottom)));
+}
+
+.sheet {
+  box-sizing: border-box;
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -1px 6px rgb(0 0 0 / 25%);
+  background: Canvas;
+  color: CanvasText;
+}
+
+.sheet-handle {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 6px;
+}
+
+.sheet-handle::before {
+  content: "";
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--control-edge);
+}
+
+/* The sidebar or a playground, as the sheet's content. The sheet scrolls, not they. */
+.sheet > .panel {
+  position: relative;
+  overflow: visible;
+  padding: 0 var(--pad-x) calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+/* Closing, the sidebar stays in view while the sheet goes down. */
+.sheet > .sidebar[hidden] {
+  display: block;
+}
+
+/* Home's Sulje, at the sheet's top right, beside the progress. */
+.home-head {
+  position: absolute;
+  top: -0.5rem;
+  right: 0.25rem;
+}
+
+.home-head + * {
+  margin-right: 2.5rem;
+}
+
+.home-head + .shortcuts {
+  margin-top: 2.75rem;
+}
+
+/* The page's bar stays at the top of the full sheet as it scrolls. */
+.sheet .panel-head {
+  top: 0;
+}
+
+/* The scroller that moves the sheet (src/sheet/snap-sheet.tsx). */
+.snap-scroller {
+  position: fixed;
+  inset: var(--sheet-top) 0 0;
+  z-index: 10;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  /* Clipped to the sheet by src/sheet/snap-sheet.tsx, and to nothing until it starts. */
+  clip-path: inset(100% 0 0 0);
+}
+
+.snap-space {
+  position: relative;
+  height: 100%;
+}
+
+.snap-point {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+}
+
+/* A fling stops at each height, rather than flying on into the content. */
+.snap-low,
+.snap-scroller .sheet {
+  scroll-snap-stop: always;
+}
+
+.snap-point.snap-low {
+  top: var(--sheet-low);
+}
+
+.snap-scroller .sheet {
+  scroll-snap-align: start;
+}
+
+.snap-end {
+  height: 1px;
+  margin-top: -1px;
+  scroll-snap-align: end;
 }
 
 .details-place {

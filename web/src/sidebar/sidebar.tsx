@@ -1,17 +1,14 @@
-// The sidebar: search, filters and the user's progress.
+// The sidebar: home, its pages and the search results. It is the panel's content on a wide
+// screen (src/sidebar/panel.tsx) and the sheet's on a phone (src/sheet/phone.tsx), unless a
+// playground is open. The search field is above it (src/sidebar/search-field.tsx).
 //
-// On a wide screen it is a column beside the map, which the details panel takes over while a
-// playground is open. On a phone it covers the map, and choosing a playground in it shows the
-// map again. A button on the map opens it.
-//
-// The home page has the search, the user's progress in the municipality at the map's centre,
-// and shortcuts to the filters, the statistics and the user's data. A fourth, Valikko, lists the
+// The home page has the user's progress in the municipality at the map's centre, and shortcuts to the filters, the statistics and the user's data. A fourth, Valikko, lists the
 // other pages: the playgrounds nearest to the map's centre, the user's changes to the map, the
 // page about the app and the other language. The about page links to the legend of the map's
 // symbols and to the sources and licences. A page opens in the sidebar, and the back button or
 // Escape returns to where it was opened.
 
-import { ArrowLeft, Languages, Menu, X } from 'lucide';
+import { ArrowLeft, Languages, X } from 'lucide';
 import { useEffect, useRef } from 'preact/hooks';
 import { type Lang, lang, t } from '../i18n';
 import { Icon } from '../icon';
@@ -42,7 +39,6 @@ import { BackupReminder, MyDataSection } from './my-data';
 import { closeMenu, goHome, takeMenuFocus } from './navigation';
 import { NearestSection } from './nearest-section';
 import { NavRow, PAGES, Shortcuts } from './pages';
-import { SearchField } from './search-field';
 import { query, SearchResults } from './search-results';
 import {
   FinlandSection,
@@ -81,10 +77,10 @@ export function Sidebar({ failed }: { failed: boolean }) {
     wasPage.current = page;
   }, [open, page]);
 
-  // On a wide screen the search field is above the panel, and home has no bar: the chevron at
-  // the end of the field collapses the panel. On a phone, the bar has the field and Sulje.
+  // Home has no bar of its own. On a wide screen the chevron at the end of the search field
+  // collapses the panel, and on a phone Sulje lies at the sheet's top right.
   const home = page === 'home' || searching;
-  const bar = !home || !wide.value;
+  const head = !home ? 'panel-head' : wide.value ? 'visually-hidden' : 'home-head';
   return (
     <aside
       ref={panel}
@@ -94,7 +90,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
       onKeyDown={onPanelKeyDown}
     >
       {/* On home, the app's name is for screen readers. */}
-      <div class={bar ? 'panel-head' : 'visually-hidden'}>
+      <div class={head}>
         {!home && (
           <button
             type="button"
@@ -114,8 +110,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
         >
           {home ? 'Leikkipuistokartta' : PAGES[page].title()}
         </h1>
-        {home && !wide.value && <SearchField />}
-        {bar && (
+        {!(home && wide.value) && (
           <button
             type="button"
             class="icon-button"
@@ -182,7 +177,8 @@ function Home({ failed }: { failed: boolean }) {
 function MenuList({ loaded }: { loaded: boolean }) {
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    if (takeMenuFocus()) list.current?.querySelector<HTMLElement>('button')?.focus();
+    if (takeMenuFocus())
+      list.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
   }, []);
   return (
     <nav class="nav" aria-label={t('menu')}>
@@ -251,22 +247,6 @@ function LanguageRow() {
   );
 }
 
-/** The button on the map that opens the sidebar. */
-export function SidebarButton() {
-  return (
-    <button
-      type="button"
-      class="sidebar-button"
-      hidden={sidebarOpen.value}
-      title={t('sidebar')}
-      onClick={openSidebar}
-    >
-      <Icon icon={Menu} size={24} />
-      <span class="visually-hidden">{t('sidebar')}</span>
-    </button>
-  );
-}
-
 /** Opens the panel. It opens at the next start too. */
 export function openSidebar(): void {
   placing.value = undefined;
@@ -282,5 +262,5 @@ export function closeSidebar(): void {
   menuOpen.value = false;
   void saveSetting('sidebarOpen', false);
   // Back to the button that opens it again, once that shows.
-  setTimeout(() => document.querySelector<HTMLElement>('.panel-toggle, .sidebar-button')?.focus());
+  setTimeout(() => document.querySelector<HTMLElement>('.panel-toggle')?.focus());
 }

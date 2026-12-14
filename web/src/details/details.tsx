@@ -1,6 +1,5 @@
-// The open playground's details: a column beside the map on a wide screen and a sheet below
-// it on a phone. The map gives the panel its space and keeps its own content still (see
-// src/map/map-view.tsx).
+// The open playground's details, in the panel on a wide screen (src/sidebar/panel.tsx) and in
+// the sheet on a phone (src/sheet/phone.tsx).
 
 import { signal } from '@preact/signals';
 import { ChevronDown, X } from 'lucide';
@@ -8,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
+import { closeDetails, placing, playgrounds, selected, selectedId } from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
 import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
@@ -37,7 +36,7 @@ export function Details({ failed }: { failed: boolean }) {
 
   if (adding && data) {
     return (
-      <aside class="details panel" aria-label={t('details')} inert={sidebarCovers.value}>
+      <aside class="details panel" aria-label={t('details')}>
         <AddPlayground />
       </aside>
     );
@@ -45,7 +44,7 @@ export function Details({ failed }: { failed: boolean }) {
   if (id === undefined || (failed && !data)) return null;
   const playground = selected.value;
   return (
-    <aside class="details panel" aria-label={t('details')} inert={sidebarCovers.value}>
+    <aside class="details panel" aria-label={t('details')}>
       {!data ? (
         <div class="panel-head">
           <p role="status">{t('loading')}</p>

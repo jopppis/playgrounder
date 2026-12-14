@@ -139,24 +139,17 @@ export const menuOpen = signal(false);
 export const sidebarPage = signal<SidebarPage>('home');
 
 /**
- * Whether the sidebar covers the map and the details, as on a phone. They are then inert, so
- * that Tab and screen readers stay in the sidebar.
- */
-export const sidebarCovers = computed(() => sidebarOpen.value && !wide.value);
-
-/**
- * Moves the map to a playground, which opens, or to a municipality. On a phone, the sidebar
- * closes to show the map.
+ * Moves the map to a playground, which opens, or to a municipality. On a phone, the sheet
+ * closes to show a municipality, as the page or the results that chose it may cover the map.
+ * ☰ brings them back.
  */
 export function goTo(target: MapTarget): void {
-  // A playground's details take the focus as they open, unless it is open already.
-  const opens = 'playground' in target && target.playground !== selectedId.peek();
   placing.value = undefined;
   mapTarget.value = target;
-  if (wide.peek()) return;
+  if (wide.peek() || 'playground' in target) return;
   sidebarOpen.value = false;
-  // The focus mustn't stay in the hidden sidebar. The map shows once it is no longer inert.
-  if (!opens) setTimeout(focusMap);
+  // The focus mustn't stay in the closed sheet.
+  setTimeout(focusMap);
 }
 
 /** Closes the open playground, or stops adding one, and returns the focus to the map. */
@@ -170,9 +163,8 @@ export function focusMap(): void {
   document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus({ preventScroll: true });
 }
 
-/** Starts adding a playground. On a phone, the sidebar closes to show the map. */
+/** Starts adding a playground, whose form the panel shows. */
 export function startAdding(): void {
   selectedId.value = undefined;
   placing.value = 'add';
-  if (!wide.peek()) sidebarOpen.value = false;
 }
