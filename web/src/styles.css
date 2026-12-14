@@ -447,6 +447,7 @@ summary,
    end a chevron that lists the others. Each part shows its own hover. */
 .map-app-button {
   display: flex;
+  box-sizing: border-box;
   min-height: 3rem;
   border: 1px solid var(--control-edge);
   border-radius: 4px;
