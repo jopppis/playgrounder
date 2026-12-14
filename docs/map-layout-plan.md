@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging, its third version after the owner's tries on an iPhone and a desktop, and waits for the owner to pick a variant. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Step 1 is done. Step 2's spike is on staging, its fourth version after the owner's tries on an iPhone and a desktop, and waits for the owner to pick a variant. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -113,6 +113,7 @@ Decided by the owner on 2026-12-14, while trying step 2's spike:
      - In Safari on an iPhone, both variants worked about the same.
      - On a desktop with a touch screen, in a window narrow enough for the phone layout, both worked as on a phone.
      - With a mouse, pointer events didn't move at all, since only a drag moved them. Scroll snap moved late: the clip went only on a touch, so a wheel moved the sheet up behind it, and it showed once scrolling stopped. Since 74b1a12 a wheel or a trackpad moves the pointer events sheet a height at a time, as a mouse wheel moves the scroll snap sheet, and the clip goes as soon as anything scrolls.
+     - Then scroll snap felt smoother, and pointer events quicker. Since d8a59af the pointer events sheet has a layer of its own, a move restyles only the map rather than the whole page, and after a drag the sheet glides on at the finger's speed, in 200 to 450 ms.
    - **Sizes** (decision 10): scroll snap added 1.0 KB of gzipped JS, and pointer events 1.8 KB. The map's padding was 0.1 KB of either.
 
 ### Phase 1: Within today's layout
