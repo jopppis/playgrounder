@@ -15,12 +15,11 @@ test('the list starts from the playground nearest to the map’s centre', async 
   await expect(list.getByRole('button', { name: 'Seuraavat' })).toBeHidden();
 
   // The list has only the playgrounds the filters show. None of the three is visited.
-  await goHome(page);
-  const filters = sidebar(page).getByRole('region', { name: 'Suodattimet' });
+  const filters = await openPage(page, 'Suodattimet');
   await filters.getByText('Vieraillut', { exact: true }).click();
   await openPage(page, 'Lähimmät leikkipaikat');
   await expect(list.getByText('Suodattimet piilottavat kaikki leikkipaikat.')).toBeVisible();
-  await goHome(page);
+  await openPage(page, 'Suodattimet');
   await filters.getByRole('button', { name: 'Poista suodattimet' }).click();
 
   // Choosing a playground opens it, and the list then starts from it.

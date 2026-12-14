@@ -58,7 +58,7 @@ export async function openSidebar(page: Page) {
 
 /**
  * Opens a page of the sidebar, and returns the page. A reload keeps the page that was open, and
- * another page goes back home first.
+ * another page goes back home first. A page without a shortcut opens from Valikko's list.
  */
 export async function openPage(page: Page, title: string) {
   await openSidebar(page);
@@ -66,9 +66,11 @@ export async function openPage(page: Page, title: string) {
   if (await region.isVisible()) return region;
   const back = sidebar(page).getByRole('button', { name: 'Takaisin' });
   if (await back.isVisible()) await back.click();
-  await sidebar(page)
-    .getByRole('button', { name: new RegExp(`^${title}`) })
-    .click();
+  const opener = sidebar(page).getByRole('button', { name: new RegExp(`^${title}`) });
+  const menu = sidebar(page).getByRole('button', { name: 'Valikko' });
+  await expect(opener.or(menu).first()).toBeVisible();
+  if (!(await opener.isVisible())) await menu.click();
+  await opener.click();
   return region;
 }
 

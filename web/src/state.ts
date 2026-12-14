@@ -111,6 +111,13 @@ export type SidebarPage =
   | 'licences'
   | 'about';
 
+/**
+ * Whether the home page lists the pages besides its shortcuts (Valikko). Escape, a click on
+ * the map and closing the sidebar close the list. Opening a page from it leaves it open, so
+ * that Back returns to its row.
+ */
+export const menuOpen = signal(false);
+
 /** The page the sidebar shows. It stays while the sidebar is closed, and a reload keeps it. */
 export const sidebarPage = signal<SidebarPage>('home');
 

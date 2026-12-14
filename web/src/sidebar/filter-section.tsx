@@ -24,22 +24,6 @@ function setSome(patch: Partial<Filters>): void {
 
 const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
 
-/**
- * The main filters on the home page: visits and hide unnamed, and the button that clears all
- * of them. The filters page has these and the rest.
- */
-export function HomeFilters() {
-  return (
-    <section class="filters home-filters" aria-labelledby="filters-title">
-      <h2 id="filters-title">{t('filters')}</h2>
-      {/* The heading says what they are. */}
-      <VisitsFilter legendHidden />
-      <HideUnnamedFilter />
-      <ClearFiltersButton />
-    </section>
-  );
-}
-
 /** Always there, disabled while no filter is on, so that what is around it doesn't move. */
 function ClearFiltersButton() {
   return (
@@ -55,10 +39,10 @@ function ClearFiltersButton() {
   );
 }
 
-function VisitsFilter({ legendHidden = false }: { legendHidden?: boolean }) {
+function VisitsFilter() {
   return (
     <fieldset class="options">
-      <legend class={legendHidden ? 'visually-hidden' : undefined}>{t('filter.visits')}</legend>
+      <legend>{t('filter.visits')}</legend>
       <div class="segmented">
         {VISITED.map((value) => (
           <label key={String(value)} class="segment">
@@ -89,7 +73,7 @@ function HideUnnamedFilter() {
   );
 }
 
-/** All the filters, and how many playgrounds pass them. */
+/** All the filters, and how many playgrounds pass them: the Suodattimet page (board 2). */
 export function FilterSection({ data }: { data: PlaygroundData }) {
   const current = filters.value;
 
@@ -116,38 +100,43 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
 
       <VisitsFilter />
 
-      <label class="field">
-        {t('rating')}
-        <select
-          value={String(current.rating ?? '')}
-          onChange={(event) => {
-            const value = event.currentTarget.value;
-            setSome({ rating: value === 'none' ? value : Number(value) || undefined });
-          }}
-        >
-          <option value="">{t('filter.all')}</option>
-          {RATINGS.map((n) => (
-            <option key={n} value={n}>
-              {t('filter.atLeast')(n)}
-            </option>
-          ))}
-          <option value="none">{t('filter.noRating')}</option>
-        </select>
-      </label>
+      <div class="field-pair">
+        <label class="field">
+          {t('rating')}
+          <select
+            value={String(current.rating ?? '')}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setSome({ rating: value === 'none' ? value : Number(value) || undefined });
+            }}
+          >
+            <option value="">{t('filter.all')}</option>
+            {RATINGS.map((n) => (
+              <option key={n} value={n}>
+                {t('filter.atLeast')(n)}
+              </option>
+            ))}
+            <option value="none">{t('filter.noRating')}</option>
+          </select>
+        </label>
 
-      {supervised && (
-        <fieldset class="options">
-          <legend>{t('filter.has')}</legend>
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={current.supervised === true}
-              onChange={(event) => setSome({ supervised: checked(event) || undefined })}
-            />
-            {t('supervised.yes')}
-          </label>
-        </fieldset>
-      )}
+        <label class="field">
+          {t('filter.source')}
+          <select
+            value={current.source ?? ''}
+            onChange={(event) =>
+              setSome({ source: SOURCES.find((s) => s === event.currentTarget.value) })
+            }
+          >
+            <option value="">{t('filter.allSources')}</option>
+            {SOURCES.map((source) => (
+              <option key={source} value={source}>
+                {t(`filter.source.${source}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <label class="field">
         {t('municipality')}
@@ -170,22 +159,19 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         </select>
       </label>
 
-      <label class="field">
-        {t('filter.source')}
-        <select
-          value={current.source ?? ''}
-          onChange={(event) =>
-            setSome({ source: SOURCES.find((s) => s === event.currentTarget.value) })
-          }
-        >
-          <option value="">{t('filter.allSources')}</option>
-          {SOURCES.map((source) => (
-            <option key={source} value={source}>
-              {t(`filter.source.${source}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {supervised && (
+        <fieldset class="options">
+          <legend>{t('filter.has')}</legend>
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={current.supervised === true}
+              onChange={(event) => setSome({ supervised: checked(event) || undefined })}
+            />
+            {t('supervised.yes')}
+          </label>
+        </fieldset>
+      )}
 
       <HideUnnamedFilter />
     </div>

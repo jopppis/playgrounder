@@ -50,14 +50,13 @@ const fi = {
   stats: 'Tilastot',
   noStats: 'Tilastot kunnittain ja vuosittain näkyvät, kun olet merkinnyt käyntejä.',
   editsCount: (n: number) => (n === 1 ? '1 muutos' : `${formatNumber(n)} muutosta`),
-  // Varmuuskopio 41 päivää sitten
-  backupAge: (days: number) => `Varmuuskopio ${daysAgo(days)}`,
-  noBackupShort: 'Ei varmuuskopiota',
-  // The button that changes the language, in the other language.
+  // The row that changes the language, in the other language.
   otherLanguage: 'In English',
-  // Shown on the sidebar's button while filters hide playgrounds.
-  showing: (shown: number, total: number) =>
-    `Näkyvissä ${formatNumber(shown)} / ${formatNumber(total)}`,
+  // The home page's shortcuts to the pages, and the button that lists the rest.
+  pages: 'Sivut',
+  menu: 'Valikko',
+  // Read after Suodattimet while filters hide playgrounds. The button is filled then.
+  filtersOn: 'käytössä',
   search: 'Hae leikkipaikkaa',
   searchPlaceholder: 'Hae nimellä tai kunnalla',
   clearSearch: 'Tyhjennä haku',
@@ -78,6 +77,8 @@ const fi = {
   visitedTitle: 'Vieraillut leikkipaikat',
   finland: 'Koko Suomi',
   fraction,
+  // The progress on the home page: Vierailtu 7 / 304.
+  visitedFraction: (visited: number, total: number) => `Vierailtu ${fraction(visited, total)}`,
   // Under the progress on the home page, while filters are on.
   onlyFiltered: 'Vain suodattimien mukaiset leikkipaikat.',
   // The statistics page's checkbox, while filters are on.
@@ -90,8 +91,6 @@ const fi = {
   legendSomeVisited: (n: number) => `${countFi(n)}, osa vierailtuja`,
   legendAllVisited: (n: number) => `${countFi(n)}, kaikki vierailtuja`,
   filters: 'Suodattimet',
-  // The page with every filter. The home page has the main ones.
-  allFilters: 'Kaikki suodattimet',
   onMap: (shown: number, total: number) =>
     shown === total
       ? `Kartalla ${countFi(total)}`
@@ -306,10 +305,10 @@ const en: Strings = {
   stats: 'Statistics',
   noStats: 'Statistics by municipality and by year show once you have recorded visits.',
   editsCount: (n) => (n === 1 ? '1 change' : `${formatNumber(n)} changes`),
-  backupAge: (days) => `Backup ${daysAgo(days)}`,
-  noBackupShort: 'No backup',
   otherLanguage: 'Suomeksi',
-  showing: (shown, total) => `Showing ${formatNumber(shown)} of ${formatNumber(total)}`,
+  pages: 'Pages',
+  menu: 'Menu',
+  filtersOn: 'on',
   search: 'Search for a playground',
   searchPlaceholder: 'Search by name or municipality',
   clearSearch: 'Clear search',
@@ -327,6 +326,7 @@ const en: Strings = {
   visitedTitle: 'Visited playgrounds',
   finland: 'All of Finland',
   fraction,
+  visitedFraction: (visited, total) => `Visited ${fraction(visited, total)}`,
   onlyFiltered: 'Only playgrounds that pass the filters.',
   countOnlyFiltered: 'Use the filters',
   legendTitle: 'Map symbols',
@@ -336,7 +336,6 @@ const en: Strings = {
   legendSomeVisited: (n) => `${countEn(n)}, some visited`,
   legendAllVisited: (n) => `${countEn(n)}, all visited`,
   filters: 'Filters',
-  allFilters: 'All filters',
   onMap: (shown, total) =>
     shown === total
       ? `${countEn(total)} on the map`

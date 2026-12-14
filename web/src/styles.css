@@ -18,8 +18,8 @@
   --focus: #0f2a4d;
   /* A gap of the page's colour, so the ring also shows on blue and yellow. */
   --focus-ring: 0 0 0 2px Canvas, 0 0 0 4px var(--focus);
-  /* Blue: the panels' bars, primary buttons and chosen segments, and the clusters and visited
-     playgrounds on the map. White on it is 5.3:1. */
+  /* Blue: primary buttons, chosen segments and the icons of the shortcuts and rows, and the
+     clusters and visited playgrounds on the map. White on it is 5.3:1. */
   --brand: #1468d7;
   --on-brand: #ffffff;
   /* The button that confirms losing something, such as a visit or the user's data. White text
@@ -393,7 +393,8 @@ summary,
   font-weight: 600;
 }
 
-/* The bar at the top of a panel: its title and buttons. It stays while the panel scrolls. */
+/* The top of a panel: its title and buttons, or on the sidebar's home page the search. It
+   stays while the panel scrolls. */
 .panel-head {
   position: sticky;
   top: 0;
@@ -406,8 +407,13 @@ summary,
   box-sizing: border-box;
   margin: 0 calc(-1 * var(--pad-x)) 1rem;
   padding: 0.375rem 0.375rem 0.375rem var(--pad-x);
-  background: var(--brand);
-  color: var(--on-brand);
+  background: Canvas;
+}
+
+/* On home, the search field fills the row beside Sulje. */
+.panel-head search {
+  flex: 1;
+  min-width: 0;
 }
 
 /* The heading takes the focus only so that keyboard and screen reader users start there. It
@@ -448,12 +454,6 @@ summary,
 /* In a row of their own, the buttons stay at the right. */
 .panel-head :is(h1, h2, p) + :is(.panel-buttons, .icon-button) {
   margin-left: auto;
-}
-
-/* The bar's buttons fill it to its edges, so their focus ring is inside them. */
-.panel-head button:focus-visible {
-  outline: 2px solid var(--on-brand);
-  outline-offset: -3px;
 }
 
 /* On a phone the sidebar covers the map, and the details panel is a sheet below it. */
@@ -1037,9 +1037,68 @@ summary,
   height: 0.75rem;
 }
 
-/* The home page's list of the other pages, one row each, between rules. */
+/* The home page's progress in the municipality at the map's centre: its name, the numbers and
+   a bar. */
+.home-progress .progress-place {
+  font-weight: 600;
+}
+
+.home-progress .hint {
+  margin: 0.5rem 0 0;
+}
+
+/* The home page's shortcuts: an icon over a short name, in a row across the sidebar. */
+.panel .shortcuts ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  margin: 1rem calc(-0.5 * var(--pad-x)) 0;
+}
+
+.shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.5rem 0.125rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  /* A long word breaks with large text on a narrow phone. */
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.shortcut svg {
+  flex: none;
+  color: var(--brand);
+}
+
+.shortcut:hover {
+  background: var(--hover);
+}
+
+/* Suodattimet while filters are on: filled, as a pressed button. */
+.shortcut.on {
+  background: var(--notice);
+}
+
+@media (forced-colors: active) {
+  .shortcut.on {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Valikko's list of the other pages, one row each, between rules. */
 .panel .nav {
-  margin: 1.5rem calc(-1 * var(--pad-x)) 0;
+  margin: 1rem calc(-1 * var(--pad-x)) 0;
   border-top: 1px solid var(--rule);
 }
 
@@ -1231,13 +1290,12 @@ summary,
   gap: 1rem;
 }
 
-/* On the home page, under their heading. */
-.home-filters {
-  gap: 0.5rem;
-}
-
-.home-filters .segmented {
-  margin-top: 0;
+/* Two short fields side by side: Oma arvio and Lähde. */
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-self: stretch;
 }
 
 .filter-count {
@@ -1392,13 +1450,8 @@ summary,
   color: var(--muted);
 }
 
-/* The bar's buttons, on its blue. */
 .panel-head .icon-button {
   margin: 0;
-}
-
-.panel-head .icon-button:hover {
-  background: color-mix(in srgb, var(--on-brand) 12%, transparent);
 }
 
 .edit-list p.result {

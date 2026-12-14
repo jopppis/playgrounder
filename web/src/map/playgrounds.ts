@@ -16,6 +16,7 @@ import type {
 } from 'maplibre-gl';
 import type { Playground } from '../data';
 import {
+  menuOpen,
   placing,
   playgrounds,
   playgroundsById,
@@ -247,6 +248,8 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
   });
 
   const onClick = (event: MapMouseEvent) => {
+    // A click on the map closes the home page's list of pages.
+    menuOpen.value = false;
     // While placing a playground, a tap brings that spot under the pin.
     if (placing.peek()) {
       map.easeTo({ center: event.lngLat });

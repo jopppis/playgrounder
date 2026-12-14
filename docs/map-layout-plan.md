@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Steps 1 to 4 are done, and the sheet uses CSS scroll snap. Step 5 is on staging. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Steps 1 to 5 are done, and the sheet uses CSS scroll snap. Step 6 is on staging. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -46,14 +46,17 @@ Decided by the owner on 2026-12-14, while trying step 4:
 
 12. **No directions.** The map app button opens the playground's point, or for Google Maps the search for its name, with the links 0.x had. Its label names the app, as the old links did, and it is drawn as one of the app's ordinary buttons, 40 px tall like the visit button, with the chevron at its end. The chevron is still a button of its own inside it.
 
+Decided by the owner on 2026-12-14, before step 6:
+
+13. **What the home rows showed**, as the plan proposed. Today's rows say how many playgrounds the filters leave, how many changes wait, and when the last backup was, and the shortcuts have no room for them.
+    - Suodattimet is drawn pressed while filters are on, and the progress line says it counts only the filtered playgrounds, as today.
+    - Muutoksesi karttaan keeps its count in the Valikko list.
+    - The backup's age is on the Omat tiedot page, which already says it. The backup reminder still shows on home when one is due.
+
 ## Open decisions
 
-1. **What the home rows showed.** Today's rows say how many playgrounds the filters leave, how many changes wait, and when the last backup was. The shortcuts have no room for them. Proposed:
-   - Suodattimet is drawn pressed while filters are on, and the progress line says it counts only the filtered playgrounds, as today.
-   - Muutoksesi karttaan keeps its count in the Valikko list.
-   - The backup's age moves to the Omat tiedot page. The backup reminder still shows on home when one is due.
-2. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.
-3. **Zoom buttons on phones.** They stay, as MapLibre's own controls, by the owner's earlier decision (AGENTS.md). People pinch to zoom on a phone, so they could go there.
+1. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.
+2. **Zoom buttons on phones.** They stay, as MapLibre's own controls, by the owner's earlier decision (AGENTS.md). People pinch to zoom on a phone, so they could go there.
 
 ## How it ships
 
@@ -165,7 +168,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when the base map changes from the menu by mouse, keyboard and touch, and the choice is kept as today.
 
-   **On staging 2026-12-14**, waiting for the owner's tries.
+   **Done 2026-12-14**, when the owner moved on to step 6.
    - The button is 36 px (`--control-size`), as big as the menu button and MapLibre's buttons beside it, rather than 44 px.
    - The thumbnails show the same block in Kallio, Helsinki. The map's are two images of our own map, light and dark, imported in `web/src/map/` rather than put in `web/public/`, so that the service worker caches them with the build. The aerial one is Esri's own tile of the block, loaded as the menu opens, since Esri's terms don't let us store copies of its imagery.
    - A pointer's choice closes the menu. The arrow keys choose and leave it open, and Escape closes it, back to the button. An e2e test tries both and that the choice stays after a reload.
@@ -178,10 +181,17 @@ These parts look the same in both layouts, so they come first, and the layout st
    - The visits filter, "Piilota nimettömät" and "Poista suodattimet" leave home. They are on the Suodattimet page, which takes board 2's layout.
    - The blue bar goes. The X stays, and the language button becomes the In English row.
    - The install hint and the backup reminder stay at the top of home.
-   - Open decision 1 settled as the owner chooses.
+   - What the home rows showed, as decision 13 settles.
    - The e2e specs and `openPage` follow the new home.
 
    Done when every page opens from the shortcuts or the Valikko list and returns home, on staging, on a phone and a desktop.
+
+   **On staging 2026-12-14**, waiting for the owner's tries.
+   - The blue bar went from every panel, the playground's too, rather than only from the sidebar's home: boards 2 and 4 have none either. On home the search field takes the top row, beside Sulje, and the app's name is a heading for screen readers only.
+   - Suodattimet's name says "käytössä" while it is filled, for screen readers.
+   - The Valikko list stays open while a page opened from it shows, so that Back returns to its row. Escape, a click on the map and closing the sidebar close it, and Escape returns the focus to Valikko.
+   - The Suodattimet page takes the place of Kaikki suodattimet, in board 2's order: visits, Oma arvio and Lähde side by side, Kunta, Leikkipaikalla on, and Piilota nimettömät.
+   - The e2e helper `openPage` opens Valikko for a page without a shortcut. New tests cover the filled Suodattimet and the Valikko list.
 
 ### Phase 3: The new layout
 

@@ -4,22 +4,22 @@
 // playground is open. On a phone it covers the map, and choosing a playground in it shows the
 // map again. A button on the map opens it.
 //
-// The home page has the search, the user's progress, the main filters and a list of the other
-// pages: the playgrounds nearest to the map's centre, all filters, statistics, the user's
-// changes to the map, their data and the page about the app. The about page links to the legend
-// of the map's symbols and to the sources and licences. A page opens in the sidebar, and the back
-// button or Escape returns to where it was opened.
+// The home page has the search, the user's progress in the municipality at the map's centre,
+// and shortcuts to the filters, the statistics and the user's data. A fourth, Valikko, lists the
+// other pages: the playgrounds nearest to the map's centre, the user's changes to the map, the
+// page about the app and the other language. The about page links to the legend of the map's
+// symbols and to the sources and licences. A page opens in the sidebar, and the back button or
+// Escape returns to where it was opened.
 
-import { ArrowLeft, Menu, Search, X } from 'lucide';
+import { ArrowLeft, Languages, Menu, Search, X } from 'lucide';
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { type Lang, lang, t } from '../i18n';
 import { Icon } from '../icon';
 import {
   edits,
-  filters,
-  lastBackupAt,
   masterById,
+  menuOpen,
   placing,
   playgrounds,
   type SidebarPage,
@@ -28,23 +28,20 @@ import {
   sidebarOpen,
   sidebarPage,
   visitedIds,
-  visits,
   wide,
 } from '../state';
-import { daysSince } from '../store/backup';
 import { pendingEdits } from '../store/edits';
 import { saveSetting } from '../store/local';
 import { About } from './about';
 import { EditsSection } from './edits-section';
-import { FilterSection, HomeFilters } from './filter-section';
-import { isFiltered } from './filters';
+import { FilterSection } from './filter-section';
 import { InstallReminder } from './install-hint';
 import { Legend } from './legend';
 import { Licences } from './licences';
 import { BackupReminder, MyDataSection } from './my-data';
-import { goHome } from './navigation';
+import { closeMenu, goHome, takeMenuFocus } from './navigation';
 import { NearestSection } from './nearest-section';
-import { NavRow, PAGES } from './pages';
+import { NavRow, PAGES, Shortcuts } from './pages';
 import { chooseResult, firstResult, query, SearchResults } from './search-results';
 import {
   FinlandSection,
@@ -81,13 +78,14 @@ export function Sidebar({ failed }: { failed: boolean }) {
     wasPage.current = page;
   }, [open, page]);
 
-  // Escape clears the search, goes back home from a page, or closes the sidebar from home. In
-  // a dialog, it closes only the dialog.
+  // Escape clears the search, goes back home from a page, closes the list of pages, or closes
+  // the sidebar from home. In a dialog, it closes only the dialog.
   const onKeyDown = (event: TargetedKeyboardEvent<HTMLElement>) => {
     const inDialog = event.target instanceof Element && event.target.closest('dialog');
     if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
     if (page === 'home' && query.value) query.value = '';
     else if (page !== 'home') goHome();
+    else if (menuOpen.value) closeMenu();
     else closeSidebar();
     event.preventDefault();
   };
@@ -112,23 +110,25 @@ export function Sidebar({ failed }: { failed: boolean }) {
             <Icon icon={ArrowLeft} size={22} />
           </button>
         )}
-        <h1 id="sidebar-title" ref={heading} tabIndex={-1}>
+        {/* On home, the app's name is for screen readers, and the search takes its place. */}
+        <h1
+          id="sidebar-title"
+          ref={heading}
+          tabIndex={-1}
+          class={page === 'home' ? 'visually-hidden' : undefined}
+        >
           {page === 'home' ? 'Leikkipuistokartta' : PAGES[page].title()}
         </h1>
-        {/* Together, so that where they don't fit beside the title, they go below it as one. */}
-        <div class="panel-buttons">
-          {/* On home only: a long page title needs the room. */}
-          {page === 'home' && <LanguageButton />}
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t('close')}
-            title={t('close')}
-            onClick={closeSidebar}
-          >
-            <Icon icon={X} size={22} />
-          </button>
-        </div>
+        {page === 'home' && <SearchField />}
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={t('close')}
+          title={t('close')}
+          onClick={closeSidebar}
+        >
+          <Icon icon={X} size={22} />
+        </button>
       </div>
       {page === 'home' ? (
         <Home failed={failed} />
@@ -143,33 +143,37 @@ export function Sidebar({ failed }: { failed: boolean }) {
 
 function Home({ failed }: { failed: boolean }) {
   const data = playgrounds.value;
-  if (data && query.value.trim()) {
-    return (
-      <>
-        <SearchField />
-        <SearchResults data={data} />
-      </>
-    );
-  }
+  if (data && query.value.trim()) return <SearchResults data={data} />;
   return (
     <>
-      <SearchField />
       <InstallReminder />
       <BackupReminder />
       {data ? <VisitedSection data={data} /> : !failed && <p role="status">{t('loading')}</p>}
-      {data && <HomeFilters />}
-      <nav class="nav" aria-label={t('sidebar')}>
-        <ul>
-          {/* Only the user's data shows when the playgrounds failed to load. */}
-          {data && <NavRow page="nearest" />}
-          {data && <NavRow page="filters" value={filtersValue()} />}
-          {data && <NavRow page="stats" />}
-          {data && <NavRow page="edits" value={editsValue()} />}
-          <NavRow page="data" value={dataValue()} />
-          <NavRow page="about" />
-        </ul>
-      </nav>
+      {/* Only the user's data shows when the playgrounds failed to load. */}
+      <Shortcuts loaded={data !== undefined} />
+      {menuOpen.value && <MenuList loaded={data !== undefined} />}
     </>
+  );
+}
+
+/**
+ * Valikko's list: the pages without a shortcut, and the other language. Opened from Valikko,
+ * whose button then leaves the row, the focus goes to its first row.
+ */
+function MenuList({ loaded }: { loaded: boolean }) {
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (takeMenuFocus()) list.current?.querySelector<HTMLElement>('button')?.focus();
+  }, []);
+  return (
+    <nav class="nav" aria-label={t('menu')}>
+      <ul ref={list}>
+        {loaded && <NavRow page="nearest" />}
+        {loaded && <NavRow page="edits" value={editsValue()} />}
+        <NavRow page="about" />
+        <LanguageRow />
+      </ul>
+    </nav>
   );
 }
 
@@ -199,40 +203,32 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
   );
 }
 
-/** How many playgrounds show, while filters hide some. */
-function filtersValue(): string | undefined {
-  const total = playgrounds.value?.features.length ?? 0;
-  return isFiltered(filters.value) ? t('showing')(shown.value.length, total) : undefined;
-}
-
 /** How many changes wait to be sent. */
 function editsValue(): string | undefined {
   const pending = pendingEdits(edits.value.values(), masterById.value).length;
   return pending > 0 ? t('editsCount')(pending) : undefined;
 }
 
-/** When the last backup was, once there is something to back up. */
-function dataValue(): string | undefined {
-  const last = lastBackupAt.value;
-  if (last !== undefined) return t('backupAge')(daysSince(last, new Date()));
-  return visits.value.size > 0 || edits.value.size > 0 ? t('noBackupShort') : undefined;
-}
-
-/** Changes the language to the other one, and names it in that language. */
-function LanguageButton() {
+/** Changes the language to the other one: a row in the list of pages, in that language. */
+function LanguageRow() {
   const other: Lang = lang.value === 'fi' ? 'en' : 'fi';
   return (
-    <button
-      type="button"
-      class="link-button language"
-      lang={other}
-      onClick={() => {
-        lang.value = other;
-        void saveSetting('language', other);
-      }}
-    >
-      {t('otherLanguage')}
-    </button>
+    <li>
+      <button
+        type="button"
+        class="nav-row"
+        lang={other}
+        onClick={() => {
+          lang.value = other;
+          void saveSetting('language', other);
+        }}
+      >
+        <Icon icon={Languages} size={22} />
+        <span class="nav-text">
+          <span class="nav-title">{t('otherLanguage')}</span>
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -311,6 +307,7 @@ function rememberOpen(open: boolean) {
 
 function closeSidebar() {
   sidebarOpen.value = false;
+  menuOpen.value = false;
   rememberOpen(false);
   // Back to the button that opens it again, once that shows.
   setTimeout(() => document.querySelector<HTMLElement>('.sidebar-button')?.focus());

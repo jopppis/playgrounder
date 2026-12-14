@@ -10,7 +10,14 @@
 
 import { effect } from '@preact/signals';
 import { formatHash } from '../hash';
-import { mapView, type SidebarPage, selectedId, sidebarOpen, sidebarPage } from '../state';
+import {
+  mapView,
+  menuOpen,
+  type SidebarPage,
+  selectedId,
+  sidebarOpen,
+  sidebarPage,
+} from '../state';
 
 /** What an entry records. */
 interface Entry {
@@ -39,6 +46,28 @@ export function restoreSidebar(): boolean {
   sidebarOpen.value = open;
   sidebarPage.value = page ?? 'home';
   return true;
+}
+
+/** Set as Valikko opens the list of pages, so that the focus moves to its first row. */
+let focusMenu = false;
+
+/** Opens the home page's list of pages, from Valikko. */
+export function openMenu(): void {
+  focusMenu = true;
+  menuOpen.value = true;
+}
+
+/** Whether the list just opened from Valikko, and its first row should take the focus. */
+export function takeMenuFocus(): boolean {
+  const take = focusMenu;
+  focusMenu = false;
+  return take;
+}
+
+/** Closes the list, and the focus goes back to Valikko, once that shows again. */
+export function closeMenu(): void {
+  menuOpen.value = false;
+  setTimeout(() => document.querySelector<HTMLElement>('[data-menu]')?.focus());
 }
 
 /** Opens a page, in a history entry of its own. */
