@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Steps 1 to 5 are done, and the sheet uses CSS scroll snap. Step 6 is on staging. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Steps 1 to 5 are done, and the sheet uses CSS scroll snap. Steps 6 to 9 are on staging, waiting for the owner's tries. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -242,6 +242,8 @@ These parts look the same in both layouts, so they come first, and the layout st
    - Update the comments at the top of `app.tsx`, `sidebar/sidebar.tsx` and `details/details.tsx`, and `docs/screenshot.webp` with the README's screenshot.
 
    Done when `npm run verify` passes, the size check included, and a search for the old class names finds nothing.
+
+   **Built 2026-12-14.** `npm run verify` passes, at 41.3 KB of the 50 KB budget, and nothing names `.map-top`, `.map-corner`, `.sidebar-button`, `sidebarCovers` or `keepContentOnResize`. The old layout's styles for `.sidebar` and `.details` went, and the two class names stay on the panel's content, the sidebar and a playground's details. No string went unused. The README's screenshot is from staging, with the new panel.
 
 ### Phase 4: Go live
 

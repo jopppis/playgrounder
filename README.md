@@ -2,7 +2,7 @@
 
 Leikkipuistokartta: a map of playgrounds in Finland, where you can mark the ones you have visited.
 
-![The map of Helsinki, with playgrounds marked in yellow and visited ones in blue with a check mark. Beside it, a visited playground's rating, visit dates and note](docs/screenshot.webp)
+![The map of Helsinki, with playgrounds marked in yellow and visited ones in blue with a check mark. In the panel at its left, below the search field, a visited playground's rating, visit dates and note](docs/screenshot.webp)
 
 The application is available at https://leikkipuistokartta.fi.
 
