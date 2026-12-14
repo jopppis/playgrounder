@@ -1,10 +1,10 @@
-import { details, expect, goHome, openPage, sidebar, test } from './fixtures.ts';
+import { details, expect, goHome, markVisited, openPage, sidebar, test } from './fixtures.ts';
 
 test('the progress counts the playgrounds on the map, and the statistics can', async ({ page }) => {
   // Siltalanpuisto, in Helsinki, is visited.
   await page.goto('/#p=3');
   const panel = details(page);
-  await panel.getByRole('checkbox', { name: 'Vierailtu' }).check();
+  await markVisited(panel);
   await panel.getByRole('button', { name: 'Sulje' }).click();
 
   // Showing only unvisited playgrounds leaves two of the three on the map.

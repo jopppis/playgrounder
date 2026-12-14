@@ -1,17 +1,26 @@
-import { details, expect, openPage, storedSetting, storedVisit, test } from './fixtures.ts';
+import {
+  details,
+  expect,
+  markVisited,
+  openPage,
+  storedSetting,
+  storedVisit,
+  test,
+  visitedButton,
+} from './fixtures.ts';
 
 test('ratings are saved', async ({ page }) => {
   await page.goto('/#p=3');
   const panel = details(page);
   await expect(panel.getByRole('heading', { name: 'Leikkipaikka Siltalanpuisto' })).toBeVisible();
 
-  await panel.getByRole('checkbox', { name: 'Vierailtu' }).check();
+  await markVisited(panel);
   await panel.getByRole('radio', { name: '4 tähteä' }).check();
   await expect.poll(() => storedVisit(page, 3)).toMatchObject({ rating: 4 });
 
   await page.reload();
   await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
-  await expect(panel.getByRole('checkbox', { name: 'Vierailtu' })).toBeChecked();
+  await expect(visitedButton(panel)).toBeVisible();
 
   await panel.getByRole('button', { name: 'Sulje' }).click();
 

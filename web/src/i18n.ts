@@ -164,6 +164,7 @@ const fi = {
   'source.manual': 'Lähde: käyttäjän lisäämä',
 
   visited: 'Vierailtu',
+  markVisited: 'Merkitse käydyksi',
   rating: 'Oma arvio',
   stars: starsFi,
   removeRating: 'Poista arvio',
@@ -398,6 +399,7 @@ const en: Strings = {
   'source.manual': 'Source: added by a user',
 
   visited: 'Visited',
+  markVisited: 'Mark as visited',
   rating: 'Your rating',
   stars: starsEn,
   removeRating: 'Remove rating',

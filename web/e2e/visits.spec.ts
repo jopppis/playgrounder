@@ -1,21 +1,53 @@
-import { details, expect, storedVisit, test, today } from './fixtures.ts';
+import {
+  details,
+  expect,
+  markVisited,
+  storedVisit,
+  test,
+  today,
+  visitedButton,
+} from './fixtures.ts';
 
 test('visits are saved', async ({ page }) => {
   await page.goto('/#p=2');
   const panel = details(page);
   await expect(panel.getByRole('heading', { name: 'Leikkipuisto Soihtu' })).toBeVisible();
-  const visited = panel.getByRole('checkbox', { name: 'Vierailtu' });
-  await expect(visited).not.toBeChecked();
 
-  await visited.check();
+  await markVisited(panel);
   const dates = panel.getByRole('region', { name: 'Käyntipäivät' }).getByRole('listitem');
   await expect(dates).toHaveText([formatFinnish(today())]);
   await expect.poll(() => storedVisit(page, 2)).toMatchObject({ dates: [today()] });
 
   await page.reload();
   await expect(panel.getByRole('heading', { name: 'Leikkipuisto Soihtu' })).toBeVisible();
-  await expect(visited).toBeChecked();
+  await expect(visitedButton(panel)).toBeVisible();
   await expect(dates).toHaveText([formatFinnish(today())]);
+});
+
+test('unmarking a visit asks first when it would lose a rating', async ({ page }) => {
+  await page.goto('/#p=2');
+  const panel = details(page);
+  await markVisited(panel);
+
+  // Only today's visit: it goes at once, by keyboard too.
+  await visitedButton(panel).press('Enter');
+  const mark = panel.getByRole('button', { name: 'Merkitse käydyksi', pressed: false });
+  await expect(mark).toBeVisible();
+  await expect.poll(() => storedVisit(page, 2)).toMatchObject({ deleted: true });
+
+  await markVisited(panel);
+  await panel.getByRole('radio', { name: '4 tähteä' }).check();
+  const confirm = page.getByRole('dialog', { name: 'Poistetaanko vierailu?' });
+
+  await visitedButton(panel).click();
+  await confirm.getByRole('button', { name: 'Peruuta' }).click();
+  await expect(visitedButton(panel)).toBeVisible();
+  await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
+
+  await visitedButton(panel).click();
+  await confirm.getByRole('button', { name: 'Poista' }).click();
+  await expect(mark).toBeVisible();
+  await expect.poll(() => storedVisit(page, 2)).toMatchObject({ deleted: true });
 });
 
 /** 2026-06-03 as 3.6.2026. */

@@ -1,7 +1,7 @@
 // What every end-to-end test shares: a small playground file instead of staging's data, no
 // base map, so tests need no network, and a check that the page logged no errors.
 
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 export { expect };
 
@@ -70,6 +70,17 @@ export async function openPage(page: Page, title: string) {
     .getByRole('button', { name: new RegExp(`^${title}`) })
     .click();
   return region;
+}
+
+/** The visit button of a playground's details, once its playground is visited. */
+export function visitedButton(panel: Locator) {
+  return panel.getByRole('button', { name: 'Vierailtu', pressed: true });
+}
+
+/** Marks the open playground visited, from its details. */
+export async function markVisited(panel: Locator) {
+  await panel.getByRole('button', { name: 'Merkitse käydyksi', pressed: false }).click();
+  await expect(visitedButton(panel)).toBeVisible();
 }
 
 /** Returns the sidebar to its home page. */

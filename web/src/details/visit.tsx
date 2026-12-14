@@ -1,7 +1,7 @@
 // The user's own record of a playground: whether they have been there, on which days, their
 // rating and a note.
 
-import { CalendarPlus, Star, X } from 'lucide';
+import { CalendarPlus, Check, Star, X } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatDate, t } from '../i18n';
@@ -27,13 +27,11 @@ export function VisitSection({ playgroundId }: { playgroundId: number }) {
   const confirm = useRef<HTMLDialogElement>(null);
   const loss = removalLoss(visit, today());
 
-  const onVisitedChange = (event: TargetedEvent<HTMLInputElement>) => {
-    const box = event.currentTarget;
-    if (box.checked) {
+  const onVisitedClick = () => {
+    if (!visited) {
       void recordVisit(playgroundId);
     } else if (loss && confirm.current) {
       // It stays visited unless the user confirms.
-      box.checked = true;
       confirm.current.returnValue = '';
       confirm.current.showModal();
     } else {
@@ -43,10 +41,17 @@ export function VisitSection({ playgroundId }: { playgroundId: number }) {
 
   return (
     <section class="visit">
-      <label class="visited">
-        <input type="checkbox" checked={visited} onChange={onVisitedChange} />
-        {t('visited')}
-      </label>
+      {/* Unvisited, a filled button that marks the visit. Visited, an outlined one with a
+          filled disc, pressed, that unmarks it: the two differ by fill and shape. */}
+      <button
+        type="button"
+        class={visited ? 'button visited' : 'button primary visited'}
+        aria-pressed={visited}
+        onClick={onVisitedClick}
+      >
+        {visited ? <VisitedMark /> : <Icon icon={Check} size={20} />}
+        {visited ? t('visited') : t('markVisited')}
+      </button>
       {visited && visit && (
         <>
           <Rating playgroundId={playgroundId} rating={visit.rating} />
@@ -77,6 +82,23 @@ export function VisitSection({ playgroundId }: { playgroundId: number }) {
         </form>
       </dialog>
     </section>
+  );
+}
+
+/** A check in a filled disc. */
+function VisitedMark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" class="visited-disc" />
+      <path
+        d="M17 8 10.1 14.9 7 11.8"
+        fill="none"
+        stroke="#ffffff"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -130,7 +152,7 @@ function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: stri
         {[...dates].reverse().map((day) => (
           <li key={day}>
             {formatDate(day)}
-            {/* The last day goes with the visit, through the checkbox. */}
+            {/* The last day goes with the visit, through the visit button. */}
             {dates.length > 1 && (
               <button
                 type="button"

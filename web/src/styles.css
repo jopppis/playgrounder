@@ -25,6 +25,9 @@
   /* The button that confirms losing something, such as a visit or the user's data. White text
      on it is 4.9:1. */
   --danger: #d03a2f;
+  /* Green: the edge and disc of the visit button once a playground is visited. White on it is
+     5.0:1. */
+  --visited: #17823b;
   /* Behind a notice that the user's data is at risk: the blue, faint. */
   --notice: color-mix(in srgb, var(--brand) 15%, Canvas);
   /* The map's buttons: MapLibre's are 29 px, which is small to tap. */
@@ -521,17 +524,19 @@ summary,
   gap: 1.25rem;
 }
 
-.visited {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
+.button.visited {
+  align-self: stretch;
+  justify-content: center;
+  min-height: 3rem;
   font-weight: 600;
-  cursor: pointer;
 }
 
-.visited input {
-  width: 1.375rem;
-  height: 1.375rem;
+.button.visited[aria-pressed="true"] {
+  border: 2px solid var(--visited);
+}
+
+.visited-disc {
+  fill: var(--visited);
 }
 
 .rating {
@@ -1136,7 +1141,7 @@ summary,
 /* Checkboxes and radio buttons drawn by the app: accent-color can't give the yellow box its ink
    edge. A checked box is yellow with an ink check, and a chosen radio button a yellow circle
    with an ink dot, the same in both themes. */
-:is(.visited, .check) input {
+.check input {
   flex: none;
   box-sizing: border-box;
   margin: 0;
@@ -1147,7 +1152,7 @@ summary,
   cursor: pointer;
 }
 
-:is(.visited, .check) input:checked {
+.check input:checked {
   border-color: var(--accent-edge);
   background:
     var(--accent)
@@ -1166,13 +1171,13 @@ summary,
     center / 100% no-repeat;
 }
 
-:is(.visited, .check) input:focus-visible {
+.check input:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
 @media (forced-colors: active) {
-  :is(.visited, .check) input {
+  .check input {
     appearance: auto;
   }
 }
