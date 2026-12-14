@@ -740,9 +740,11 @@ summary,
   background: var(--hover);
 }
 
+/* 40 px, as tall as the segments of the visit filter. */
 .button,
 .add-visit input {
-  min-height: 2.25rem;
+  box-sizing: border-box;
+  min-height: 2.5rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--control-edge);
   border-radius: 4px;
