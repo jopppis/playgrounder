@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Steps 1 and 2 are done: the sheet uses CSS scroll snap. Step 3 is on staging. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Steps 1 to 3 are done, and the sheet uses CSS scroll snap. Step 4 is on staging. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -130,7 +130,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when marking and unmarking work by mouse, keyboard and screen reader on staging.
 
-   **On staging 2026-12-14**, waiting for the owner's tries. The button is 48 px tall and as wide as the panel. Visited, its edge and disc are a new green, `--visited` (#17823b, 5.0:1 under white). A new e2e test unmarks a visit by keyboard, and cancels and confirms the question that a rating brings.
+   **Done 2026-12-14**, when the owner moved on to step 4. The button is 48 px tall and as wide as the panel. Visited, its edge and disc are a new green, `--visited` (#17823b, 5.0:1 under white). A new e2e test unmarks a visit by keyboard, and cancels and confirms the question that a rating brings.
 
 4. **The Reittiohjeet split button** (boards 15 to 17, decision 7).
    - `web/src/details/map-links.ts` gives each device its list of apps, each with its link:
@@ -149,6 +149,14 @@ These parts look the same in both layouts, so they come first, and the layout st
    - Tests: `map-links.test.ts` for each device. An e2e spec chooses an app, reloads, and finds the button naming it.
 
    Done when on staging the menu works on each device type, and each link opens the right app.
+
+   **On staging 2026-12-14**, waiting for the owner's tries.
+   - The links, from their makers' documentation that day:
+     - Apple Kartat: `maps.apple.com/directions?destination=lat,lon`, Apple's unified Maps URLs. Apple documents them for iOS 18.4, macOS 15.4 and later, and says nothing of older versions. An older iPhone needs trying.
+     - Google Maps: the search for a named playground, as before, and `/maps/dir/?api=1&destination=lat,lon` for an unnamed one.
+     - OpenStreetMap: `/directions?to=lat,lon`, which openstreetmap.org's own directions code reads. Its wiki doesn't document it.
+   - `mapApps` in `web/src/details/map-links.ts` lists each device's apps, its own first, and `chosenMapApp` falls back to that one. Android starts with Google Maps, and its geo: link is the second choice.
+   - The list is a popover, in the top layer, placed beside the button as it opens, since the panel's scrolling would cut it off. It closes when anything else scrolls.
 
 5. **The layers button** (board 7).
    - `web/src/map/base-switcher.tsx` becomes a 44 px button with Lucide's layers icon, opening a menu of the two base maps as radio buttons with thumbnails.

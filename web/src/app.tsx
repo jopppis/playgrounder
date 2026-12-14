@@ -14,7 +14,17 @@ import { dropEmptyMunicipality, readFilters } from './sidebar/filters';
 import { installHintHidden } from './sidebar/install-hint';
 import { restoreSidebar, trackSidebar } from './sidebar/navigation';
 import { Sidebar, SidebarButton } from './sidebar/sidebar';
-import { base, edits, filters, master, placing, sidebarCovers, sidebarOpen, wide } from './state';
+import {
+  base,
+  edits,
+  filters,
+  mapApp,
+  master,
+  placing,
+  sidebarCovers,
+  sidebarOpen,
+  wide,
+} from './state';
 import type { Settings } from './store/db';
 import { dropSettledEdits, loadLocal, storage } from './store/local';
 
@@ -35,6 +45,7 @@ export function App() {
     ]).then((saved) => {
       if (isLang(saved.language)) lang.value = saved.language;
       if (saved.installHintHidden === true) installHintHidden.value = true;
+      mapApp.value = saved.mapApp;
       // A reload keeps the sidebar as it was. A fresh start opens it only beside the map, and
       // only where the user left it open.
       if (!restoreSidebar() && saved.sidebarOpen === true && wide.peek()) sidebarOpen.value = true;

@@ -2,7 +2,7 @@
 // rating and a note.
 
 import { CalendarPlus, Check, Star, X } from 'lucide';
-import type { TargetedEvent } from 'preact';
+import type { ComponentChildren, TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatDate, t } from '../i18n';
 import { Icon } from '../icon';
@@ -21,7 +21,14 @@ import { isVisited, NOTE_MAX_LENGTH, removalLoss, today } from '../store/visits'
 const NOTE_SAVE_MS = 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export function VisitSection({ playgroundId }: { playgroundId: number }) {
+/** The user's record of a playground. `children` go below the visit button, such as directions. */
+export function VisitSection({
+  playgroundId,
+  children,
+}: {
+  playgroundId: number;
+  children?: ComponentChildren;
+}) {
   const visit = visits.value.get(playgroundId);
   const visited = isVisited(visit);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -43,15 +50,18 @@ export function VisitSection({ playgroundId }: { playgroundId: number }) {
     <section class="visit">
       {/* Unvisited, a filled button that marks the visit. Visited, an outlined one with a
           filled disc, pressed, that unmarks it: the two differ by fill and shape. */}
-      <button
-        type="button"
-        class={visited ? 'button visited' : 'button primary visited'}
-        aria-pressed={visited}
-        onClick={onVisitedClick}
-      >
-        {visited ? <VisitedMark /> : <Icon icon={Check} size={20} />}
-        {visited ? t('visited') : t('markVisited')}
-      </button>
+      <div class="visit-actions">
+        <button
+          type="button"
+          class={visited ? 'button visited' : 'button primary visited'}
+          aria-pressed={visited}
+          onClick={onVisitedClick}
+        >
+          {visited ? <VisitedMark /> : <Icon icon={Check} size={20} />}
+          {visited ? t('visited') : t('markVisited')}
+        </button>
+        {children}
+      </div>
       {visited && visit && (
         <>
           <Rating playgroundId={playgroundId} rating={visit.rating} />

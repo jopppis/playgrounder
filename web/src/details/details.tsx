@@ -2,7 +2,7 @@
 // it on a phone. The map gives the panel its space and keeps its own content still (see
 // src/map/map-view.tsx).
 
-import { ExternalLink, X } from 'lucide';
+import { X } from 'lucide';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Playground } from '../data';
 import { t } from '../i18n';
@@ -10,8 +10,8 @@ import { Icon } from '../icon';
 import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
+import { Directions } from './directions';
 import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
-import { mapLinks } from './map-links';
 import { VisitSection } from './visit';
 
 /** Shows while a playground is open, also while the playgrounds load, or while adding one. */
@@ -102,18 +102,9 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
           ))}
         </ul>
       )}
-      <VisitSection playgroundId={playground.id} />
-      <ul class="details-links">
-        {mapLinks(name, coordinates).map(({ kind, href }) => (
-          <li key={kind}>
-            {/* A geo: link hands over to an app, so it needs no tab of its own. */}
-            <a href={href} {...(kind === 'geo' ? {} : { target: '_blank', rel: 'noreferrer' })}>
-              {t(`map.${kind}`)}
-              <Icon icon={ExternalLink} size={16} />
-            </a>
-          </li>
-        ))}
-      </ul>
+      <VisitSection playgroundId={playground.id}>
+        <Directions name={name} point={coordinates} />
+      </VisitSection>
       <p class="details-source">{t(`source.${source}`)}</p>
       <EditActions playground={playground} onEdit={() => setEditing(true)} />
     </>

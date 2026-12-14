@@ -10,6 +10,7 @@ import {
   openDB,
   type StoreNames,
 } from 'idb';
+import type { MapApp } from '../details/map-links';
 import type { View } from '../hash';
 import type { Lang } from '../i18n';
 import type { Base } from '../map/style';
@@ -34,6 +35,8 @@ export interface Settings {
   installHintHidden?: boolean;
   /** Whether the user left the sidebar open on a wide screen, where it then opens at start. */
   sidebarOpen?: boolean;
+  /** The map app the user chose for directions. Another device may not list it. */
+  mapApp?: MapApp;
 }
 
 export interface Schema extends DBSchema {
