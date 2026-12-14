@@ -1,14 +1,23 @@
-import { expect, goHome, openPage, openSidebar, sidebar, storedSetting, test } from './fixtures.ts';
+import {
+  expect,
+  goHome,
+  home,
+  openPage,
+  openSidebar,
+  searchField,
+  sidebar,
+  storedSetting,
+  test,
+} from './fixtures.ts';
 
 test('app starts', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible();
-  // A first visit shows the map, with the sidebar closed.
-  await expect(sidebar(page)).toBeHidden();
-  await openSidebar(page);
-  await expect(page.getByRole('heading', { name: 'Leikkipuistokartta' })).toBeVisible();
-  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  // A first visit shows the map, with the search field and the sidebar's home.
+  await expect(searchField(page)).toBeVisible();
+  await expect(home(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leikkipuistokartta' })).toBeAttached();
   // All of Finland has no progress. Only a municipality the map is zoomed in on has.
   await expect(sidebar(page).getByRole('region', { name: 'Vieraillut leikkipaikat' })).toBeHidden();
 });
@@ -28,7 +37,7 @@ test('the about page links to the legend, which explains the symbols on the map'
   await goHome(page);
   await expect(link).toBeFocused();
   await goHome(page);
-  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  await expect(home(page)).toBeVisible();
 });
 
 test('Suodattimet is filled while filters are on, and its page clears them', async ({ page }) => {
@@ -157,11 +166,11 @@ test('a reload keeps the sidebar page, and Back returns home without moving the 
   await expect(filters.getByText('Kartalla 3 leikkipaikkaa')).toBeVisible();
 
   await page.goBack();
-  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  await expect(home(page)).toBeVisible();
   await expect(filters).toBeHidden();
   await expect(page).toHaveURL(/#12\/60\.2\/24\.9$/);
-  // Left open beside the map, the sidebar opens at the next start too.
-  await expect.poll(() => storedSetting(page, 'sidebarOpen')).toBe(true);
+  // Never closed, the sidebar opens at the next start too.
+  expect(await storedSetting(page, 'sidebarOpen')).not.toBe(false);
 });
 
 test('Escape goes back home from a page, and then closes the sidebar', async ({ page }) => {
@@ -172,7 +181,7 @@ test('Escape goes back home from a page, and then closes the sidebar', async ({ 
 
   await page.keyboard.press('Escape');
   await expect(filters).toBeHidden();
-  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  await expect(home(page)).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(sidebar(page)).toBeHidden();
@@ -189,7 +198,7 @@ test('Back returns home from a page opened after the user entered a new URL', as
   });
   const filters = await openPage(page, 'Suodattimet');
   await goHome(page);
-  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  await expect(home(page)).toBeVisible();
   await expect(filters).toBeHidden();
 });
 
@@ -200,15 +209,15 @@ test('the language changes and stays', async ({ page }) => {
   await sidebar(page).getByRole('button', { name: 'In English' }).click();
 
   const english = page.getByRole('complementary', { name: 'Search, filters and statistics' });
-  await expect(english.getByRole('searchbox', { name: 'Search for a playground' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search for a playground' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   // The new map's controls are in English too.
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await expect.poll(() => storedSetting(page, 'language')).toBe('en');
 
   await page.reload();
-  await expect(english.getByRole('searchbox', { name: 'Search for a playground' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search for a playground' })).toBeVisible();
   await english.getByRole('button', { name: 'Menu' }).click();
   await english.getByRole('button', { name: 'Suomeksi' }).click();
-  await expect(sidebar(page).getByRole('searchbox', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  await expect(home(page)).toBeVisible();
 });

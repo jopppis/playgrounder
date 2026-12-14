@@ -1,0 +1,77 @@
+// The search field: at the top of the panel on a wide screen, and on the map on a phone.
+//
+// Typing opens the panel, which lists the results, and closes an open playground, whose place
+// the results take. Enter goes to the first result, and the button at the end clears the query.
+//
+// On a wide screen a button at its end collapses the panel to the field: a chevron while the
+// panel shows home, and ☰ in its place while it is collapsed, which opens it again.
+
+import { ChevronUp, Menu, Search, X } from 'lucide';
+import type { TargetedEvent } from 'preact';
+import { useRef } from 'preact/hooks';
+import { t } from '../i18n';
+import { Icon } from '../icon';
+import { detailsOpen, placing, selectedId, sidebarOpen } from '../state';
+import { chooseResult, firstResult, query } from './search-results';
+import { closeSidebar, openSidebar } from './sidebar';
+
+export function SearchField({ toggle = false }: { toggle?: boolean }) {
+  const field = useRef<HTMLInputElement>(null);
+  const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const target = firstResult();
+    if (target) chooseResult(target);
+  };
+  const open = sidebarOpen.value;
+  return (
+    <search>
+      <form class="search" onSubmit={onSubmit}>
+        <Icon icon={Search} size={18} />
+        <input
+          ref={field}
+          type="search"
+          aria-label={t('search')}
+          placeholder={t('searchPlaceholder')}
+          value={query.value}
+          onInput={(event) => {
+            query.value = event.currentTarget.value;
+            if (detailsOpen.peek()) {
+              selectedId.value = undefined;
+              placing.value = undefined;
+            }
+            if (!sidebarOpen.peek()) openSidebar();
+          }}
+          enterKeyHint="search"
+          autocomplete="off"
+          spellcheck={false}
+        />
+        {query.value && (
+          <button
+            type="button"
+            class="icon-button clear"
+            aria-label={t('clearSearch')}
+            title={t('clearSearch')}
+            onClick={() => {
+              query.value = '';
+              field.current?.focus();
+            }}
+          >
+            <Icon icon={X} size={20} />
+          </button>
+        )}
+        {toggle && (
+          <button
+            type="button"
+            class="icon-button panel-toggle"
+            aria-label={open ? t('collapse') : t('sidebar')}
+            title={open ? t('collapse') : t('sidebar')}
+            aria-expanded={open}
+            onClick={open ? closeSidebar : openSidebar}
+          >
+            <Icon icon={open ? ChevronUp : Menu} size={22} />
+          </button>
+        )}
+      </form>
+    </search>
+  );
+}

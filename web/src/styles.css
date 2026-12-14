@@ -70,8 +70,10 @@ main {
   }
 }
 
-/* The map, with the details panel below it on a phone and beside it on a wide screen. */
+/* The map, with the details panel below it on a phone. On a wide screen the map fills the
+   window, and the panel lies over it. */
 main {
+  position: relative;
   display: flex;
   flex-direction: column;
 }
@@ -200,11 +202,12 @@ summary,
 }
 
 /* The pin that places a playground. Its tip, at 22 of the icon's 24 units, is at the map's
-   centre. Filled, so that it shows on the aerial imagery too. */
+   centre: the centre of the part beside or above the panel (src/map/map-view.tsx). Filled, so
+   that it shows on the aerial imagery too. */
 .pin {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: calc(50% - var(--map-pad-bottom, 0px) / 2);
+  left: calc(50% + var(--map-pad-left, 0px) / 2);
   translate: -50% calc(-22 / 24 * 100%);
   color: CanvasText;
   pointer-events: none;
@@ -473,28 +476,86 @@ summary,
   border-top: 1px solid var(--rule);
 }
 
-/* On a wide screen both are a column left of the map. The details take the sidebar's place. */
-@media (min-width: 48rem) {
-  main {
-    flex-direction: row;
-  }
+/* The panel on a wide screen, over the map at its top left (src/sidebar/panel.tsx): the search
+   field, then home, as tall as it needs. */
+.wide-panel {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  /* Above the map's buttons. */
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 24rem;
+  max-height: calc(100% - 1.5rem);
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 8%),
+    0 2px 12px rgb(0 0 0 / 18%);
+  overflow: hidden;
+}
 
-  .sidebar,
-  .details {
-    position: static;
-    order: -1;
-    flex: none;
-    --pad-x: 1.25rem;
-    width: 24rem;
-    max-height: none;
-    padding: 0 var(--pad-x) 1.5rem;
-    border-top: 0;
-    border-right: 1px solid var(--rule);
-  }
+/* A page or a playground: the window's full height, along its left edge. */
+.wide-panel.full {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 25.5rem;
+  max-height: none;
+  border-radius: 0;
+  box-shadow:
+    1px 0 0 var(--rule),
+    4px 0 16px rgb(0 0 0 / 12%);
+}
 
-  main:has(> .details) > .sidebar {
-    display: none;
-  }
+/* Collapsed to the search field. */
+.wide-panel.collapsed {
+  border-radius: 1.5rem;
+}
+
+.panel-search {
+  flex: none;
+  padding: 0.75rem 0.75rem 0;
+}
+
+.wide-panel.full .panel-search {
+  padding: 0.75rem 1.25rem 0.25rem;
+}
+
+.wide-panel.collapsed .panel-search {
+  padding: 0;
+}
+
+.wide-panel.collapsed .search {
+  border-color: transparent;
+}
+
+.panel-search [role="alert"] {
+  margin: 0.75rem 0.5rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.wide-panel > .panel {
+  --pad-x: 1.25rem;
+  position: static;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0 var(--pad-x) 1.25rem;
+  border: 0;
+}
+
+.wide-panel.full > .panel {
+  flex: 1;
+}
+
+/* Home has no bar of its own: the search field is above it. */
+.wide-panel.compact > .panel {
+  padding-top: 1rem;
 }
 
 .details-place {
@@ -935,21 +996,54 @@ summary,
 
 /* The sidebar's contents. */
 
+/* The search field: a magnifier, the field, and at its end the buttons that clear the query and
+   collapse or open the panel. */
 .search {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding: 0 0.25rem 0 0.875rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
 }
 
-/* The magnifier at the start of the field. */
+.search:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
 .search > svg {
-  position: absolute;
-  top: 50%;
-  left: 0.75rem;
-  translate: 0 -50%;
+  flex: none;
   color: var(--muted);
-  pointer-events: none;
 }
 
-.search input,
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  /* At least 16 px, or iOS zooms in on the field. */
+  font: inherit;
+}
+
+.search .icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+}
+
+.search .clear {
+  color: var(--muted);
+}
+
 .field select {
   box-sizing: border-box;
   width: 100%;
@@ -962,11 +1056,6 @@ summary,
   /* At least 16 px, or iOS zooms in on the field. */
   font: inherit;
   font-weight: normal;
-}
-
-.search input {
-  padding-right: 2.75rem;
-  padding-left: 2.375rem;
 }
 
 /* Our own clear button takes the place of the browser's, which some browsers don't draw. */
@@ -1472,18 +1561,6 @@ summary,
   width: 2.25rem;
   height: 2.25rem;
   margin: 0;
-}
-
-/* The search field's clear button, inside the end of the field. */
-.search .clear {
-  position: absolute;
-  top: 50%;
-  right: 0.25rem;
-  width: 2.25rem;
-  height: 2.25rem;
-  margin: 0;
-  translate: 0 -50%;
-  color: var(--muted);
 }
 
 .panel-head .icon-button {

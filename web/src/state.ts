@@ -94,10 +94,27 @@ WIDE?.addEventListener('change', (event) => {
 });
 
 /**
- * Whether the sidebar is open. It starts closed, or as a reload left it, or open on a wide
- * screen where the user left it open (src/app.tsx).
+ * Whether the panel is open: home or a page, rather than only the search field. It starts open,
+ * or as a reload left it, or closed where the user closed it (src/app.tsx).
  */
 export const sidebarOpen = signal(false);
+
+/** Whether a playground is open, or one is being added: the panel then shows it. */
+export const detailsOpen = computed(
+  () => selectedId.value !== undefined || placing.value === 'add',
+);
+
+/** How much of the map the panel covers, at its left and bottom, in CSS pixels. */
+export interface MapInset {
+  left: number;
+  bottom: number;
+}
+
+/**
+ * The part of the map the panel covers. The map counts its centre in the rest
+ * (src/map/map-view.tsx).
+ */
+export const mapInset = signal<MapInset>({ left: 0, bottom: 0 });
 
 /** The sidebar's pages. The home page has the search and the user's progress. */
 export type SidebarPage =

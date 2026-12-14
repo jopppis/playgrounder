@@ -11,12 +11,12 @@
 // symbols and to the sources and licences. A page opens in the sidebar, and the back button or
 // Escape returns to where it was opened.
 
-import { ArrowLeft, Languages, Menu, Search, X } from 'lucide';
-import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
+import { ArrowLeft, Languages, Menu, X } from 'lucide';
 import { useEffect, useRef } from 'preact/hooks';
 import { type Lang, lang, t } from '../i18n';
 import { Icon } from '../icon';
 import {
+  detailsOpen,
   edits,
   masterById,
   menuOpen,
@@ -42,7 +42,8 @@ import { BackupReminder, MyDataSection } from './my-data';
 import { closeMenu, goHome, takeMenuFocus } from './navigation';
 import { NearestSection } from './nearest-section';
 import { NavRow, PAGES, Shortcuts } from './pages';
-import { chooseResult, firstResult, query, SearchResults } from './search-results';
+import { SearchField } from './search-field';
+import { query, SearchResults } from './search-results';
 import {
   FinlandSection,
   MunicipalitySection,
@@ -54,6 +55,7 @@ import {
 export function Sidebar({ failed }: { failed: boolean }) {
   const open = sidebarOpen.value;
   const page = sidebarPage.value;
+  const searching = query.value.trim() !== '';
   const panel = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const wasOpen = useRef(open);
@@ -61,7 +63,8 @@ export function Sidebar({ failed }: { failed: boolean }) {
 
   useEffect(() => {
     // Opened by the user, or another page: keyboard and screen reader users start at the top.
-    // Back, they return to what opened the page: its row on the home page, or a link.
+    // Back, they return to what opened the page: its row on the home page, or a link. Opened by
+    // typing in the search field, the focus stays there.
     const from = wasPage.current;
     const opener =
       open && page !== from
@@ -69,7 +72,7 @@ export function Sidebar({ failed }: { failed: boolean }) {
         : undefined;
     if (opener) {
       opener.focus();
-    } else if (open && (!wasOpen.current || page !== from)) {
+    } else if (open && (!wasOpen.current || page !== from) && !typing()) {
       // A page opens at its top, also from far down the home page.
       if (page !== from) panel.current?.scrollTo({ top: 0 });
       heading.current?.focus({ preventScroll: true });
@@ -78,28 +81,21 @@ export function Sidebar({ failed }: { failed: boolean }) {
     wasPage.current = page;
   }, [open, page]);
 
-  // Escape clears the search, goes back home from a page, closes the list of pages, or closes
-  // the sidebar from home. In a dialog, it closes only the dialog.
-  const onKeyDown = (event: TargetedKeyboardEvent<HTMLElement>) => {
-    const inDialog = event.target instanceof Element && event.target.closest('dialog');
-    if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
-    if (page === 'home' && query.value) query.value = '';
-    else if (page !== 'home') goHome();
-    else if (menuOpen.value) closeMenu();
-    else closeSidebar();
-    event.preventDefault();
-  };
-
+  // On a wide screen the search field is above the panel, and home has no bar: the chevron at
+  // the end of the field collapses the panel. On a phone, the bar has the field and Sulje.
+  const home = page === 'home' || searching;
+  const bar = !home || !wide.value;
   return (
     <aside
       ref={panel}
       class="sidebar panel"
       aria-label={t('sidebar')}
       hidden={!open}
-      onKeyDown={onKeyDown}
+      onKeyDown={onPanelKeyDown}
     >
-      <div class="panel-head">
-        {page !== 'home' && (
+      {/* On home, the app's name is for screen readers. */}
+      <div class={bar ? 'panel-head' : 'visually-hidden'}>
+        {!home && (
           <button
             type="button"
             class="icon-button back"
@@ -110,27 +106,29 @@ export function Sidebar({ failed }: { failed: boolean }) {
             <Icon icon={ArrowLeft} size={22} />
           </button>
         )}
-        {/* On home, the app's name is for screen readers, and the search takes its place. */}
         <h1
           id="sidebar-title"
           ref={heading}
           tabIndex={-1}
-          class={page === 'home' ? 'visually-hidden' : undefined}
+          class={home ? 'visually-hidden' : undefined}
         >
-          {page === 'home' ? 'Leikkipuistokartta' : PAGES[page].title()}
+          {home ? 'Leikkipuistokartta' : PAGES[page].title()}
         </h1>
-        {page === 'home' && <SearchField />}
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t('close')}
-          title={t('close')}
-          onClick={closeSidebar}
-        >
-          <Icon icon={X} size={22} />
-        </button>
+        {home && !wide.value && <SearchField />}
+        {bar && (
+          <button
+            type="button"
+            class="icon-button"
+            aria-label={t('close')}
+            title={t('close')}
+            // Beside the map, Sulje returns a page to home, and the chevron collapses the panel.
+            onClick={wide.value ? goHome : closeSidebar}
+          >
+            <Icon icon={X} size={22} />
+          </button>
+        )}
       </div>
-      {page === 'home' ? (
+      {home ? (
         <Home failed={failed} />
       ) : (
         <section class="page" aria-labelledby="sidebar-title">
@@ -139,6 +137,27 @@ export function Sidebar({ failed }: { failed: boolean }) {
       )}
     </aside>
   );
+}
+
+/** Whether the user is typing in the search field. */
+function typing(): boolean {
+  return document.activeElement?.matches('input[type="search"]') ?? false;
+}
+
+/**
+ * Escape clears the search, goes back home from a page, closes the list of pages, or closes
+ * the panel from home. In a dialog, it closes only the dialog, and an open playground closes
+ * by itself (src/details/details.tsx).
+ */
+export function onPanelKeyDown(event: KeyboardEvent): void {
+  const inDialog = event.target instanceof Element && event.target.closest('dialog');
+  if (event.key !== 'Escape' || event.defaultPrevented || inDialog || detailsOpen.peek()) return;
+  if (query.value) query.value = '';
+  else if (!sidebarOpen.peek()) return;
+  else if (sidebarPage.peek() !== 'home') goHome();
+  else if (menuOpen.value) closeMenu();
+  else closeSidebar();
+  event.preventDefault();
 }
 
 function Home({ failed }: { failed: boolean }) {
@@ -232,50 +251,6 @@ function LanguageRow() {
   );
 }
 
-/** Enter goes to the first result. The button at the end clears the query. */
-function SearchField() {
-  const field = useRef<HTMLInputElement>(null);
-  const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const target = firstResult();
-    if (target) chooseResult(target);
-  };
-  return (
-    <search>
-      <form class="search" onSubmit={onSubmit}>
-        <Icon icon={Search} size={18} />
-        <input
-          ref={field}
-          type="search"
-          aria-label={t('search')}
-          placeholder={t('searchPlaceholder')}
-          value={query.value}
-          onInput={(event) => {
-            query.value = event.currentTarget.value;
-          }}
-          enterKeyHint="search"
-          autocomplete="off"
-          spellcheck={false}
-        />
-        {query.value && (
-          <button
-            type="button"
-            class="icon-button clear"
-            aria-label={t('clearSearch')}
-            title={t('clearSearch')}
-            onClick={() => {
-              query.value = '';
-              field.current?.focus();
-            }}
-          >
-            <Icon icon={X} size={20} />
-          </button>
-        )}
-      </form>
-    </search>
-  );
-}
-
 /** The button on the map that opens the sidebar. */
 export function SidebarButton() {
   return (
@@ -292,23 +267,20 @@ export function SidebarButton() {
   );
 }
 
-function openSidebar() {
+/** Opens the panel. It opens at the next start too. */
+export function openSidebar(): void {
   placing.value = undefined;
   // On a wide screen, the open playground's details would cover it.
   if (wide.peek()) selectedId.value = undefined;
   sidebarOpen.value = true;
-  rememberOpen(true);
+  void saveSetting('sidebarOpen', true);
 }
 
-/** Beside the map, the sidebar opens at start where the user left it open. */
-function rememberOpen(open: boolean) {
-  if (wide.peek()) void saveSetting('sidebarOpen', open);
-}
-
-function closeSidebar() {
+/** Closes the panel, to the search field. It starts closed next time too. */
+export function closeSidebar(): void {
   sidebarOpen.value = false;
   menuOpen.value = false;
-  rememberOpen(false);
+  void saveSetting('sidebarOpen', false);
   // Back to the button that opens it again, once that shows.
-  setTimeout(() => document.querySelector<HTMLElement>('.sidebar-button')?.focus());
+  setTimeout(() => document.querySelector<HTMLElement>('.panel-toggle, .sidebar-button')?.focus());
 }

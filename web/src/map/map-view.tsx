@@ -15,9 +15,18 @@ import { useEffect, useRef } from 'preact/hooks';
 import { formatHash, type HashState, MAX_ZOOM, MIN_ZOOM, parseHash, type View } from '../hash';
 import { lang, maplibreLocale } from '../i18n';
 import type { Manifest } from '../manifest';
-import { base, mapTarget, mapView, placing, playgrounds, selected, selectedId } from '../state';
+import {
+  base,
+  mapInset,
+  mapTarget,
+  mapView,
+  placing,
+  playgrounds,
+  selected,
+  selectedId,
+} from '../state';
 import { saveSetting } from '../store/local';
-import { bindPlaygrounds, showMunicipality, showPlayground } from './playgrounds';
+import { bindPlaygrounds, reveal, showMunicipality, showPlayground } from './playgrounds';
 import { baseVisibility, buildStyle, systemTheme } from './style';
 
 setWorkerUrl(workerUrl);
@@ -81,6 +90,7 @@ export function MapView({ manifest, savedView }: MapViewProps) {
       followView(map),
       goToTargets(map),
       startMoves(map),
+      followInset(map),
     ];
     // With neither a view nor a playground in the URL, the map goes to the user's location.
     if (initial.view === undefined && initial.playground === undefined) {
@@ -203,6 +213,52 @@ function keepContentOnResize(map: MapLibreMap): () => void {
   for (const type of inputs) container.addEventListener(type, touch, { passive: true });
   return () => {
     map.off('resize', onResize);
+    for (const type of inputs) container.removeEventListener(type, touch);
+  };
+}
+
+/**
+ * Sets the map's padding to the part of it that the panel covers, up to half the map, so that
+ * the map counts its centre in the part that shows: the open playground, the location button
+ * and a municipality's playgrounds go there, and the URL holds that centre.
+ *
+ * Once the user has touched the map, its content stays where it is on the screen, and only the
+ * point that counts as the centre moves. MapLibre would otherwise keep the centre and shift
+ * everything by half the panel. Until then the centre stays: a link opens with its place in the
+ * part that shows. While the user places a playground, the centre stays too: it is where the
+ * pin is.
+ */
+function followInset(map: MapLibreMap): () => void {
+  const container = map.getContainer();
+  let touched = false;
+  const touch = () => {
+    touched = true;
+  };
+  const inputs = ['pointerdown', 'wheel', 'keydown'] as const;
+  for (const type of inputs) container.addEventListener(type, touch, { passive: true });
+  const stop = effect(() => {
+    const inset = mapInset.value;
+    untracked(() => {
+      const { clientWidth: width, clientHeight: height } = container;
+      const left = Math.round(Math.min(inset.left, width / 2));
+      const bottom = Math.round(Math.min(inset.bottom, height / 2));
+      const before = map.getPadding();
+      if (left === before.left && bottom === before.bottom) return;
+      const keep = !touched || placing.peek();
+      const center = keep
+        ? map.getCenter()
+        : map.unproject([left + (width - left) / 2, (height - bottom) / 2]);
+      map.jumpTo({ center, padding: { top: 0, right: 0, bottom, left } });
+      // The pin's tip is at the centre (src/styles.css).
+      const root = document.documentElement.style;
+      root.setProperty('--map-pad-left', `${left}px`);
+      root.setProperty('--map-pad-bottom', `${bottom}px`);
+      const playground = selected.peek();
+      if (playground && !placing.peek()) reveal(map, playground);
+    });
+  });
+  return () => {
+    stop();
     for (const type of inputs) container.removeEventListener(type, touch);
   };
 }

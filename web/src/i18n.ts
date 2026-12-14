@@ -46,6 +46,8 @@ const fi = {
   'base.aerial': 'Ilmakuva',
 
   sidebar: 'Haku, suodattimet ja tilastot',
+  // The chevron at the end of the search field, which collapses the panel to the field.
+  collapse: 'Pienennä paneeli',
   back: 'Takaisin',
   stats: 'Tilastot',
   noStats: 'Tilastot kunnittain ja vuosittain näkyvät, kun olet merkinnyt käyntejä.',
@@ -303,6 +305,7 @@ const en: Strings = {
   'base.aerial': 'Aerial',
 
   sidebar: 'Search, filters and statistics',
+  collapse: 'Collapse panel',
   back: 'Back',
   stats: 'Statistics',
   noStats: 'Statistics by municipality and by year show once you have recorded visits.',

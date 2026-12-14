@@ -13,6 +13,7 @@ import { setFilters } from './sidebar/filter-section';
 import { dropEmptyMunicipality, readFilters } from './sidebar/filters';
 import { installHintHidden } from './sidebar/install-hint';
 import { restoreSidebar, trackSidebar } from './sidebar/navigation';
+import { WidePanel } from './sidebar/panel';
 import { Sidebar, SidebarButton } from './sidebar/sidebar';
 import {
   base,
@@ -46,9 +47,9 @@ export function App() {
       if (isLang(saved.language)) lang.value = saved.language;
       if (saved.installHintHidden === true) installHintHidden.value = true;
       mapApp.value = saved.mapApp;
-      // A reload keeps the sidebar as it was. A fresh start opens it only beside the map, and
-      // only where the user left it open.
-      if (!restoreSidebar() && saved.sidebarOpen === true && wide.peek()) sidebarOpen.value = true;
+      // A reload keeps the panel as it was. A fresh start opens it beside the map, unless the
+      // user collapsed it.
+      if (!restoreSidebar() && saved.sidebarOpen !== false && wide.peek()) sidebarOpen.value = true;
       trackSidebar();
       setReady(true);
       return saved;
@@ -83,19 +84,23 @@ export function App() {
 
   if (!ready) return null;
 
-  // The sidebar and the details panel take their space from the map: beside it on a wide
-  // screen, where the details take the sidebar's place. On a phone the details go below the
-  // map and the sidebar covers it.
+  // On a wide screen the map fills the window, and one panel at its top left holds the search,
+  // home, a page or a playground. On a phone the details go below the map and the sidebar
+  // covers it.
+  const isWide = wide.value;
   return (
     <main>
-      <Sidebar failed={failed} />
+      {/* Before the map, so that Tab reaches the search first. */}
+      {isWide ? <WidePanel failed={failed} /> : <Sidebar failed={failed} />}
       <div class="map-area" inert={sidebarCovers.value}>
-        {/* Before the map, so that Tab reaches the sidebar's button first. It draws on top. */}
+        {/* Before the map, so that Tab reaches its buttons first. It draws on top. */}
         <div class="map-top">
-          <div class="map-corner">
-            <SidebarButton />
-            {failed && <p role="alert">{t('loadFailed')}</p>}
-          </div>
+          {!isWide && (
+            <div class="map-corner">
+              <SidebarButton />
+              {failed && <p role="alert">{t('loadFailed')}</p>}
+            </div>
+          )}
           {start && <BaseSwitcher />}
         </div>
         {/* A new map for another language: its labels and controls take the language as the
@@ -108,7 +113,7 @@ export function App() {
           </div>
         )}
       </div>
-      <Details failed={failed} />
+      {!isWide && <Details failed={failed} />}
     </main>
   );
 }

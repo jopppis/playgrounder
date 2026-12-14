@@ -48,7 +48,17 @@ export function sidebar(page: Page) {
   return page.getByRole('complementary', { name: 'Haku, suodattimet ja tilastot' });
 }
 
-/** Opens the sidebar, unless it is open. It starts closed. */
+/** The search field, above the sidebar's home. */
+export function searchField(page: Page) {
+  return page.getByRole('searchbox', { name: 'Hae leikkipaikkaa' });
+}
+
+/** The sidebar's home page, by its shortcuts. */
+export function home(page: Page) {
+  return sidebar(page).getByRole('navigation', { name: 'Sivut' });
+}
+
+/** Opens the sidebar, unless it is open. It starts open, unless the user closed it. */
 export async function openSidebar(page: Page) {
   // Once the app shows, either the sidebar or the button that opens it is there.
   const button = page.getByRole('button', { name: 'Haku, suodattimet ja tilastot' });
