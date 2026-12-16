@@ -618,6 +618,16 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   top: var(--sheet-low);
 }
 
+/* Where a pullable sheet rests: its content's height (src/sheet/snap-sheet.tsx). */
+.snap-point.snap-rest {
+  top: var(--sheet-rest, 0px);
+}
+
+/* Room below the content, to drag a pullable sheet higher. */
+.snap-scroller .sheet.pullable {
+  min-height: 100%;
+}
+
 .snap-scroller .sheet {
   scroll-snap-align: start;
 }

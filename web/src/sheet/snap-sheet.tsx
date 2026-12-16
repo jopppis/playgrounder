@@ -10,6 +10,10 @@
 // events itself, even through a child that does, so `pointer-events: none` won't do. The clip
 // goes while the sheet moves: from a touch, a wheel or any other scroll, until it settles.
 // Otherwise it would hide the sheet rising above where it was.
+//
+// A sheet that can be pulled, such as home, rests at its content's own height, where a snap
+// point of its own is, and has room below its content to be dragged higher. Settling there
+// calls onPull, which gives it more to show.
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -25,6 +29,8 @@ export interface SnapSheetProps {
   onSettle: (visible: number) => void;
   /** Called when the user drags the sheet shut. */
   onClose: () => void;
+  /** Makes the sheet pullable: called when the user drags it above its content's height. */
+  onPull?: () => void;
   children: ComponentChildren;
 }
 
@@ -36,6 +42,15 @@ const MOVE_MS = 1000;
 
 /** How far the clip reaches above the sheet's top, for its shadow. */
 const SHADOW = 12;
+
+/** How far above its content's height a pull must settle to count. */
+const PULL = 24;
+
+/** The height of the sheet's content, without the room it has to be pulled into. */
+function contentHeight(sheet: HTMLElement): number {
+  const last = sheet.lastElementChild as HTMLElement | null;
+  return last ? last.offsetTop + last.offsetHeight - sheet.offsetTop : 0;
+}
 
 /** Clips the scroller to the sheet, or with `false`, lets all of it take the pointer. */
 function clipToSheet(el: HTMLElement, on: boolean): void {
@@ -80,7 +95,7 @@ function scrollTo(el: HTMLElement, top: number): () => void {
   return () => cancelAnimationFrame(frame);
 }
 
-export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSheetProps) {
+export function SnapSheet({ want, content, onSettle, onClose, onPull, children }: SnapSheetProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const low = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLElement>(null);
@@ -90,8 +105,10 @@ export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSh
   const moving = useRef(false);
   const goal = useRef({ near: 0, top: 0, since: 0 });
   const stopMove = useRef(() => {});
-  const callbacks = useRef({ onSettle, onClose });
-  callbacks.current = { onSettle, onClose };
+  const callbacks = useRef({ onSettle, onClose, onPull });
+  callbacks.current = { onSettle, onClose, onPull };
+  const pullable = onPull !== undefined;
+  const resizes = useRef<ResizeObserver>(undefined);
 
   // Goes to the height asked for. Snapping is off on the way, and comes back on once the scroll
   // settles there. A move waits a frame, for the new content: other components render it after
@@ -105,7 +122,12 @@ export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSh
     const target = () => {
       if (want === 'closed') return 0;
       const point = want === 'low' ? low.current : sheet.current;
-      return Math.min(point?.offsetTop ?? 0, el.scrollHeight - el.clientHeight);
+      const top = Math.min(point?.offsetTop ?? 0, el.scrollHeight - el.clientHeight);
+      // A pullable sheet rests at its content's height, if that is lower.
+      if (want !== 'low' || !callbacks.current.onPull || !sheet.current) return top;
+      const rest = contentHeight(sheet.current);
+      el.style.setProperty('--sheet-rest', `${rest}px`);
+      return Math.min(top, rest);
     };
     if (first.current) {
       first.current = false;
@@ -157,7 +179,8 @@ export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSh
         timer = setTimeout(settle, SETTLE_MS);
         return;
       }
-      if (moving.current) stopMove.current();
+      const ownMove = moving.current;
+      if (ownMove) stopMove.current();
       // A closed sheet keeps snapping off until it opens: nothing can drag it, and Chromium
       // would snap it open again.
       if (wantRef.current !== 'closed') el.style.scrollSnapType = '';
@@ -171,6 +194,11 @@ export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSh
       // Dragged shut by the user, not closed by the app.
       if (shown < 2 && wantRef.current !== 'closed') callbacks.current.onClose();
       callbacks.current.onSettle(shown < 2 ? 0 : shown);
+      // Pulled above its content by the user.
+      const { onPull } = callbacks.current;
+      if (onPull && !ownMove && sheet.current && shown > contentHeight(sheet.current) + PULL) {
+        onPull();
+      }
     };
     const unclip = () => {
       if (el.style.clipPath !== 'none') clipToSheet(el, false);
@@ -204,8 +232,13 @@ export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSh
       clearTimeout(timer);
       timer = setTimeout(settle, SETTLE_MS);
     };
+    // Where a pullable sheet rests: its content's height.
+    const markRest = () => {
+      if (sheet.current) el.style.setProperty('--sheet-rest', `${contentHeight(sheet.current)}px`);
+    };
     // A new size of the screen or of the sheet moves the sheet's top.
     const observer = new ResizeObserver(() => {
+      markRest();
       if (touching || moving.current) return;
       clipToSheet(el, true);
       setSheetVisible(visible());
@@ -213,6 +246,7 @@ export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSh
     });
     observer.observe(el);
     if (sheet.current) observer.observe(sheet.current);
+    resizes.current = observer;
     el.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('wheel', onWheel, { passive: true });
     el.addEventListener('scrollend', settle);
@@ -232,13 +266,25 @@ export function SnapSheet({ want, content, onSettle, onClose, children }: SnapSh
     };
   }, []);
 
+  // The content too, whose height a pullable sheet doesn't follow. It may be new after a render.
+  useEffect(() => {
+    const observer = resizes.current;
+    if (!observer || !sheet.current) return;
+    const children = [...sheet.current.children];
+    for (const child of children) observer.observe(child);
+    return () => {
+      for (const child of children) observer.unobserve(child);
+    };
+  });
+
   return (
     <div ref={scroller} class="snap-scroller">
       <div class="snap-space">
         <div class="snap-point" />
         <div ref={low} class="snap-point snap-low" />
+        {pullable && <div class="snap-point snap-rest" />}
       </div>
-      <section ref={sheet} class="sheet">
+      <section ref={sheet} class={pullable ? 'sheet pullable' : 'sheet'}>
         <div class="sheet-handle" />
         {children}
       </section>

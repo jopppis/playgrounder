@@ -15,6 +15,13 @@ import {
   visitedButton,
 } from './fixtures.ts';
 
+/** Whether the sheet has settled: the clip is back once it stops. */
+function settled(page: Page): Promise<boolean> {
+  return page
+    .locator('.snap-scroller')
+    .evaluate((el) => el.scrollTop > 0 && (el as HTMLElement).style.clipPath !== 'none');
+}
+
 /** Whether the sheet has settled at its low height. */
 function settledLow(page: Page): Promise<boolean> {
   return page
@@ -130,4 +137,23 @@ test('dragging shut a playground being added asks first, and keeping it raises t
   await dialog.getByRole('button', { name: 'Hylkää' }).tap();
   await expect(heading).toBeHidden();
   await expect.poll(() => sheetHeight(page)).toBe(0);
+});
+
+test('dragging home higher opens the list of pages', async ({ page }) => {
+  await page.goto('/#12/60.25/24.95');
+  await expect(home(page)).toBeVisible();
+  const menu = sidebar(page).getByRole('button', { name: 'Valikko' });
+  await expect(menu).toBeVisible();
+  // Home rests at its own height, below the low mark.
+  await expect.poll(() => settled(page)).toBe(true);
+  const rest = await sheetHeight(page);
+  expect(rest).toBeGreaterThan(100);
+
+  // As a drag does: the browser scrolls the sheet up, past home's own height.
+  await page.locator('.snap-scroller').evaluate((el, top) => el.scrollTo({ top }), rest + 150);
+  await expect(
+    sidebar(page).getByRole('button', { name: 'Tietoa Leikkipuistokartasta' }),
+  ).toBeVisible();
+  await expect(menu).toBeHidden();
+  await expect.poll(() => sheetHeight(page)).toBeGreaterThan(rest);
 });

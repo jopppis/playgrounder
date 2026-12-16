@@ -1,7 +1,8 @@
 // The layout on a phone (boards 1 to 6 and 13 of docs/map-layout-plan.md): the search field on
 // the map, and one bottom sheet over it, which holds one of:
 //
-// - home, low: the progress and the shortcuts. Valikko raises it with the list of pages.
+// - home, low: the progress and the shortcuts. Valikko, or dragging it higher, raises it with
+//   the list of pages.
 // - a page, at its own height, up to the screen's.
 // - the search results, at full height.
 // - a playground, low, then full when dragged up.
@@ -70,11 +71,17 @@ export function PhoneSheet({ failed }: { failed: boolean }) {
           if (visible !== mapInset.peek().bottom) mapInset.value = { left: 0, bottom: visible };
         }}
         onClose={close}
+        onPull={open && !details && !tall ? pullMenu : undefined}
       >
         {details ? <Details failed={failed} /> : <Sidebar failed={failed} />}
       </SnapSheet>
     </div>
   );
+}
+
+/** Dragged higher, home opens the list of pages. The focus stays, unlike from Valikko. */
+function pullMenu() {
+  menuOpen.value = true;
 }
 
 /** How many times the user kept a form they dragged shut. Each time the sheet rises again. */
