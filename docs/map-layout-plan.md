@@ -65,6 +65,10 @@ Decided by the owner on 2026-12-16, after comparing six icon sets (https://claud
 
 16. **Phosphor icons.** Phosphor's regular weight replaces Lucide drawn at a 3-unit stroke, whose detailed shapes filled in. `web/src/icons.ts` takes each icon's path from the SVG files of `@phosphor-icons/core`, and the `lucide` package goes. The check on a visited playground's marker stays Lucide's, drawn in `web/src/map/markers.ts`, and so does its line in the licences. MapLibre's controls keep their own icons.
 
+Decided by the owner on 2026-12-16, after comparing three ways to draw the row (https://claude.ai/artifact/Uf5ocb6JyPkrX7B2zaDkKJ):
+
+17. **Shortcuts in circles, and a badge on Suodattimet.** Each shortcut's icon sits in a circle of faint blue over its label, and a tap or hover darkens only the circle. A badge on Suodattimet's circle counts the filters that are on, in place of the fill decision 13 gave it, and its name says the count, such as "Suodattimet, 2 käytössä".
+
 ## Open decisions
 
 1. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.

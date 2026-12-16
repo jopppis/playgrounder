@@ -18,8 +18,10 @@ test('the progress counts the playgrounds on the map, and the statistics can', a
   await expect(visited.getByText('Vain suodattimien mukaiset leikkipaikat.')).toBeVisible();
   await expect(visited).toContainText('Helsinki');
   await expect(visited).toContainText('Vierailtu 0 / 1');
-  // Suodattimet is filled while filters are on, and says so to screen readers.
-  await expect(sidebar(page).getByRole('button', { name: 'Suodattimet, käytössä' })).toBeVisible();
+  // Suodattimet's badge counts the filters that are on, and its name says so.
+  await expect(
+    sidebar(page).getByRole('button', { name: 'Suodattimet, 1 käytössä' }),
+  ).toBeVisible();
 
   // The statistics count all three, in Finland too, until the user applies the filters.
   const stats = await openPage(page, 'Tilastot');

@@ -1,7 +1,7 @@
 // The sidebar's pages besides home, and what opens them: the home page's shortcuts, and the
 // rows of Valikko's list and of the about page, which has the legend and the licences.
 
-import { t } from '../i18n';
+import { formatNumber, t } from '../i18n';
 import { Icon } from '../icon';
 import {
   CaretRight,
@@ -17,7 +17,6 @@ import {
   SlidersHorizontal,
 } from '../icons';
 import { filters, menuOpen, type SidebarPage } from '../state';
-import { isFiltered } from './filters';
 import { openMenu, openPage } from './navigation';
 
 /** The pages besides home: their icons and titles. */
@@ -56,16 +55,17 @@ export function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; va
 }
 
 /**
- * The home page's shortcuts: Lähimmät, Suodattimet, Tilastot, Omat tiedot and Valikko, which
- * lists the other pages and leaves the row while the list is open. Suodattimet is filled while
- * filters are on. Only Omat tiedot and Valikko show when the playgrounds failed to load.
+ * The home page's shortcuts, each an icon in a circle over its label: Lähimmät, Suodattimet,
+ * Tilastot, Omat tiedot and Valikko, which lists the other pages and leaves the row while the
+ * list is open. A badge on Suodattimet counts the filters that are on. Only Omat tiedot and
+ * Valikko show when the playgrounds failed to load.
  */
 export function Shortcuts({ loaded }: { loaded: boolean }) {
   return (
     <nav class="shortcuts" aria-label={t('pages')}>
       <ul>
         {loaded && <Shortcut page="nearest" label={t('nearestShort')} />}
-        {loaded && <Shortcut page="filters" on={isFiltered(filters.value)} />}
+        {loaded && <Shortcut page="filters" count={Object.keys(filters.value).length} />}
         {loaded && <Shortcut page="stats" />}
         <Shortcut page="data" />
         {!menuOpen.value && (
@@ -77,7 +77,9 @@ export function Shortcuts({ loaded }: { loaded: boolean }) {
               aria-expanded="false"
               onClick={openMenu}
             >
-              <Icon icon={List} size={24} />
+              <span class="shortcut-disc">
+                <Icon icon={List} size={24} />
+              </span>
               {t('menu')}
             </button>
           </li>
@@ -90,26 +92,35 @@ export function Shortcuts({ loaded }: { loaded: boolean }) {
 function Shortcut({
   page,
   label,
-  on = false,
+  count = 0,
 }: {
   page: 'nearest' | 'filters' | 'stats' | 'data';
   /** A shorter label than the page's title, which is then the button's name. */
   label?: string;
-  on?: boolean;
+  /** How many filters are on, which a badge shows. */
+  count?: number;
 }) {
   const { icon, title } = PAGES[page];
-  const name = on ? `${title()}, ${t('filtersOn')}` : label && title();
+  const name = count > 0 ? `${title()}, ${t('filtersOn')(count)}` : label && title();
   return (
     <li>
       <button
         type="button"
-        class={on ? 'shortcut on' : 'shortcut'}
+        class="shortcut"
         data-page={page}
-        // The fill shows it's on, and the name says so. The name starts with the label.
+        // The badge shows how many filters are on, and the name says so. It starts with the
+        // label.
         aria-label={name || undefined}
         onClick={() => openPage(page)}
       >
-        <Icon icon={icon} size={24} />
+        <span class="shortcut-disc">
+          <Icon icon={icon} size={24} />
+          {count > 0 && (
+            <span class="badge" aria-hidden="true">
+              {formatNumber(count)}
+            </span>
+          )}
+        </span>
         {label ?? title()}
       </button>
     </li>

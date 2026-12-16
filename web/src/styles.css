@@ -547,8 +547,10 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   background: var(--control-edge);
 }
 
-/* The sidebar or a playground, as the sheet's content. The sheet scrolls, not they. */
+/* The sidebar or a playground, as the sheet's content. The sheet scrolls, not they. A flow
+   root, so that its first child's top margin stays inside it, below home's Sulje. */
 .sheet > .panel {
+  display: flow-root;
   position: relative;
   overflow: visible;
   padding: 0 var(--pad-x) calc(1.5rem + env(safe-area-inset-bottom));
@@ -566,7 +568,8 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   right: 0.25rem;
 }
 
-.home-head + * {
+.home-head + :not(.shortcuts) {
+  margin-top: 0;
   margin-right: 2.5rem;
 }
 
@@ -1240,8 +1243,8 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   margin: 0.5rem 0 0;
 }
 
-/* The home page's shortcuts: an icon over a short name, in a row across the sidebar, to its
-   edges, so that five fit on a narrow phone. */
+/* The home page's shortcuts: an icon in a circle of faint blue over a short name, in a row
+   across the sidebar, to its edges, so that five fit on a narrow phone. */
 .panel .shortcuts ul {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -1256,10 +1259,8 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   align-items: center;
   gap: 0.375rem;
   width: 100%;
-  min-height: 4rem;
-  padding: 0.5rem 0;
+  padding: 0.125rem 0 0.375rem;
   border: 0;
-  border-radius: 8px;
   background: none;
   color: inherit;
   font: inherit;
@@ -1279,23 +1280,60 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   }
 }
 
-.shortcut svg {
+.shortcut-disc {
+  position: relative;
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--notice);
   color: var(--brand);
 }
 
-.shortcut:hover {
-  background: var(--hover);
+/* A tap or hover darkens only the circle. */
+.shortcut:hover .shortcut-disc,
+.shortcut:active .shortcut-disc {
+  background: color-mix(in srgb, var(--brand) 28%, Canvas);
 }
 
-/* Suodattimet while filters are on: filled, as a pressed button. */
-.shortcut.on {
-  background: var(--notice);
+/* The focus ring goes round the circle, not the whole column. */
+.shortcut:focus-visible {
+  outline: none;
+}
+
+.shortcut:focus-visible .shortcut-disc {
+  box-shadow: var(--focus-ring);
+}
+
+/* How many filters are on, on Suodattimet's circle. */
+.badge {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.5rem;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3125rem;
+  border: 2px solid Canvas;
+  border-radius: 0.625rem;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (forced-colors: active) {
-  .shortcut.on {
-    outline: 2px solid Highlight;
+  .shortcut-disc {
+    border: 1px solid CanvasText;
+  }
+
+  .badge {
+    border-color: CanvasText;
   }
 }
 

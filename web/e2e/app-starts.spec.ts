@@ -55,7 +55,7 @@ test('Suodattimet is filled while filters are on, and its page clears them', asy
     .toEqual({ visited: true, hideUnnamed: true });
   await goHome(page);
   const shortcut = sidebar(page).getByRole('button', { name: /^Suodattimet/ });
-  await expect(shortcut).toHaveAccessibleName('Suodattimet, käytössä');
+  await expect(shortcut).toHaveAccessibleName('Suodattimet, 2 käytössä');
 
   await openPage(page, 'Suodattimet');
   await clear.click();

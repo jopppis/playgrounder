@@ -57,8 +57,8 @@ const fi = {
   // The home page's shortcuts to the pages, and the button that lists the rest.
   pages: 'Sivut',
   menu: 'Valikko',
-  // Read after Suodattimet while filters hide playgrounds. The button is filled then.
-  filtersOn: 'käytössä',
+  // Read after Suodattimet while filters hide playgrounds. Its badge shows the number.
+  filtersOn: (n: number) => `${formatNumber(n)} käytössä`,
   search: 'Hae leikkipaikkaa',
   searchPlaceholder: 'Hae nimellä tai kunnalla',
   clearSearch: 'Tyhjennä haku',
@@ -315,7 +315,7 @@ const en: Strings = {
   otherLanguage: 'Suomeksi',
   pages: 'Pages',
   menu: 'Menu',
-  filtersOn: 'on',
+  filtersOn: (n) => `${formatNumber(n)} on`,
   search: 'Search for a playground',
   searchPlaceholder: 'Search by name or municipality',
   clearSearch: 'Clear search',
@@ -567,7 +567,7 @@ function daysAgo(days: number): string {
   return new Intl.RelativeTimeFormat(LOCALES[lang.value], { numeric: 'auto' }).format(-days, 'day');
 }
 
-function formatNumber(n: number): string {
+export function formatNumber(n: number): string {
   return n.toLocaleString(LOCALES[lang.value]);
 }
 
