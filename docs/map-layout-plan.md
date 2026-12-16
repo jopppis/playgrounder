@@ -1,6 +1,6 @@
 # Map layout plan
 
-Status: started 2026-12-14. Steps 1 to 5 are done, and the sheet uses CSS scroll snap. Steps 6 to 9 are on staging, waiting for the owner's tries. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-14. Steps 1 to 5 are done, and the sheet uses CSS scroll snap. Steps 6 to 9 are done, tried by the owner on 2026-12-16. Step 10 is under way. Each step says when it's done, as in the 1.0 plan.
 
 This plan moves the app from today's sidebar and details panel to the layout of a map app, which the owner chose on 2026-12-14: a search field on the map, one bottom sheet on phones, and a compact panel on wide screens. The mockups are on the owner's design canvas, https://claude.ai/artifact/Wh3RxYwvWSC2UfDn7JQf2V, which is private until shared. "Board 4" below means its fourth mockup.
 
@@ -202,7 +202,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when every page opens from the shortcuts or the Valikko list and returns home, on staging, on a phone and a desktop.
 
-   **On staging 2026-12-14**, waiting for the owner's tries.
+   **Done 2026-12-16**, tried by the owner on real devices with steps 7 to 9.
    - The blue bar went from every panel, the playground's too, rather than only from the sidebar's home: boards 2 and 4 have none either. On home the search field takes the top row, beside Sulje, and the app's name is a heading for screen readers only.
    - Suodattimet's name says "käytössä" while it is filled, for screen readers.
    - The Valikko list stays open while a page opened from it shows, so that Back returns to its row. Escape, a click on the map and closing the sidebar close it, and Escape returns the focus to Valikko.
@@ -220,7 +220,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when on staging every flow of boards 8 to 11 works by mouse and keyboard, and the map keeps an opened playground in view beside the panel.
 
-   **Built 2026-12-14**, with step 8, before the owner tried step 6. `web/src/sidebar/panel.tsx` is the panel, and `web/src/sidebar/search-field.tsx` the search field.
+   **Done 2026-12-16**, tried by the owner on real devices. Built 2026-12-14, with step 8. `web/src/sidebar/panel.tsx` is the panel, and `web/src/sidebar/search-field.tsx` the search field.
    - The panel opens at start unless the user collapsed it: home is what board 9 shows.
    - The chevron and ☰ are one button with `aria-expanded`. Collapsed, it keeps the old menu button's name, "Haku, suodattimet ja tilastot"; open, it is "Pienennä paneeli".
    - A page's Sulje returns home, as does its Back. The chevron shows only with home or the collapsed field.
@@ -241,13 +241,13 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when on staging, on an iPhone (Safari and a Home Screen app) and an Android phone, every flow of boards 1 to 6 and 13 works, and the tests pass on both projects.
 
-   **Built 2026-12-14**, with step 7. `web/src/sheet/phone.tsx` lays out the search field and the sheet, and `web/src/sheet/snap-sheet.tsx` is the spike's scroll snap sheet.
+   **Done 2026-12-16**, tried by the owner on real devices. Built 2026-12-14, with step 7. `web/src/sheet/phone.tsx` lays out the search field and the sheet, and `web/src/sheet/snap-sheet.tsx` is the spike's scroll snap sheet.
    - The sheet opens at start, low, unless the user closed it, as on a wide screen. Home and a playground open low, at most 23rem or half the screen. Valikko's list, a page and the search results open at their own height, up to below the search field, which stays in view.
    - Home's Sulje lies at the sheet's top right, beside the progress. A page's Sulje closes the sheet, and its Back returns home.
    - A municipality chosen from the results or a page closes the sheet, so that the map shows its playgrounds, as the sidebar did. ☰ brings back what it showed.
    - The sheet's own moves are animated by the app, 300 ms easing out, rather than by a smooth `scrollTo`: Chromium drops a smooth scroll that starts after a tap. The last pixel of each move is a scroll with snapping back on, as Chromium otherwise snaps back to where it last snapped. A closed sheet keeps snapping off.
    - The Playwright phone project runs `web/e2e/phone.spec.ts` and the offline test.
-   - In headless Chromium a band of the page's colour sometimes shows across the map above the sheet, at the same place in the spike. It has not been seen on a phone: worth a look when trying the step.
+   - In headless Chromium a band of the page's colour sometimes shows across the map above the sheet, at the same place in the spike. The owner's phones didn't show it on 2026-12-16.
 
 9. **Clean up.**
    - Remove what the old layout left: the `.sidebar`, `.details`, `.map-top` and `.sidebar-button` styles, `sidebarCovers`, `keepContentOnResize` if nothing uses it, and strings no longer used, in both languages.
@@ -255,7 +255,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
    Done when `npm run verify` passes, the size check included, and a search for the old class names finds nothing.
 
-   **Built 2026-12-14.** `npm run verify` passes, at 41.3 KB of the 50 KB budget, and nothing names `.map-top`, `.map-corner`, `.sidebar-button`, `sidebarCovers` or `keepContentOnResize`. The old layout's styles for `.sidebar` and `.details` went, and the two class names stay on the panel's content, the sidebar and a playground's details. No string went unused. The README's screenshot is from staging, with the new panel.
+   **Done 2026-12-16.** `npm run verify` passes, at 41.3 KB of the 50 KB budget, and nothing names `.map-top`, `.map-corner`, `.sidebar-button`, `sidebarCovers` or `keepContentOnResize`. The old layout's styles for `.sidebar` and `.details` went, and the two class names stay on the panel's content, the sidebar and a playground's details. No string went unused. The README's screenshot is from staging, with the new panel.
 
 ### Phase 4: Go live
 
@@ -265,6 +265,8 @@ These parts look the same in both layouts, so they come first, and the layout st
     - Mark it ready for review, and merge it once the owner agrees. The merge releases a version and goes live.
 
     Done when the new layout is live on https://leikkipuistokartta.fi.
+
+    **Under way 2026-12-16.** The changelog lists the changes under Unreleased, `main` has nothing the branch lacks, and the owner found the layout working on real devices. The pull request is ready for review.
 
 11. Watch the feedback address and the GitHub issues for two weeks after step 10. Fix what breaks, and list the rest in `docs/follow-ups.md`.
 

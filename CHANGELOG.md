@@ -8,6 +8,32 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Added
+
+- On a wide screen the chevron at the end of the search field collapses the panel to the field, and ☰ there opens it again. The app remembers the choice.
+- A badge on Suodattimet counts the filters that are on.
+- Lähimmät leikkipaikat is a shortcut on home.
+- A playground's map app button opens it in the chosen map app, such as "Näytä Google Mapsissa". Its menu lists the device's map apps, and the app remembers the choice.
+
+### Changed
+
+- The app has the layout of a map app. The map fills the screen, with the search field on it.
+  - On a phone, one sheet at the bottom holds home, a page, the search results or a playground. Drag it, or close it with Sulje, and ☰ in the search field opens it again. The map's centre and its buttons stay above the sheet.
+  - On a wide screen, a panel at the map's top left holds them. A page or a playground grows it to full height, and the map's centre moves beside it.
+- Home shows the progress in the municipality at the map's centre and five shortcuts: Lähimmät, Suodattimet, Tilastot, Omat tiedot and Valikko. Valikko lists the other pages and the other language.
+- Typing in the search field opens the panel for the results, and clearing it closes the panel again if typing opened it.
+- The Suodattimet page has all the filters, the visits filter and "Piilota nimettömät" included.
+- A playground's visit is a button, "Merkitse käydyksi", which reads "Vierailtu" once visited. Its days, note, source and edit mode are under Kaikki tiedot, closed at first.
+- One map app button replaces a playground's three map links.
+- A layers button with a menu of thumbnails replaces the Kartta / Ilmakuva switch.
+- The icons are Phosphor's, in place of Lucide's. Export's arrow points out of its tray, and import's into it.
+- The app's JavaScript has a size budget of 50 KB gzipped, up from 40 KB, not counting the map libraries.
+- The end-to-end tests also run on a phone-sized screen with touch.
+
+### Removed
+
+- The blue bar at the top of the panels, and the menu button on the map.
+
 ## [2026.12.13.2] - 2026-12-13
 
 ### Changed
