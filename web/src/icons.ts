@@ -4,6 +4,7 @@
 // playground, also has the path of Phosphor's fill weight, which src/icon.tsx draws below the
 // outline.
 
+import checkCircleFillSvg from '@phosphor-icons/core/fill/check-circle-fill.svg?raw';
 import mapPinFillSvg from '@phosphor-icons/core/fill/map-pin-fill.svg?raw';
 import starFillSvg from '@phosphor-icons/core/fill/star-fill.svg?raw';
 import arrowLeftSvg from '@phosphor-icons/core/regular/arrow-left.svg?raw';
@@ -58,6 +59,8 @@ export const CaretRight: IconShape = { d: path(caretRightSvg) };
 export const CaretUp: IconShape = { d: path(caretUpSvg) };
 export const ChartBar: IconShape = { d: path(chartBarSvg) };
 export const Check: IconShape = { d: path(checkSvg) };
+/** A check cut out of a filled disc: Phosphor's fill weight, for a visited playground. */
+export const CheckCircleFill: IconShape = { d: path(checkCircleFillSvg) };
 export const Compass: IconShape = { d: path(compassSvg) };
 export const Database: IconShape = { d: path(databaseSvg) };
 export const DownloadSimple: IconShape = { d: path(downloadSimpleSvg) };

@@ -5,7 +5,7 @@ import type { ComponentChildren, TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatDate, t } from '../i18n';
 import { Icon } from '../icon';
-import { CalendarPlus, Check, Star, X } from '../icons';
+import { CalendarPlus, Check, CheckCircleFill, Star, X } from '../icons';
 import { visits } from '../state';
 import {
   recordVisit,
@@ -57,7 +57,7 @@ export function VisitSection({
           aria-pressed={visited}
           onClick={onVisitedClick}
         >
-          {visited ? <VisitedMark /> : <Icon icon={Check} size={20} />}
+          {visited ? <Icon icon={CheckCircleFill} size={22} /> : <Icon icon={Check} size={20} />}
           {visited ? t('visited') : t('markVisited')}
         </button>
         {children}
@@ -98,23 +98,6 @@ export function VisitRecord({ playgroundId }: { playgroundId: number }) {
       <VisitDates playgroundId={playgroundId} dates={visit.dates} />
       <Note playgroundId={playgroundId} note={visit.note ?? ''} />
     </>
-  );
-}
-
-/** A check in a filled disc. */
-function VisitedMark() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="11" class="visited-disc" />
-      <path
-        d="M17 8 10.1 14.9 7 11.8"
-        fill="none"
-        stroke="#ffffff"
-        stroke-width="2.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
   );
 }
 

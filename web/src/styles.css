@@ -844,8 +844,9 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   border: 2px solid var(--visited);
 }
 
-.visited-disc {
-  fill: var(--visited);
+/* The disc: Phosphor's check circle, filled, whose check shows the button through it. */
+.button.visited[aria-pressed="true"] svg {
+  color: var(--visited);
 }
 
 .rating {
