@@ -2,9 +2,10 @@
 // screen (src/sidebar/panel.tsx) and the sheet's on a phone (src/sheet/phone.tsx), unless a
 // playground is open. The search field is above it (src/sidebar/search-field.tsx).
 //
-// The home page has the user's progress in the municipality at the map's centre, and shortcuts to the filters, the statistics and the user's data. A fourth, Valikko, lists the
-// other pages: the playgrounds nearest to the map's centre, the user's changes to the map, the
-// page about the app and the other language. The about page links to the legend of the map's
+// The home page has the user's progress in the municipality at the map's centre, and shortcuts
+// to the playgrounds nearest to the map's centre, the filters, the statistics and the user's
+// data. A fifth, Valikko, lists the other pages: the user's changes to the map, the page about
+// the app and the other language. The about page links to the legend of the map's
 // symbols and to the sources and licences. A page opens in the sidebar, and the back button or
 // Escape returns to where it was opened.
 
@@ -184,7 +185,6 @@ function MenuList({ loaded }: { loaded: boolean }) {
   return (
     <nav class="nav" aria-label={t('menu')}>
       <ul ref={list}>
-        {loaded && <NavRow page="nearest" />}
         {loaded && <NavRow page="edits" value={editsValue()} />}
         <NavRow page="about" />
         <LanguageRow />

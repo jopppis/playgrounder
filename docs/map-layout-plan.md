@@ -57,6 +57,10 @@ Decided by the owner on 2026-12-14, while trying step 6:
 
 14. **Kaikki tiedot.** A playground shows its visit, the map app button and, once visited, its rating. Its days and note, its source and edit mode are under a disclosure, Kaikki tiedot, on every playground, so that marking a visit moves nothing. It is closed at first, and stays as the user leaves it for the next playground until a reload.
 
+Decided by the owner on 2026-12-16, while reviewing phase 3:
+
+15. **Lähimmät is a shortcut.** Home has five shortcuts: Lähimmät, Suodattimet, Tilastot, Omat tiedot and Valikko, and Lähimmät leikkipaikat leaves the Valikko list. This replaces the last sentence of decision 1 and the list's first row in decision 2. The shortcut's label is "Lähimmät", and its name the page's title.
+
 ## Open decisions
 
 1. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.

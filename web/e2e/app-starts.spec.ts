@@ -75,12 +75,11 @@ test('Valikko lists the other pages, and Escape or the map closes the list', asy
   // Valikko leaves the row, and the focus goes to the list's first row.
   await expect(menu).toBeHidden();
   await expect(list.getByRole('button')).toHaveText([
-    'Lähimmät leikkipaikat',
     'Muutoksesi karttaan',
     'Tietoa Leikkipuistokartasta',
     'In English',
   ]);
-  await expect(list.getByRole('button', { name: 'Lähimmät leikkipaikat' })).toBeFocused();
+  await expect(list.getByRole('button', { name: 'Muutoksesi karttaan' })).toBeFocused();
 
   // Back from a page returns to its row in the list.
   await list.getByRole('button', { name: 'Tietoa Leikkipuistokartasta' }).click();

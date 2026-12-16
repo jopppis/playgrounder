@@ -4,10 +4,10 @@
 import {
   ChartColumn,
   ChevronRight,
+  Compass,
   HardDrive,
   type IconNode,
   Info,
-  List,
   MapPinPen,
   Menu,
   Scale,
@@ -25,7 +25,7 @@ export const PAGES: Record<
   Exclude<SidebarPage, 'home'>,
   { icon: IconNode; title: () => string }
 > = {
-  nearest: { icon: List, title: () => t('nearestTitle') },
+  nearest: { icon: Compass, title: () => t('nearestTitle') },
   filters: { icon: SlidersHorizontal, title: () => t('filters') },
   stats: { icon: ChartColumn, title: () => t('stats') },
   edits: { icon: MapPinPen, title: () => t('editsTitle') },
@@ -56,14 +56,15 @@ export function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; va
 }
 
 /**
- * The home page's shortcuts: Suodattimet, Tilastot, Omat tiedot and Valikko, which lists the
- * other pages and leaves the row while the list is open. Suodattimet is filled while filters
- * are on. Only Omat tiedot and Valikko show when the playgrounds failed to load.
+ * The home page's shortcuts: Lähimmät, Suodattimet, Tilastot, Omat tiedot and Valikko, which
+ * lists the other pages and leaves the row while the list is open. Suodattimet is filled while
+ * filters are on. Only Omat tiedot and Valikko show when the playgrounds failed to load.
  */
 export function Shortcuts({ loaded }: { loaded: boolean }) {
   return (
     <nav class="shortcuts" aria-label={t('pages')}>
       <ul>
+        {loaded && <Shortcut page="nearest" label={t('nearestShort')} />}
         {loaded && <Shortcut page="filters" on={isFiltered(filters.value)} />}
         {loaded && <Shortcut page="stats" />}
         <Shortcut page="data" />
@@ -86,20 +87,30 @@ export function Shortcuts({ loaded }: { loaded: boolean }) {
   );
 }
 
-function Shortcut({ page, on = false }: { page: 'filters' | 'stats' | 'data'; on?: boolean }) {
+function Shortcut({
+  page,
+  label,
+  on = false,
+}: {
+  page: 'nearest' | 'filters' | 'stats' | 'data';
+  /** A shorter label than the page's title, which is then the button's name. */
+  label?: string;
+  on?: boolean;
+}) {
   const { icon, title } = PAGES[page];
+  const name = on ? `${title()}, ${t('filtersOn')}` : label && title();
   return (
     <li>
       <button
         type="button"
         class={on ? 'shortcut on' : 'shortcut'}
         data-page={page}
-        // The fill shows it's on. The name, which starts with the label, says so.
-        aria-label={on ? `${title()}, ${t('filtersOn')}` : undefined}
+        // The fill shows it's on, and the name says so. The name starts with the label.
+        aria-label={name || undefined}
         onClick={() => openPage(page)}
       >
         <Icon icon={icon} size={24} />
-        {title()}
+        {label ?? title()}
       </button>
     </li>
   );

@@ -68,6 +68,8 @@ const fi = {
   municipalityMatch: (n: number) => `Kunta, ${countFi(n)}`,
   // The page that lists the playgrounds on the map, nearest to the map's centre first.
   nearestTitle: 'Lähimmät leikkipaikat',
+  // The nearest list's shortcut on the home page, where the title is too long.
+  nearestShort: 'Lähimmät',
   nearestText: 'Kartan keskikohtaa lähimmät ensin.',
   noneShown: 'Suodattimet piilottavat kaikki leikkipaikat.',
   // 21–40 / 6 400
@@ -321,6 +323,7 @@ const en: Strings = {
   firstMatches: (n) => `Showing the first ${n}.`,
   municipalityMatch: (n) => `Municipality, ${countEn(n)}`,
   nearestTitle: 'Nearest playgrounds',
+  nearestShort: 'Nearest',
   nearestText: 'Nearest to the map’s centre first.',
   noneShown: 'The filters hide all playgrounds.',
   range: (first, last, total) =>
