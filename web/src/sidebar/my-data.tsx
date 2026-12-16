@@ -46,7 +46,7 @@ export function BackupReminder() {
     <section class="reminder">
       <p>{t('unsaved')(unsaved)}</p>
       <button type="button" class="button" onClick={exportBackup}>
-        <Icon icon={DownloadSimple} size={18} />
+        <Icon icon={UploadSimple} size={18} />
         {t('exportBackup')}
       </button>
     </section>
@@ -84,7 +84,7 @@ export function MyDataSection() {
               disabled={loading}
               onClick={exportBackup}
             >
-              <Icon icon={DownloadSimple} size={18} />
+              <Icon icon={UploadSimple} size={18} />
               {t('export')}
             </button>
           )}
@@ -183,7 +183,7 @@ function ImportButton({ disabled }: { disabled: boolean }) {
         disabled={disabled}
         onClick={() => input.current?.click()}
       >
-        <Icon icon={UploadSimple} size={18} />
+        <Icon icon={DownloadSimple} size={18} />
         {t('import')}
       </button>
       <input

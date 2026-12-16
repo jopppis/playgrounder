@@ -8,7 +8,7 @@ import { ConfirmDialog, openDialog } from '../confirm';
 import { downloadJson } from '../download';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { ArrowSquareOut, DownloadSimple, MapPinPlus, X } from '../icons';
+import { ArrowSquareOut, MapPinPlus, UploadSimple, X } from '../icons';
 import { edits, goTo, masterById, playgroundsById, selectedId, startAdding } from '../state';
 import {
   changedFields,
@@ -88,7 +88,7 @@ export function EditsSection() {
           <p>{t('sendChanges')}</p>
           <div class="actions">
             <button type="button" class="button" onClick={exportChanges}>
-              <Icon icon={DownloadSimple} size={18} />
+              <Icon icon={UploadSimple} size={18} />
               {t('exportChanges')}
             </button>
           </div>
