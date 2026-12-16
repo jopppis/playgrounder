@@ -30,8 +30,7 @@ STATUSES = ("active", "excluded", "deleted")
 MANUAL_FIELDS = ("name", "geometry", "supervised")
 
 OSM_REF = re.compile(r"osm:(node|way|relation)/[1-9][0-9]*")
-# Municipal open data. The prefix names the dataset. pg municipal-sync keeps all but oulu
-# up to date.
+# Municipal open data. The prefix names the dataset. pg municipal-sync keeps them up to date.
 MUNICIPAL_DATASETS = {
     "hel": "Helsinki region service map (Helsinki, Espoo, Vantaa, Kauniainen)",
     "tku": "Turku and Kaarina playgrounds",

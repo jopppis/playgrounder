@@ -16,9 +16,6 @@ records:
   adds such a unit anyway, and --ignore records it as a tombstone, so that it isn't
   proposed again.
 
-Oulu's data isn't synced: its WFS service didn't answer on 2026-12-11, so Oulu's records
-stay as 0.x imported them.
-
 It writes nothing if more than 5% of a dataset's active records would go, because a broken
 response looks like playgrounds vanishing. --allow-removals lifts that limit. Nor does it
 write anything if the result fails pg validate.
@@ -30,6 +27,7 @@ data", has the steps.
 
 import argparse
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -39,6 +37,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import pyproj
 
@@ -77,15 +76,20 @@ class Unit:
 # Reading the datasets
 
 
-def _get(url: str) -> Any:
+def _read(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
-            return json.loads(response.read())
+            return response.read()
     except urllib.error.HTTPError as error:
         raise SyncError(f"{url}: HTTP {error.code} {error.reason}") from None
     except (urllib.error.URLError, OSError) as error:
         raise SyncError(f"{url}: {getattr(error, 'reason', error)}") from None
+
+
+def _get(url: str) -> Any:
+    try:
+        return json.loads(_read(url))
     except ValueError:
         raise SyncError(f"{url}: the response is not JSON") from None
 
@@ -167,6 +171,52 @@ def fetch_tre() -> list[Unit]:
     return units
 
 
+# Oulu playgrounds, from Oulu's WFS. It serves only GML, and 100 features unless asked for
+# more. Its EPSG:3067 points are easting, northing.
+OULU = (
+    "https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx?service=WFS&version=1.0.0"
+    "&request=GetFeature&typeName=gis:Leikkipaikat&srsName=EPSG:3067&maxFeatures={}"
+)
+OULU_MAX = 10_000
+OULU_CRS = "EPSG:3067"
+GML = "{http://www.opengis.net/gml}"
+GIS = "{http://www.tekla.com/schemas/gis}"
+
+
+def oulu_name(tunnus: str) -> str | None:
+    """A playground's name from its ID, as 0.x made it, but with a capital after a hyphen:
+    "564 PORKKANAKUJAN LEIKKIPAIKKA" gives "Porkkanakujan leikkipaikka", and "564
+    MERI-TOPPILAN KESKUSLEIKKIPUISTO" gives "Meri-Toppilan keskusleikkipuisto"."""
+    name = tunnus.strip().removeprefix("564 ").capitalize()
+    return schema.tidy_name(re.sub(r"-(\w)", lambda m: "-" + m[1].upper(), name))
+
+
+def fetch_oulu() -> list[Unit]:
+    url = OULU.format(OULU_MAX)
+    try:
+        root = ElementTree.fromstring(_read(url))
+    except ElementTree.ParseError:
+        raise SyncError(f"{url}: the response is not XML") from None
+    if not root.tag.endswith("FeatureCollection"):
+        message = " ".join("".join(root.itertext()).split())
+        raise SyncError(f"{url}: {message or root.tag}")
+    to_lonlat = pyproj.Transformer.from_crs(OULU_CRS, "OGC:CRS84", always_xy=True)
+    units = []
+    for feature in root.iter(f"{GIS}Leikkipaikat"):
+        tunnus = feature.findtext(f"{GIS}Tunnus") or ""
+        point = feature.find(f"{GIS}Geometry/{GML}Point")
+        if point is None:
+            raise SyncError(f"oulu: {tunnus or 'a playground'} has no point")
+        if not point.get("srsName", "").endswith("#" + OULU_CRS.partition(":")[2]):
+            raise SyncError(f"oulu: {tunnus} is in {point.get('srsName')}, not {OULU_CRS}")
+        x, y = map(float, (point.findtext(f"{GML}coordinates") or "").split(",")[:2])
+        lon, lat = to_lonlat.transform(x, y)
+        units.append(Unit(f"oulu:{tunnus.strip()}", lon, lat, oulu_name(tunnus)))
+    if len(units) >= OULU_MAX:
+        raise SyncError(f"oulu: the service returned {len(units):,} playgrounds, its limit")
+    return units
+
+
 @dataclass(frozen=True)
 class Dataset:
     prefix: str
@@ -179,10 +229,8 @@ DATASETS = (
     # The dataset covers Kaarina too, which is OSM's, as in 0.x.
     Dataset("tku", frozenset({"853"}), fetch_tku),
     Dataset("tre", frozenset({"837"}), fetch_tre),
+    Dataset("oulu", frozenset({"564"}), fetch_oulu),
 )
-# Oulu's dataset, gis:leikkipaikat in https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx,
-# isn't read: the service refused connections on 2026-12-11.
-NOT_SYNCED = {"oulu": frozenset({"564"})}
 
 
 def fetch(datasets: Iterable[Dataset] = DATASETS) -> dict[str, list[Unit]]:
@@ -258,7 +306,7 @@ def sync(
     """The rows brought up to date with the datasets in `units`. Other datasets' records,
     and the input rows, are left as they were."""
     add, ignore = set(add), set(ignore)
-    cities = {d.prefix: d.cities for d in DATASETS} | NOT_SYNCED
+    cities = {d.prefix: d.cities for d in DATASETS}
     synced = [
         r
         for r in rows

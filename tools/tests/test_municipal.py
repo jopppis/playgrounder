@@ -44,11 +44,9 @@ def by_id(outcome: municipal.Outcome) -> dict[int, Playground]:
 
 
 def test_datasets_cover_the_cities_where_municipal_data_comes_first():
-    cities = set().union(*(d.cities for d in municipal.DATASETS), *municipal.NOT_SYNCED.values())
+    cities = set().union(*(d.cities for d in municipal.DATASETS))
     assert cities == set(osm.MUNICIPAL_DATA_CITIES)
-    assert {d.prefix for d in municipal.DATASETS} | set(municipal.NOT_SYNCED) == set(
-        schema.MUNICIPAL_DATASETS
-    )
+    assert {d.prefix for d in municipal.DATASETS} == set(schema.MUNICIPAL_DATASETS)
 
 
 # Reading the datasets
@@ -141,6 +139,68 @@ def test_fetch_tre_projects_points_and_marks_planned_playgrounds(monkeypatch):
     body["crs"]["properties"]["name"] = "urn:ogc:def:crs:EPSG::4326"
     with pytest.raises(municipal.SyncError, match="not EPSG:3878"):
         municipal.fetch_tre()
+
+
+@pytest.mark.parametrize(
+    ("tunnus", "name"),
+    [
+        ("564 PORKKANAKUJAN LEIKKIPAIKKA", "Porkkanakujan leikkipaikka"),
+        ("564 Navettakankaan leikkipaikka", "Navettakankaan leikkipaikka"),
+        ("564 MERI-TOPPILAN KESKUSLEIKKIPUISTO", "Meri-Toppilan keskusleikkipuisto"),
+        ("564 ÄIMÄRAUTION LEIKKIPAIKKA ", "Äimäraution leikkipaikka"),
+    ],
+)
+def test_oulu_name(tunnus, name):
+    assert municipal.oulu_name(tunnus) == name
+
+
+OULU_GML = """<?xml version="1.0" encoding="utf-8"?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs"
+ xmlns:gml="http://www.opengis.net/gml" xmlns:gis="http://www.tekla.com/schemas/gis">
+ <gml:featureMember><gis:Leikkipaikat>
+  <gis:Tunnus>564 LETONPUISTON LEIKKIPAIKKA</gis:Tunnus>
+  <gis:Geometry><gml:Point srsName="http://www.opengis.net/gml/srs/epsg.xml#{srid}">
+   <gml:coordinates>421028.732,7223068.482,0.000</gml:coordinates>
+  </gml:Point></gis:Geometry>
+ </gis:Leikkipaikat></gml:featureMember>
+</wfs:FeatureCollection>"""
+
+
+def test_fetch_oulu_projects_points_and_asks_for_every_playground(monkeypatch):
+    asked = []
+
+    def read(url: str) -> bytes:
+        asked.append(url)
+        return OULU_GML.format(srid=3067).encode()
+
+    monkeypatch.setattr(municipal, "_read", read)
+    [only] = municipal.fetch_oulu()
+    assert f"maxFeatures={municipal.OULU_MAX}" in asked[0]
+    assert (only.ref, only.name) == (
+        "oulu:564 LETONPUISTON LEIKKIPAIKKA",
+        "Letonpuiston leikkipaikka",
+    )
+    # Where the service puts the same point when asked for EPSG:4326.
+    assert only.lon == pytest.approx(25.3175292, abs=1e-6)
+    assert only.lat == pytest.approx(65.1216872, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("body", "error"),
+    [
+        (OULU_GML.format(srid=4326), "not EPSG:3067"),
+        (
+            '<ServiceExceptionReport xmlns="http://www.opengis.net/ogc">'
+            "<ServiceException>Unknown layer</ServiceException></ServiceExceptionReport>",
+            "Unknown layer",
+        ),
+        ("<html>Down</html", "not XML"),
+    ],
+)
+def test_fetch_oulu_refuses_what_isnt_its_data(monkeypatch, body, error):
+    monkeypatch.setattr(municipal, "_read", lambda url: body.encode())
+    with pytest.raises(municipal.SyncError, match=error):
+        municipal.fetch_oulu()
 
 
 def test_fetch_refuses_an_empty_dataset_and_one_that_lists_a_unit_twice():
