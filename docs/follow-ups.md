@@ -23,7 +23,9 @@
    Done when nothing needs fixing, or each fix is a new step here.
 
 2. **Check more cities for open playground data.** Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu. Everywhere else the playgrounds come from OSM, where many are unnamed or missing.
+   - Stop discarding OSM data for cities with open data. Add a rule like no two playgrounds can be within 200m of each other. If there are, open data overrides OSM, named playground overrides unnamed. If any conflicts remain, ask user to provide more rules or something.
    - Start with the largest cities, such as Jyväskylä, Kuopio, Lahti, Pori, Kouvola, Joensuu, Lappeenranta, Vaasa, Hämeenlinna, Seinäjoki and Rovaniemi.
+   - Add data from Kaarina which comes from same source as Turku.
    - Look on avoindata.suomi.fi (search for "leikkipaikat" and "leikkipuistot"), in each city's map service (often a WFS layer) and on its open data page.
    - A dataset is worth adding when:
      - its licence allows it with credit, such as CC BY 4.0;
