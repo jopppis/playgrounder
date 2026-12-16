@@ -12,6 +12,7 @@
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { GLYPH_EYE, GLYPH_HANDLE, GLYPH_LINES, GLYPH_SHAPE_EDGE, GLYPH_SHAPES } from '../glyph';
+import { CheckFatFill } from '../icons';
 import type { Theme } from './style';
 
 export const MARKER = 'playground';
@@ -31,8 +32,7 @@ const BADGE_RADIUS = 8;
 const BADGE_OFFSET = 18;
 /** The badge image's width, with the badge's edge. */
 const BADGE_SIZE = 2 * (BADGE_RADIUS + EDGE);
-/** Lucide's check, and its width on the badge. */
-const CHECK = 'M20 6 9 17l-5-5';
+/** The check's width on the badge: Phosphor's check-fat, filled, on its 256-unit grid. */
 const CHECK_SIZE = 11;
 
 /**
@@ -146,15 +146,12 @@ function disc(c: CanvasRenderingContext2D, x: number, y: number, radius: number,
 function drawBadge(c: CanvasRenderingContext2D, x: number, y: number, colours: MarkerColours) {
   disc(c, x, y, BADGE_RADIUS + EDGE, colours.ground);
   disc(c, x, y, BADGE_RADIUS, colours.badge);
-  // Lucide's check, heavier than its 2 units, so it shows at this size.
+  // Phosphor's heaviest check, so it shows at this size.
   c.save();
   c.translate(x - CHECK_SIZE / 2, y - CHECK_SIZE / 2);
-  c.scale(CHECK_SIZE / 24, CHECK_SIZE / 24);
-  c.lineWidth = 3.5;
-  c.lineCap = 'round';
-  c.lineJoin = 'round';
-  c.strokeStyle = colours.onBadge;
-  c.stroke(new Path2D(CHECK));
+  c.scale(CHECK_SIZE / 256, CHECK_SIZE / 256);
+  c.fillStyle = colours.onBadge;
+  c.fill(new Path2D(CheckFatFill.d));
   c.restore();
 }
 

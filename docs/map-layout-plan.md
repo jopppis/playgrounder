@@ -63,7 +63,7 @@ Decided by the owner on 2026-12-16, while reviewing phase 3:
 
 Decided by the owner on 2026-12-16, after comparing six icon sets (https://claude.ai/artifact/8nN35nKX5hGh3omeSvAQRZ):
 
-16. **Phosphor icons.** Phosphor's regular weight replaces Lucide drawn at a 3-unit stroke, whose detailed shapes filled in. `web/src/icons.ts` takes each icon's path from the SVG files of `@phosphor-icons/core`, and the `lucide` package goes. The check on a visited playground's marker stays Lucide's, drawn in `web/src/map/markers.ts`, and so does its line in the licences. MapLibre's controls keep their own icons.
+16. **Phosphor icons.** Phosphor's regular weight replaces Lucide drawn at a 3-unit stroke, whose detailed shapes filled in. `web/src/icons.ts` takes each icon's path from the SVG files of `@phosphor-icons/core`, and the `lucide` package goes. The check on a visited playground's marker is Phosphor's check-fat in its fill weight, drawn in `web/src/map/markers.ts`: the regular and bold checks are too thin on its 16 px badge (owner's choice, 2026-12-16), and Lucide's line leaves the licences. MapLibre's controls keep their own icons.
 
 Decided by the owner on 2026-12-16, after comparing three ways to draw the row (https://claude.ai/artifact/Uf5ocb6JyPkrX7B2zaDkKJ):
 

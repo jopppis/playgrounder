@@ -47,8 +47,6 @@ const LIBRARIES = [
   ['Preact Signals', 'MIT'],
   ['idb', 'ISC'],
   ['Phosphor Icons', 'MIT'],
-  // The check on a visited playground's marker (src/map/markers.ts).
-  ['Lucide', 'ISC'],
 ];
 
 export function Licences() {
