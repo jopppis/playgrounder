@@ -6,10 +6,10 @@
 // The list is a popover, in the top layer, so that the panel's scrolling doesn't cut it off. It
 // is placed beside the button as it opens, and closes when anything else scrolls.
 
-import { Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { ArrowSquareOut, CaretDown, CaretUp, Check } from '../icons';
 import { mapApp, wide } from '../state';
 import { saveSetting } from '../store/local';
 import { chosenMapApp, type MapApp, mapAppLink, mapApps } from './map-links';
@@ -84,7 +84,7 @@ export function MapAppButton({ name, point }: { name: string | undefined; point:
       }}
     >
       <a class="map-app-main" href={mapAppLink(current, name, point)} {...target(current)}>
-        <Icon icon={ExternalLink} size={18} />
+        <Icon icon={ArrowSquareOut} size={18} />
         {t(`showIn.${current}`)}
       </a>
       <button
@@ -97,7 +97,7 @@ export function MapAppButton({ name, point }: { name: string | undefined; point:
         aria-controls={listId}
         onClick={() => setOpen(!open)}
       >
-        <Icon icon={open ? ChevronUp : ChevronDown} size={20} />
+        <Icon icon={open ? CaretUp : CaretDown} size={20} />
       </button>
       <ul ref={list} id={listId} class="map-apps" popover="manual">
         {apps.map((app) => (

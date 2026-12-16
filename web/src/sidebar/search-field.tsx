@@ -7,11 +7,11 @@
 // On a wide screen a button at its end collapses the panel to the field: a chevron while the
 // panel shows home, and ☰ in its place while it is collapsed, which opens it again.
 
-import { ChevronUp, Menu, Search, X } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useRef } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { CaretUp, List, MagnifyingGlass, X } from '../icons';
 import { detailsOpen, placing, selectedId, sidebarOpen } from '../state';
 import { chooseResult, firstResult, query } from './search-results';
 import { closeSidebar, openForSearch, openSidebar } from './sidebar';
@@ -27,7 +27,7 @@ export function SearchField({ toggle = false }: { toggle?: boolean }) {
   return (
     <search>
       <form class="search" onSubmit={onSubmit}>
-        <Icon icon={Search} size={18} />
+        <Icon icon={MagnifyingGlass} size={18} />
         <input
           ref={field}
           type="search"
@@ -69,7 +69,7 @@ export function SearchField({ toggle = false }: { toggle?: boolean }) {
             aria-expanded={open}
             onClick={open ? closeSidebar : openSidebar}
           >
-            <Icon icon={open ? ChevronUp : Menu} size={22} />
+            <Icon icon={open ? CaretUp : List} size={22} />
           </button>
         )}
       </form>

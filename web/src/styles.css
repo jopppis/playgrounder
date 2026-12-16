@@ -140,6 +140,9 @@ summary,
 
 .pin svg {
   display: block;
+}
+
+.pin .icon-fill {
   fill: Canvas;
 }
 
@@ -871,8 +874,13 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   color: var(--accent-edge);
 }
 
-/* A chosen star is yellow inside its edge. */
-.star svg[fill="currentColor"] {
+/* An icon's filled shape, below its outline (src/icon.tsx): empty unless the place colours it.
+   A chosen star is yellow inside its edge. */
+.icon-fill {
+  fill: none;
+}
+
+.filled .icon-fill {
   fill: var(--accent);
 }
 
@@ -893,12 +901,12 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
 
 /* With a mouse, the stars up to the one under the pointer fill. */
 @media (hover: hover) {
-  .stars:hover svg {
+  .stars:hover .icon-fill {
     fill: none;
   }
 
-  .star:hover svg,
-  .star:has(~ .star:hover) svg {
+  .star:hover .icon-fill,
+  .star:has(~ .star:hover) .icon-fill {
     fill: var(--accent);
   }
 }
@@ -1170,10 +1178,6 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   display: inline-flex;
   vertical-align: -2px;
   color: var(--accent-edge);
-}
-
-.result-stars svg[fill="currentColor"] {
-  fill: var(--accent);
 }
 
 /* The buttons to the previous and next page of a list. */

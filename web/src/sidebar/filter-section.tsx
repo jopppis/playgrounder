@@ -1,9 +1,9 @@
-import { FunnelX } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useMemo } from 'preact/hooks';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { FunnelX } from '../icons';
 import { filters, mapTarget, shown } from '../state';
 import { saveSetting } from '../store/local';
 import { type Filters, isFiltered, readFilters, SOURCES } from './filters';

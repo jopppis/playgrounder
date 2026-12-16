@@ -1,11 +1,11 @@
 // The user's own record of a playground: whether they have been there, on which days, their
 // rating and a note.
 
-import { CalendarPlus, Check, Star, X } from 'lucide';
 import type { ComponentChildren, TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatDate, t } from '../i18n';
 import { Icon } from '../icon';
+import { CalendarPlus, Check, Star, X } from '../icons';
 import { visits } from '../state';
 import {
   recordVisit,

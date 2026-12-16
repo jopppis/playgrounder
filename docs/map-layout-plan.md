@@ -61,6 +61,10 @@ Decided by the owner on 2026-12-16, while reviewing phase 3:
 
 15. **Lähimmät is a shortcut.** Home has five shortcuts: Lähimmät, Suodattimet, Tilastot, Omat tiedot and Valikko, and Lähimmät leikkipaikat leaves the Valikko list. This replaces the last sentence of decision 1 and the list's first row in decision 2. The shortcut's label is "Lähimmät", and its name the page's title.
 
+Decided by the owner on 2026-12-16, after comparing six icon sets (https://claude.ai/artifact/8nN35nKX5hGh3omeSvAQRZ):
+
+16. **Phosphor icons.** Phosphor's regular weight replaces Lucide drawn at a 3-unit stroke, whose detailed shapes filled in. `web/src/icons.ts` takes each icon's path from the SVG files of `@phosphor-icons/core`, and the `lucide` package goes. The check on a visited playground's marker stays Lucide's, drawn in `web/src/map/markers.ts`, and so does its line in the licences. MapLibre's controls keep their own icons.
+
 ## Open decisions
 
 1. **The app's name.** "Leikkipuistokartta" shows only in the browser's tab, on the about page and in a hidden heading. The top of the wide-screen panel could show it, at about 30 px.

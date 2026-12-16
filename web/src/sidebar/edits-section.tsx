@@ -3,12 +3,12 @@
 // attaches the file to a new GitHub issue, and the maintainer merges it with
 // `pg apply-changes`.
 
-import { Download, ExternalLink, MapPinPlus, X } from 'lucide';
 import { useRef, useState } from 'preact/hooks';
 import { ConfirmDialog, openDialog } from '../confirm';
 import { downloadJson } from '../download';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { ArrowSquareOut, DownloadSimple, MapPinPlus, X } from '../icons';
 import { edits, goTo, masterById, playgroundsById, selectedId, startAdding } from '../state';
 import {
   changedFields,
@@ -88,14 +88,14 @@ export function EditsSection() {
           <p>{t('sendChanges')}</p>
           <div class="actions">
             <button type="button" class="button" onClick={exportChanges}>
-              <Icon icon={Download} size={18} />
+              <Icon icon={DownloadSimple} size={18} />
               {t('exportChanges')}
             </button>
           </div>
           <p class="external-link">
             <a href={newIssueUrl(t('issueTitle'))} target="_blank" rel="noreferrer">
               {t('newIssue')}
-              <Icon icon={ExternalLink} size={16} />
+              <Icon icon={ArrowSquareOut} size={16} />
             </a>
           </p>
         </>

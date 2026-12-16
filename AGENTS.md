@@ -71,7 +71,7 @@ Staging holds one deploy at a time: the last one. The label leaves the base map 
   - no eyebrow labels, decorative badges, emoji or gradients;
   - literal copy;
   - whitespace instead of card boxes;
-  - one single-weight icon set (Lucide, drawn with a 3-unit stroke to match MapLibre's map controls);
+  - one single-weight icon set: Phosphor's regular weight, from `@phosphor-icons/core` through `web/src/icons.ts`;
   - states that differ by shape or fill, not by colour alone.
 
   MapLibre's map controls (zoom, location, attribution) are the exception to the last two: they keep MapLibre's own icons, at the owner's decision.

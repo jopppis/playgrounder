@@ -1,21 +1,21 @@
 // The sidebar's pages besides home, and what opens them: the home page's shortcuts, and the
 // rows of Valikko's list and of the about page, which has the legend and the licences.
 
-import {
-  ChartColumn,
-  ChevronRight,
-  Compass,
-  HardDrive,
-  type IconNode,
-  Info,
-  MapPinPen,
-  Menu,
-  Scale,
-  Shapes,
-  SlidersHorizontal,
-} from 'lucide';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import {
+  CaretRight,
+  ChartBar,
+  Compass,
+  Database,
+  type IconShape,
+  Info,
+  List,
+  MapPinLine,
+  Scales,
+  Shapes,
+  SlidersHorizontal,
+} from '../icons';
 import { filters, menuOpen, type SidebarPage } from '../state';
 import { isFiltered } from './filters';
 import { openMenu, openPage } from './navigation';
@@ -23,16 +23,16 @@ import { openMenu, openPage } from './navigation';
 /** The pages besides home: their icons and titles. */
 export const PAGES: Record<
   Exclude<SidebarPage, 'home'>,
-  { icon: IconNode; title: () => string }
+  { icon: IconShape; title: () => string }
 > = {
   nearest: { icon: Compass, title: () => t('nearestTitle') },
   filters: { icon: SlidersHorizontal, title: () => t('filters') },
-  stats: { icon: ChartColumn, title: () => t('stats') },
-  edits: { icon: MapPinPen, title: () => t('editsTitle') },
-  data: { icon: HardDrive, title: () => t('myData') },
+  stats: { icon: ChartBar, title: () => t('stats') },
+  edits: { icon: MapPinLine, title: () => t('editsTitle') },
+  data: { icon: Database, title: () => t('myData') },
   about: { icon: Info, title: () => t('aboutTitle') },
   legend: { icon: Shapes, title: () => t('legendTitle') },
-  licences: { icon: Scale, title: () => t('licencesTitle') },
+  licences: { icon: Scales, title: () => t('licencesTitle') },
 };
 
 /**
@@ -49,7 +49,7 @@ export function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; va
           <span class="nav-title">{title()}</span>
           {value && <span class="nav-value">{value}</span>}
         </span>
-        <Icon icon={ChevronRight} size={20} />
+        <Icon icon={CaretRight} size={20} />
       </button>
     </li>
   );
@@ -77,7 +77,7 @@ export function Shortcuts({ loaded }: { loaded: boolean }) {
               aria-expanded="false"
               onClick={openMenu}
             >
-              <Icon icon={Menu} size={24} />
+              <Icon icon={List} size={24} />
               {t('menu')}
             </button>
           </li>

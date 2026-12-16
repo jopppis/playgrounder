@@ -10,10 +10,10 @@
 // Escape returns to where it was opened.
 
 import { effect } from '@preact/signals';
-import { ArrowLeft, Languages, X } from 'lucide';
 import { useEffect, useRef } from 'preact/hooks';
 import { type Lang, lang, t } from '../i18n';
 import { Icon } from '../icon';
+import { ArrowLeft, Translate, X } from '../icons';
 import {
   detailsOpen,
   edits,
@@ -239,7 +239,7 @@ function LanguageRow() {
           void saveSetting('language', other);
         }}
       >
-        <Icon icon={Languages} size={22} />
+        <Icon icon={Translate} size={22} />
         <span class="nav-text">
           <span class="nav-title">{t('otherLanguage')}</span>
         </span>

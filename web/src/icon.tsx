@@ -1,30 +1,33 @@
-// Lucide icons. The lucide package gives each icon as plain SVG elements,
-// which this draws with Lucide's own attributes, but with a stroke of 3 units instead of 2. That
-// matches the weight of MapLibre's map controls, which look better beside them. Its Preact
-// package cost 2 KB more.
+// Draws an icon of src/icons.ts.
 
-import type { IconNode } from 'lucide';
-import { h } from 'preact';
+import type { IconShape } from './icons';
 
 /**
- * An icon, hidden from screen readers: the control around it carries the name. `fill`
- * fills the shape, such as a chosen star.
+ * An icon, hidden from screen readers: the control around it carries the name. An icon with a
+ * filled shape draws it below the outline, in the `.icon-fill` colour of its place, and `fill`
+ * marks it filled, such as a chosen star (src/styles.css).
  */
-export function Icon({ icon, size = 24, fill }: { icon: IconNode; size?: number; fill?: boolean }) {
+export function Icon({
+  icon,
+  size = 24,
+  fill,
+}: {
+  icon: IconShape;
+  size?: number;
+  fill?: boolean;
+}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
-      fill={fill ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      stroke-width="3"
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      viewBox="0 0 256 256"
+      fill="currentColor"
+      class={fill ? 'filled' : undefined}
       aria-hidden="true"
     >
-      {icon.map(([tag, attrs]) => h(tag, attrs))}
+      {icon.fill && <path class="icon-fill" d={icon.fill} />}
+      <path d={icon.d} />
     </svg>
   );
 }

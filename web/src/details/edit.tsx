@@ -6,13 +6,13 @@
 // dragging it, tapping it or with the keyboard.
 
 import { signal } from '@preact/signals';
-import { Move, Pencil } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ConfirmDialog, openDialog } from '../confirm';
 import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { ArrowsOutCardinal, PencilSimple } from '../icons';
 import { PLAYGROUND_ZOOM } from '../map/playgrounds';
 import { closeDetails, edits, focusMap, mapView, masterById, placing } from '../state';
 import { cleanName, type Fields, fieldsOf, isSettled, NAME_MAX_LENGTH } from '../store/edits';
@@ -87,7 +87,7 @@ export function EditActions({
       {editMode.value && (
         <div class="actions">
           <button type="button" class="button" onClick={onEdit}>
-            <Icon icon={Pencil} size={18} />
+            <Icon icon={PencilSimple} size={18} />
             {t('edit')}
           </button>
           <button
@@ -97,7 +97,7 @@ export function EditActions({
               placing.value = 'move';
             }}
           >
-            <Icon icon={Move} size={18} />
+            <Icon icon={ArrowsOutCardinal} size={18} />
             {t('move')}
           </button>
         </div>

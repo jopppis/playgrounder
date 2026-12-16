@@ -1,10 +1,10 @@
 import { untracked, useSignalEffect } from '@preact/signals';
-import { MapPin } from 'lucide';
 import { useEffect, useState } from 'preact/hooks';
 import { loadPlaygrounds } from './data';
 import type { View } from './hash';
 import { isLang, lang } from './i18n';
 import { Icon } from './icon';
+import { MapPin } from './icons';
 import { loadManifest, type Manifest } from './manifest';
 import { BaseSwitcher } from './map/base-switcher';
 import { MapView } from './map/map-view';

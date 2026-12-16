@@ -2,11 +2,11 @@
 // the sheet on a phone (src/sheet/phone.tsx).
 
 import { signal } from '@preact/signals';
-import { ChevronDown, X } from 'lucide';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { CaretDown, X } from '../icons';
 import { closeDetails, placing, playgrounds, selected, selectedId } from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
@@ -114,7 +114,7 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
       >
         <summary>
           {t('allDetails')}
-          <Icon icon={ChevronDown} size={20} />
+          <Icon icon={CaretDown} size={20} />
         </summary>
         <VisitRecord playgroundId={playground.id} />
         <p class="details-source">{t(`source.${source}`)}</p>

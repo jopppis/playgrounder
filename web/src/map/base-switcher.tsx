@@ -4,10 +4,10 @@
 // which isn't ours to store. Choosing with a pointer closes the menu. The arrow keys move
 // between the choices and leave it open. Escape, a click outside or Tab out closes it.
 
-import { Check, Layers } from 'lucide';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { Check, Stack } from '../icons';
 import { base } from '../state';
 import { saveSetting } from '../store/local';
 // Files of their own, cached for offline use, rather than inlined into the JS.
@@ -70,7 +70,7 @@ export function BaseSwitcher() {
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen(!open)}
       >
-        <Icon icon={Layers} size={22} />
+        <Icon icon={Stack} size={22} />
       </button>
       {/* Only while open, so that the aerial thumbnail loads only when it shows. */}
       {open && (
