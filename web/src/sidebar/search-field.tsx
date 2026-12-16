@@ -1,7 +1,8 @@
 // The search field: at the top of the panel on a wide screen, and on the map on a phone.
 //
 // Typing opens the panel, which lists the results, and closes an open playground, whose place
-// the results take. Enter goes to the first result, and the button at the end clears the query.
+// the results take. A panel that typing opened closes again once the query is cleared. Enter
+// goes to the first result, and the button at the end clears the query.
 //
 // On a wide screen a button at its end collapses the panel to the field: a chevron while the
 // panel shows home, and ☰ in its place while it is collapsed, which opens it again.
@@ -13,7 +14,7 @@ import { t } from '../i18n';
 import { Icon } from '../icon';
 import { detailsOpen, placing, selectedId, sidebarOpen } from '../state';
 import { chooseResult, firstResult, query } from './search-results';
-import { closeSidebar, openSidebar } from './sidebar';
+import { closeSidebar, openForSearch, openSidebar } from './sidebar';
 
 export function SearchField({ toggle = false }: { toggle?: boolean }) {
   const field = useRef<HTMLInputElement>(null);
@@ -39,7 +40,7 @@ export function SearchField({ toggle = false }: { toggle?: boolean }) {
               selectedId.value = undefined;
               placing.value = undefined;
             }
-            if (!sidebarOpen.peek()) openSidebar();
+            openForSearch();
           }}
           enterKeyHint="search"
           autocomplete="off"

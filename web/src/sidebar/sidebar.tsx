@@ -8,6 +8,7 @@
 // symbols and to the sources and licences. A page opens in the sidebar, and the back button or
 // Escape returns to where it was opened.
 
+import { effect } from '@preact/signals';
 import { ArrowLeft, Languages, X } from 'lucide';
 import { useEffect, useRef } from 'preact/hooks';
 import { type Lang, lang, t } from '../i18n';
@@ -249,6 +250,7 @@ function LanguageRow() {
 
 /** Opens the panel. It opens at the next start too. */
 export function openSidebar(): void {
+  openedBySearch = false;
   placing.value = undefined;
   // On a wide screen, the open playground's details would cover it.
   if (wide.peek()) selectedId.value = undefined;
@@ -258,9 +260,31 @@ export function openSidebar(): void {
 
 /** Closes the panel, to the search field. It starts closed next time too. */
 export function closeSidebar(): void {
+  openedBySearch = false;
   sidebarOpen.value = false;
   menuOpen.value = false;
   void saveSetting('sidebarOpen', false);
   // Back to the button that opens it again, once that shows.
   setTimeout(() => document.querySelector<HTMLElement>('.panel-toggle')?.focus());
 }
+
+/** Whether the panel is open only for the search results, as typing opened it. */
+let openedBySearch = false;
+
+/**
+ * Opens the closed panel for the search results, while there is a query. Clearing it closes the
+ * panel again, as it was. The saved setting stays as the user left it.
+ */
+export function openForSearch(): void {
+  if (sidebarOpen.peek()) return;
+  placing.value = undefined;
+  sidebarOpen.value = true;
+  openedBySearch = true;
+}
+
+effect(() => {
+  if (query.value !== '' || !openedBySearch) return;
+  openedBySearch = false;
+  sidebarOpen.value = false;
+  menuOpen.value = false;
+});

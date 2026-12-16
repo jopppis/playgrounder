@@ -212,7 +212,7 @@ These parts look the same in both layouts, so they come first, and the layout st
    - The panel opens at start unless the user collapsed it: home is what board 9 shows.
    - The chevron and ☰ are one button with `aria-expanded`. Collapsed, it keeps the old menu button's name, "Haku, suodattimet ja tilastot"; open, it is "Pienennä paneeli".
    - A page's Sulje returns home, as does its Back. The chevron shows only with home or the collapsed field.
-   - Typing in the search field opens the panel, and closes an open playground, whose place the results take. Closing a playground chosen from the results returns to them.
+   - Typing in the search field opens the panel, and closes an open playground, whose place the results take. Closing a playground chosen from the results returns to them. A panel or sheet that typing opened closes again once the query is cleared, by its X or Escape, as the owner found on 2026-12-15 that it stayed open.
    - The padding is `mapInset` in `web/src/state.ts`, which `followInset` in `web/src/map/map-view.tsx` applies. Until the user first touches the map, a change of padding keeps the centre rather than the content, so that a link opens with its place beside the panel, as `keepContentOnResize` did.
 
 8. **Phones** (boards 1 to 6 and 13).

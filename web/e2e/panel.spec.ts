@@ -67,3 +67,14 @@ test('typing in the search field shows the results in place of a playground', as
   await expect(searchField(page)).toHaveValue('');
   await expect(home(page)).toBeVisible();
 });
+
+test('a panel that typing opened collapses again once the search is cleared', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pienennä paneeli' }).click();
+  await expect(sidebar(page)).toBeHidden();
+  await searchField(page).fill('silta');
+  await expect(sidebar(page)).toBeVisible();
+  await searchField(page).press('Escape');
+  await expect(sidebar(page)).toBeHidden();
+  await expect(searchField(page)).toBeFocused();
+});

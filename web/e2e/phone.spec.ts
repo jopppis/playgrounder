@@ -38,6 +38,20 @@ test('Sulje closes the sheet, and ☰ in the search field opens it again', async
   await expect(open).toBeHidden();
 });
 
+test('a sheet that typing opened closes again once the search is cleared', async ({ page }) => {
+  await page.goto('/#12/60.25/24.95');
+  await sidebar(page).getByRole('button', { name: 'Sulje' }).tap();
+  await expect.poll(() => sheetHeight(page)).toBe(0);
+
+  await searchField(page).fill('silta');
+  await expect(sidebar(page).getByRole('region', { name: 'Hae leikkipaikkaa' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tyhjennä haku' }).tap();
+  await expect(page.getByRole('button', { name: 'Haku, suodattimet ja tilastot' })).toBeVisible();
+  await expect.poll(() => sheetHeight(page)).toBe(0);
+  // It stays closed at the next start.
+  expect(await storedSetting(page, 'sidebarOpen')).toBe(false);
+});
+
 test('dragging the sheet down closes it', async ({ page }) => {
   await page.goto('/#12/60.25/24.95');
   await expect(home(page)).toBeVisible();
