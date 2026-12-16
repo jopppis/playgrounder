@@ -266,7 +266,7 @@ These parts look the same in both layouts, so they come first, and the layout st
 
     Done when the new layout is live on https://leikkipuistokartta.fi.
 
-    **Under way 2026-12-16.** The changelog lists the changes under Unreleased, `main` has nothing the branch lacks, and the owner found the layout working on real devices. The pull request is ready for review.
+    **Done 2026-12-16.** The changelog lists the changes under Unreleased, and the owner tried every change on staging on real devices once more, including the day's last ones: asking before a form closes, dragging home higher for Valikko's list, dragging the sheet with a mouse and the marker's check-fat. Pull request #139 merged to `main`, which released it and put it live.
 
 11. Watch the feedback address and the GitHub issues for two weeks after step 10. Fix what breaks, and list the rest in `docs/follow-ups.md`.
 
