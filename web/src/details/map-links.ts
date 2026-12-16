@@ -1,63 +1,54 @@
-// Links that show a playground in other map apps, as 0.x had them: one to the device's own map
-// app, and one to Google Maps on every device, since Android's default map app may be another.
-// OpenStreetMap, where most of the data comes from, gets one on every device too.
+// A playground in another map app: its point, or for Google Maps a search for its name. No
+// directions. Each device lists the apps it can open, and the first is its own:
 //
-// - Apple devices (iPhone, iPad, Mac): Apple Maps centred on the point.
-// - Android: a geo: link, which opens the user's default map app. Android documents
-//   geo:lat,lon?q=lat,lon(label) as a pin with a label; geo:lat,lon alone only centres the map.
-// - Elsewhere: Google Maps, which has the point marked.
+// - Apple devices (iPhone, iPad, Mac): Apple Maps, then Google Maps.
+// - Android: Google Maps, then a geo: link, which opens the user's default map app. Android
+//   documents geo:lat,lon?q=lat,lon(label) as a pin with a label; geo:lat,lon alone only
+//   centres the map.
+// - Elsewhere: Google Maps.
 //
-// The Google Maps link searches for the name near the point, as 0.x did, to find the place's
-// page with photos and reviews. A playground without a name has only its point.
-// https://developers.google.com/maps/documentation/urls/get-started
+// OpenStreetMap, where most of the data comes from, is last on every device.
 //
-// The OpenStreetMap link marks the point. Its search finds few playgrounds by name.
+// The links, as 0.x had them:
+//
+// - Apple Maps: the map centred on the point, ?ll=lat,lon, which every version opens.
+// - Google Maps: a named playground searches for its name near its point, to find the place's
+//   page with photos and reviews. An unnamed one has its point marked.
+//   https://developers.google.com/maps/documentation/urls/get-started
+// - OpenStreetMap: the point marked. Its search finds few playgrounds by name.
 
 type Point = [lon: number, lat: number];
-
-export type MapLinkKind = 'apple' | 'geo' | 'google' | 'search' | 'osm';
 
 /** How far in OpenStreetMap shows the playground. */
 const OSM_ZOOM = 18;
 
-/** iPhone and iPad have Apple Maps, and so does a Mac. An iPad reports itself as a Mac. */
-export function ownMapApp(userAgent: string): 'apple' | 'geo' | 'google' {
-  if (/iPhone|iPad|iPod|Macintosh/.test(userAgent)) return 'apple';
-  if (/Android/.test(userAgent)) return 'geo';
-  return 'google';
+export type MapApp = 'apple' | 'google' | 'geo' | 'osm';
+
+/** The map apps a device lists, its own first. An iPad reports itself as a Mac. */
+export function mapApps(userAgent: string): MapApp[] {
+  if (/iPhone|iPad|iPod|Macintosh/.test(userAgent)) return ['apple', 'google', 'osm'];
+  if (/Android/.test(userAgent)) return ['google', 'geo', 'osm'];
+  return ['google', 'osm'];
 }
 
-/**
- * The device's own map app, then Google Maps unless that is the same link, then OpenStreetMap.
- */
-export function mapLinks(
-  name: string | undefined,
-  [lon, lat]: Point,
-  userAgent = navigator.userAgent,
-): { kind: MapLinkKind; href: string }[] {
+/** The app the user chose, if the device lists it, or else the device's own. */
+export function chosenMapApp(saved: unknown, apps: MapApp[]): MapApp {
+  return apps.find((app) => app === saved) ?? (apps[0] as MapApp);
+}
+
+/** The link that opens a playground in a map app. */
+export function mapAppLink(app: MapApp, name: string | undefined, [lon, lat]: Point): string {
   const point = `${lat},${lon}`;
-  const googlePoint = `https://www.google.com/maps/search/?${query({ api: '1', query: point })}`;
-  const own = ownMapApp(userAgent);
-  const ownLink = {
-    kind: own,
-    href:
-      own === 'apple'
-        ? `https://maps.apple.com/?${query({ ll: point })}`
-        : own === 'geo'
-          ? `geo:${point}?q=${point}${name ? `(${geoLabel(name)})` : ''}`
-          : googlePoint,
-  };
-  const googleLink = name
-    ? {
-        kind: 'search' as const,
-        href: `https://www.google.com/maps/search/?${query({ api: '1', query: `${name} near ${point}` })}`,
-      }
-    : { kind: 'google' as const, href: googlePoint };
-  const osmLink = {
-    kind: 'osm' as const,
-    href: `https://www.openstreetmap.org/?${query({ mlat: `${lat}`, mlon: `${lon}` })}#map=${OSM_ZOOM}/${lat}/${lon}`,
-  };
-  return [ownLink, ...(ownLink.href === googleLink.href ? [] : [googleLink]), osmLink];
+  switch (app) {
+    case 'apple':
+      return `https://maps.apple.com/?${query({ ll: point })}`;
+    case 'google':
+      return `https://www.google.com/maps/search/?${query({ api: '1', query: name ? `${name} near ${point}` : point })}`;
+    case 'geo':
+      return `geo:${point}?q=${point}${name ? `(${geoLabel(name)})` : ''}`;
+    case 'osm':
+      return `https://www.openstreetmap.org/?${query({ mlat: `${lat}`, mlon: `${lon}` })}#map=${OSM_ZOOM}/${lat}/${lon}`;
+  }
 }
 
 function query(params: Record<string, string>): string {

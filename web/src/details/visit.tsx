@@ -1,11 +1,11 @@
 // The user's own record of a playground: whether they have been there, on which days, their
 // rating and a note.
 
-import { CalendarPlus, Star, X } from 'lucide';
-import type { TargetedEvent } from 'preact';
+import type { ComponentChildren, TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatDate, t } from '../i18n';
 import { Icon } from '../icon';
+import { CalendarPlus, Check, CheckCircleFill, Star, X } from '../icons';
 import { visits } from '../state';
 import {
   recordVisit,
@@ -21,19 +21,24 @@ import { isVisited, NOTE_MAX_LENGTH, removalLoss, today } from '../store/visits'
 const NOTE_SAVE_MS = 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export function VisitSection({ playgroundId }: { playgroundId: number }) {
+/** The user's record of a playground. `children` go below the visit button, such as the map app button. */
+export function VisitSection({
+  playgroundId,
+  children,
+}: {
+  playgroundId: number;
+  children?: ComponentChildren;
+}) {
   const visit = visits.value.get(playgroundId);
   const visited = isVisited(visit);
   const confirm = useRef<HTMLDialogElement>(null);
   const loss = removalLoss(visit, today());
 
-  const onVisitedChange = (event: TargetedEvent<HTMLInputElement>) => {
-    const box = event.currentTarget;
-    if (box.checked) {
+  const onVisitedClick = () => {
+    if (!visited) {
       void recordVisit(playgroundId);
     } else if (loss && confirm.current) {
       // It stays visited unless the user confirms.
-      box.checked = true;
       confirm.current.returnValue = '';
       confirm.current.showModal();
     } else {
@@ -43,17 +48,21 @@ export function VisitSection({ playgroundId }: { playgroundId: number }) {
 
   return (
     <section class="visit">
-      <label class="visited">
-        <input type="checkbox" checked={visited} onChange={onVisitedChange} />
-        {t('visited')}
-      </label>
-      {visited && visit && (
-        <>
-          <Rating playgroundId={playgroundId} rating={visit.rating} />
-          <VisitDates playgroundId={playgroundId} dates={visit.dates} />
-          <Note playgroundId={playgroundId} note={visit.note ?? ''} />
-        </>
-      )}
+      {/* Unvisited, a filled button that marks the visit. Visited, an outlined one with a
+          filled disc, pressed, that unmarks it: the two differ by fill and shape. */}
+      <div class="visit-actions">
+        <button
+          type="button"
+          class={visited ? 'button visited' : 'button primary visited'}
+          aria-pressed={visited}
+          onClick={onVisitedClick}
+        >
+          {visited ? <Icon icon={CheckCircleFill} size={22} /> : <Icon icon={Check} size={20} />}
+          {visited ? t('visited') : t('markVisited')}
+        </button>
+        {children}
+      </div>
+      {visited && visit && <Rating playgroundId={playgroundId} rating={visit.rating} />}
       {storage.value === 'failed' && <p role="alert">{t('storageFailed')}</p>}
       <dialog
         ref={confirm}
@@ -77,6 +86,18 @@ export function VisitSection({ playgroundId }: { playgroundId: number }) {
         </form>
       </dialog>
     </section>
+  );
+}
+
+/** The days of a visit and its note, which the panel shows under Kaikki tiedot. */
+export function VisitRecord({ playgroundId }: { playgroundId: number }) {
+  const visit = visits.value.get(playgroundId);
+  if (!isVisited(visit) || !visit) return null;
+  return (
+    <>
+      <VisitDates playgroundId={playgroundId} dates={visit.dates} />
+      <Note playgroundId={playgroundId} note={visit.note ?? ''} />
+    </>
   );
 }
 
@@ -113,13 +134,34 @@ function Rating({ playgroundId, rating }: { playgroundId: number; rating?: numbe
   );
 }
 
+/**
+ * The visit's days, and a button that adds one. The button first opens a date field, set to
+ * today, and the day is added once the user confirms it. Escape or Peruuta closes the field.
+ */
 function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: string[] }) {
+  const [adding, setAdding] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  // Set when the field closes, so that the focus returns to the button that opened it.
+  const refocus = useRef(false);
   const latest = today();
+
+  useEffect(() => {
+    if (adding) field.current?.focus();
+    else if (refocus.current) addButton.current?.focus();
+    refocus.current = false;
+  }, [adding]);
+
+  const close = () => {
+    refocus.current = true;
+    setAdding(false);
+  };
   const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
     event.preventDefault();
     const day = new FormData(event.currentTarget).get('day');
     if (typeof day === 'string' && DAY.test(day) && day <= today()) {
       void recordVisit(playgroundId, day);
+      close();
     }
   };
   return (
@@ -130,7 +172,7 @@ function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: stri
         {[...dates].reverse().map((day) => (
           <li key={day}>
             {formatDate(day)}
-            {/* The last day goes with the visit, through the checkbox. */}
+            {/* The last day goes with the visit, through the visit button. */}
             {dates.length > 1 && (
               <button
                 type="button"
@@ -145,20 +187,44 @@ function VisitDates({ playgroundId, dates }: { playgroundId: number; dates: stri
           </li>
         ))}
       </ul>
-      <form class="add-visit" onSubmit={onSubmit}>
-        <input
-          type="date"
-          name="day"
-          aria-label={t('visitDate')}
-          defaultValue={latest}
-          max={latest}
-          required
-        />
-        <button type="submit" class="button">
+      {adding ? (
+        <form
+          class="add-visit"
+          onSubmit={onSubmit}
+          onKeyDown={(event) => {
+            // Closes the field, not the playground.
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            close();
+          }}
+        >
+          <input
+            ref={field}
+            type="date"
+            name="day"
+            aria-label={t('visitDate')}
+            defaultValue={latest}
+            max={latest}
+            required
+          />
+          <button type="submit" class="button primary">
+            {t('add')}
+          </button>
+          <button type="button" class="button" onClick={close}>
+            {t('cancel')}
+          </button>
+        </form>
+      ) : (
+        <button
+          ref={addButton}
+          type="button"
+          class="button add-visit-open"
+          onClick={() => setAdding(true)}
+        >
           <Icon icon={CalendarPlus} size={18} />
           {t('addVisit')}
         </button>
-      </form>
+      )}
     </section>
   );
 }

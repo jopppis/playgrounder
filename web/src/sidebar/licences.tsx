@@ -46,7 +46,7 @@ const LIBRARIES = [
   ['Preact', 'MIT'],
   ['Preact Signals', 'MIT'],
   ['idb', 'ISC'],
-  ['Lucide', 'ISC'],
+  ['Phosphor Icons', 'MIT'],
 ];
 
 export function Licences() {

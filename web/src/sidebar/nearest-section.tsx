@@ -1,9 +1,9 @@
 import { computed } from '@preact/signals';
-import { ChevronLeft, ChevronRight } from 'lucide';
 import { useRef, useState } from 'preact/hooks';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { CaretLeft, CaretRight } from '../icons';
 import { filters, mapCentre, shown } from '../state';
 import { isFiltered } from './filters';
 import { distance } from './geo';
@@ -76,7 +76,7 @@ export function NearestSection({ data }: { data: PlaygroundData }) {
             disabled={page === 0}
             onClick={() => goToPage(page - 1)}
           >
-            <Icon icon={ChevronLeft} size={18} />
+            <Icon icon={CaretLeft} size={18} />
             {t('previousPage')}
           </button>
           <button
@@ -86,7 +86,7 @@ export function NearestSection({ data }: { data: PlaygroundData }) {
             onClick={() => goToPage(page + 1)}
           >
             {t('nextPage')}
-            <Icon icon={ChevronRight} size={18} />
+            <Icon icon={CaretRight} size={18} />
           </button>
         </div>
       )}

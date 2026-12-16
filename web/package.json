@@ -19,10 +19,10 @@
     "verify": "npm run lint && npm run typecheck && npm test && npm run build && npm run size && npm run e2e"
   },
   "dependencies": {
+    "@phosphor-icons/core": "^2.1.1",
     "@preact/signals": "^2.11.4",
     "@protomaps/basemaps": "^5.7.2",
     "idb": "^8.0.4",
-    "lucide": "^1.89.0",
     "maplibre-gl": "^6.21.0",
     "pmtiles": "^4.5.0",
     "preact": "^11.3.0"

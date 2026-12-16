@@ -1,7 +1,7 @@
 // What every end-to-end test shares: a small playground file instead of staging's data, no
 // base map, so tests need no network, and a check that the page logged no errors.
 
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 export { expect };
 
@@ -38,17 +38,27 @@ export function today(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Helsinki' });
 }
 
-/** The details panel. */
+/** A playground's details, in the panel or the sheet. */
 export function details(page: Page) {
   return page.getByRole('complementary', { name: 'Leikkipaikan tiedot' });
 }
 
-/** The sidebar: search, filters and statistics. */
+/** The sidebar: home, its pages and the search results, in the panel or the sheet. */
 export function sidebar(page: Page) {
   return page.getByRole('complementary', { name: 'Haku, suodattimet ja tilastot' });
 }
 
-/** Opens the sidebar, unless it is open. It starts closed. */
+/** The search field, above the sidebar's home. */
+export function searchField(page: Page) {
+  return page.getByRole('searchbox', { name: 'Hae leikkipaikkaa' });
+}
+
+/** The sidebar's home page, by its shortcuts. */
+export function home(page: Page) {
+  return sidebar(page).getByRole('navigation', { name: 'Sivut' });
+}
+
+/** Opens the sidebar, unless it is open. It starts open, unless the user closed it. */
 export async function openSidebar(page: Page) {
   // Once the app shows, either the sidebar or the button that opens it is there.
   const button = page.getByRole('button', { name: 'Haku, suodattimet ja tilastot' });
@@ -58,7 +68,7 @@ export async function openSidebar(page: Page) {
 
 /**
  * Opens a page of the sidebar, and returns the page. A reload keeps the page that was open, and
- * another page goes back home first.
+ * another page goes back home first. A page without a shortcut opens from Valikko's list.
  */
 export async function openPage(page: Page, title: string) {
   await openSidebar(page);
@@ -66,10 +76,23 @@ export async function openPage(page: Page, title: string) {
   if (await region.isVisible()) return region;
   const back = sidebar(page).getByRole('button', { name: 'Takaisin' });
   if (await back.isVisible()) await back.click();
-  await sidebar(page)
-    .getByRole('button', { name: new RegExp(`^${title}`) })
-    .click();
+  const opener = sidebar(page).getByRole('button', { name: new RegExp(`^${title}`) });
+  const menu = sidebar(page).getByRole('button', { name: 'Valikko' });
+  await expect(opener.or(menu).first()).toBeVisible();
+  if (!(await opener.isVisible())) await menu.click();
+  await opener.click();
   return region;
+}
+
+/** The visit button of a playground's details, once its playground is visited. */
+export function visitedButton(panel: Locator) {
+  return panel.getByRole('button', { name: 'Vierailtu', pressed: true });
+}
+
+/** Marks the open playground visited, from its details. */
+export async function markVisited(panel: Locator) {
+  await panel.getByRole('button', { name: 'Merkitse käydyksi', pressed: false }).click();
+  await expect(visitedButton(panel)).toBeVisible();
 }
 
 /** Returns the sidebar to its home page. */

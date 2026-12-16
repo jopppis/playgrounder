@@ -12,6 +12,9 @@ import { isVisited, type Visit } from './store/visits';
 /** Which base map is shown. */
 export const base = signal<Base>('map');
 
+/** The map app the user chose, as saved. The device may not list it. */
+export const mapApp = signal<unknown>(undefined);
+
 /** The published playground file, once it has loaded. */
 export const master = signal<PlaygroundData | undefined>(undefined);
 
@@ -53,6 +56,14 @@ export const selectedId = signal<number | undefined>(undefined);
  */
 export const placing = signal<'add' | 'move' | undefined>(undefined);
 
+/** Whether the open playground's edit form is open (src/details/details.tsx). */
+export const editingPlayground = signal(false);
+
+/** Whether a form is open whose changes closing the playground would lose. */
+export function formOpen(): boolean {
+  return placing.peek() !== undefined || editingPlayground.peek();
+}
+
 /** The open playground, if it is in the data. */
 export const selected = computed(() =>
   selectedId.value === undefined ? undefined : playgroundsById.value.get(selectedId.value),
@@ -84,17 +95,34 @@ export const mapTarget = signal<MapTarget | undefined>(undefined);
 // The same width as in styles.css.
 const WIDE = typeof matchMedia === 'function' ? matchMedia('(min-width: 48rem)') : undefined;
 
-/** Whether the panels go beside the map. On a narrower screen, the sidebar covers the map. */
+/** Whether the screen is wide: a panel at the map's top left, rather than a bottom sheet. */
 export const wide = signal(WIDE?.matches ?? true);
 WIDE?.addEventListener('change', (event) => {
   wide.value = event.matches;
 });
 
 /**
- * Whether the sidebar is open. It starts closed, or as a reload left it, or open on a wide
- * screen where the user left it open (src/app.tsx).
+ * Whether the panel is open: home or a page, rather than only the search field. It starts open,
+ * or as a reload left it, or closed where the user closed it (src/app.tsx).
  */
 export const sidebarOpen = signal(false);
+
+/** Whether a playground is open, or one is being added: the panel then shows it. */
+export const detailsOpen = computed(
+  () => selectedId.value !== undefined || placing.value === 'add',
+);
+
+/** How much of the map the panel covers, at its left and bottom, in CSS pixels. */
+export interface MapInset {
+  left: number;
+  bottom: number;
+}
+
+/**
+ * The part of the map the panel covers. The map counts its centre in the rest
+ * (src/map/map-view.tsx).
+ */
+export const mapInset = signal<MapInset>({ left: 0, bottom: 0 });
 
 /** The sidebar's pages. The home page has the search and the user's progress. */
 export type SidebarPage =
@@ -108,28 +136,28 @@ export type SidebarPage =
   | 'licences'
   | 'about';
 
+/**
+ * Whether the home page lists the pages besides its shortcuts (Valikko). Escape, a click on
+ * the map and closing the sidebar close the list. Opening a page from it leaves it open, so
+ * that Back returns to its row.
+ */
+export const menuOpen = signal(false);
+
 /** The page the sidebar shows. It stays while the sidebar is closed, and a reload keeps it. */
 export const sidebarPage = signal<SidebarPage>('home');
 
 /**
- * Whether the sidebar covers the map and the details, as on a phone. They are then inert, so
- * that Tab and screen readers stay in the sidebar.
- */
-export const sidebarCovers = computed(() => sidebarOpen.value && !wide.value);
-
-/**
- * Moves the map to a playground, which opens, or to a municipality. On a phone, the sidebar
- * closes to show the map.
+ * Moves the map to a playground, which opens, or to a municipality. On a phone, the sheet
+ * closes to show a municipality, as the page or the results that chose it may cover the map.
+ * ☰ brings them back.
  */
 export function goTo(target: MapTarget): void {
-  // A playground's details take the focus as they open, unless it is open already.
-  const opens = 'playground' in target && target.playground !== selectedId.peek();
   placing.value = undefined;
   mapTarget.value = target;
-  if (wide.peek()) return;
+  if (wide.peek() || 'playground' in target) return;
   sidebarOpen.value = false;
-  // The focus mustn't stay in the hidden sidebar. The map shows once it is no longer inert.
-  if (!opens) setTimeout(focusMap);
+  // The focus mustn't stay in the closed sheet.
+  setTimeout(focusMap);
 }
 
 /** Closes the open playground, or stops adding one, and returns the focus to the map. */
@@ -143,9 +171,8 @@ export function focusMap(): void {
   document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus({ preventScroll: true });
 }
 
-/** Starts adding a playground. On a phone, the sidebar closes to show the map. */
+/** Starts adding a playground, whose form the panel shows. */
 export function startAdding(): void {
   selectedId.value = undefined;
   placing.value = 'add';
-  if (!wide.peek()) sidebarOpen.value = false;
 }

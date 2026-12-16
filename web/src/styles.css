@@ -18,17 +18,26 @@
   --focus: #0f2a4d;
   /* A gap of the page's colour, so the ring also shows on blue and yellow. */
   --focus-ring: 0 0 0 2px Canvas, 0 0 0 4px var(--focus);
-  /* Blue: the panels' bars, primary buttons and chosen segments, and the clusters and visited
-     playgrounds on the map. White on it is 5.3:1. */
+  /* Blue: primary buttons, chosen segments and the icons of the shortcuts and rows, and the
+     clusters and visited playgrounds on the map. White on it is 5.3:1. */
   --brand: #1468d7;
   --on-brand: #ffffff;
   /* The button that confirms losing something, such as a visit or the user's data. White text
      on it is 4.9:1. */
   --danger: #d03a2f;
+  /* Green: the edge and disc of the visit button once a playground is visited. White on it is
+     5.0:1. */
+  --visited: #17823b;
   /* Behind a notice that the user's data is at risk: the blue, faint. */
   --notice: color-mix(in srgb, var(--brand) 15%, Canvas);
   /* The map's buttons: MapLibre's are 29 px, which is small to tap. */
   --control-size: 36px;
+  /* Where the page starts below the status bar's band (below) or a phone's notch. */
+  --safe-top: max(var(--status-blur, 0px), env(safe-area-inset-top));
+  /* The gap between the screen's edge and what lies on the map. */
+  --edge: 0.75rem;
+  /* The search field's height. */
+  --search-height: 3rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,24 +69,17 @@ main {
       box-sizing: border-box;
       border-top: var(--status-blur) solid Canvas;
     }
-
-    .sidebar {
-      top: var(--status-blur);
-    }
   }
 }
 
-/* The map, with the details panel below it on a phone and beside it on a wide screen. */
+/* The map fills the screen, and the panel or the sheet lies over it. */
 main {
-  display: flex;
-  flex-direction: column;
+  position: relative;
 }
 
 .map-area {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
 }
 
 .map {
@@ -123,85 +125,13 @@ summary,
   background-size: contain;
 }
 
-/* Along the top of the map: the button that opens the sidebar and a failure to load at the
-   left, and the base map switcher at the right. The attribution spans the bottom of a phone
-   screen until the map moves. Where they don't fit side by side, as on a narrow phone with a
-   filter on or with large text, the switcher goes below. */
-.map-top {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  left: 10px;
-  /* Above the map, which comes after it in the page. */
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 10px;
-  /* The map between them still takes the pointer. */
-  pointer-events: none;
-}
-
-.map-top > * {
-  pointer-events: auto;
-}
-
-.map-corner {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: 20rem;
-}
-
-.sidebar-button,
-.map-corner [role="alert"] {
-  border-radius: 4px;
-  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
-  background: Canvas;
-  color: CanvasText;
-  font: inherit;
-  font-size: 0.875rem;
-}
-
-.sidebar-button {
-  display: flex;
-  align-items: center;
-  /* The size of MapLibre's buttons, or taller with large text. */
-  min-width: var(--control-size);
-  min-height: var(--control-size);
-  /* The 24 px icon is in the middle of a square as wide as the map's other buttons. */
-  padding: 0 calc((var(--control-size) - 24px) / 2);
-  border: 0;
-  cursor: pointer;
-}
-
-/* MapLibre's icons are #333, and light grey in dark mode. */
-.sidebar-button svg {
-  color: color-mix(in srgb, CanvasText 80%, Canvas);
-}
-
-.sidebar-button[hidden] {
-  display: none;
-}
-
-.sidebar-button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.map-corner [role="alert"] {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  font-weight: 600;
-}
-
 /* The pin that places a playground. Its tip, at 22 of the icon's 24 units, is at the map's
-   centre. Filled, so that it shows on the aerial imagery too. */
+   centre: the centre of the part beside or above the panel (src/map/map-view.tsx). Filled, so
+   that it shows on the aerial imagery too. */
 .pin {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: calc(50% - var(--map-pad-bottom, 0px) / 2);
+  left: calc(50% + var(--map-pad-left, 0px) / 2);
   translate: -50% calc(-22 / 24 * 100%);
   color: CanvasText;
   pointer-events: none;
@@ -210,50 +140,123 @@ summary,
 
 .pin svg {
   display: block;
+}
+
+.pin .icon-fill {
   fill: Canvas;
 }
 
+/* The layers button, at the map's top right. On a phone it is beside the search field. */
 .base-switcher {
-  display: flex;
-  margin: 0 0 0 auto;
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  /* Above the map, which comes after it in the page. */
+  z-index: 3;
+}
+
+/* As big as the menu button and the map's own buttons. */
+.layers-button {
+  display: grid;
+  place-items: center;
+  width: var(--control-size);
+  height: var(--control-size);
   padding: 0;
   border: 0;
   border-radius: 4px;
   box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
   background: Canvas;
   color: CanvasText;
-  font-size: 0.875rem;
-}
-
-.base-switcher label {
-  padding: 0 0.75rem;
-  line-height: var(--control-size);
-  border-radius: 4px;
   cursor: pointer;
 }
 
-/* The chosen one is filled, so it stands out without relying on colour. */
-.base-switcher label:has(:checked) {
-  background: CanvasText;
-  color: Canvas;
+.layers-button:hover,
+.layers-button[aria-expanded="true"] {
+  background: color-mix(in srgb, CanvasText 10%, Canvas);
 }
 
-@media (forced-colors: active) {
-  .base-switcher label:has(:checked) {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-  }
+.base-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: 14rem;
+  padding: 0.75rem 0 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 22%);
 }
 
-.base-switcher label:has(:focus-visible) {
-  box-shadow: var(--focus-ring);
+.base-menu[hidden] {
+  display: none;
 }
 
-.base-switcher input {
+.base-menu h2 {
+  margin: 0;
+  padding: 0 1rem 0.375rem;
+  font-size: 1rem;
+}
+
+.base-menu label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+  padding: 0 1rem;
+  cursor: pointer;
+}
+
+.base-menu label:hover {
+  background: var(--hover);
+}
+
+.base-menu label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.base-menu input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
+}
+
+.base-thumb {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--control-edge);
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.base-name {
+  flex: 1;
+}
+
+.base-menu svg {
+  color: var(--brand);
+}
+
+/* The chosen one: a ring around its thumbnail, a bold name and a check. */
+.base-menu label:has(:checked) .base-thumb {
+  border: 0;
+  box-shadow:
+    0 0 0 2px Canvas,
+    0 0 0 5px var(--brand);
+}
+
+.base-menu label:has(:checked) .base-name {
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .base-menu label:has(:checked) .base-thumb {
+    outline: 3px solid Highlight;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -281,7 +284,7 @@ summary,
   }
 }
 
-/* The sidebar and the details panel. */
+/* The panel's content: the sidebar, or a playground's details. */
 
 .panel {
   /* The side padding, which the bar at the top reaches across. */
@@ -324,7 +327,8 @@ summary,
   font-weight: 600;
 }
 
-/* The bar at the top of a panel: its title and buttons. It stays while the panel scrolls. */
+/* The top of a panel: its title and buttons, or on the sidebar's home page the search. It
+   stays while the panel scrolls. */
 .panel-head {
   position: sticky;
   top: 0;
@@ -337,8 +341,13 @@ summary,
   box-sizing: border-box;
   margin: 0 calc(-1 * var(--pad-x)) 1rem;
   padding: 0.375rem 0.375rem 0.375rem var(--pad-x);
-  background: var(--brand);
-  color: var(--on-brand);
+  background: Canvas;
+}
+
+/* On home, the search field fills the row beside Sulje. */
+.panel-head search {
+  flex: 1;
+  min-width: 0;
 }
 
 /* The heading takes the focus only so that keyboard and screen reader users start there. It
@@ -381,51 +390,258 @@ summary,
   margin-left: auto;
 }
 
-/* The bar's buttons fill it to its edges, so their focus ring is inside them. */
-.panel-head button:focus-visible {
-  outline: 2px solid var(--on-brand);
-  outline-offset: -3px;
+/* The panel on a wide screen, over the map at its top left (src/sidebar/panel.tsx): the search
+   field, then home, as tall as it needs. */
+.wide-panel {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  /* Above the map's buttons. */
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 24rem;
+  max-height: calc(100% - 1.5rem);
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 8%),
+    0 2px 12px rgb(0 0 0 / 18%);
+  overflow: hidden;
 }
 
-/* On a phone the sidebar covers the map, and the details panel is a sheet below it. */
-
-.sidebar {
-  position: fixed;
-  inset: 0;
-  /* Above the map's controls. */
-  z-index: 10;
-  padding: 0 var(--pad-x) 1.5rem;
+/* A page or a playground: the window's full height, along its left edge. */
+.wide-panel.full {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 25.5rem;
+  max-height: none;
+  border-radius: 0;
+  box-shadow:
+    1px 0 0 var(--rule),
+    4px 0 16px rgb(0 0 0 / 12%);
 }
 
-.details {
+/* Collapsed to the search field. */
+.wide-panel.collapsed {
+  border-radius: 1.5rem;
+}
+
+.panel-search {
   flex: none;
-  max-height: 50%;
-  padding: 0 var(--pad-x) max(1rem, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rule);
+  padding: 0.75rem 0.75rem 0;
 }
 
-/* On a wide screen both are a column left of the map. The details take the sidebar's place. */
-@media (min-width: 48rem) {
-  main {
-    flex-direction: row;
-  }
+.wide-panel.full .panel-search {
+  padding: 0.75rem 1.25rem 0.25rem;
+}
 
-  .sidebar,
-  .details {
-    position: static;
-    order: -1;
-    flex: none;
-    --pad-x: 1.25rem;
-    width: 24rem;
-    max-height: none;
-    padding: 0 var(--pad-x) 1.5rem;
-    border-top: 0;
-    border-right: 1px solid var(--rule);
-  }
+.wide-panel.collapsed .panel-search {
+  padding: 0;
+}
 
-  main:has(> .details) > .sidebar {
-    display: none;
-  }
+.wide-panel.collapsed .search {
+  border-color: transparent;
+}
+
+.panel-search [role="alert"] {
+  margin: 0.75rem 0.5rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.wide-panel > .panel {
+  --pad-x: 1.25rem;
+  position: static;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0 var(--pad-x) 1.25rem;
+  border: 0;
+}
+
+.wide-panel.full > .panel {
+  flex: 1;
+}
+
+/* Home has no bar of its own: the search field is above it. */
+.wide-panel.compact > .panel {
+  padding-top: 1rem;
+}
+
+/* On a phone (src/sheet/phone.tsx): the search field on the map, with the layers button
+   beside it, and one sheet at the bottom. */
+
+:root {
+  /* Where a full sheet's top stops: below the search field, which stays in view. */
+  --sheet-top: calc(var(--safe-top) + var(--edge) + var(--search-height) + 0.5rem);
+  /* The low sheet: home, or the top of a playground, and no more than half the screen. */
+  --sheet-low: calc(min(23rem, 50%) + env(safe-area-inset-bottom));
+}
+
+/* No pull to refresh, and no bounce of the page. */
+html:has(.sheet-root),
+html:has(.sheet-root) body {
+  overscroll-behavior: none;
+}
+
+.phone-search {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--edge));
+  right: calc(var(--edge) * 2 + var(--control-size) + env(safe-area-inset-right));
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  z-index: 5;
+}
+
+.phone-search .search {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 10%),
+    0 2px 8px rgb(0 0 0 / 15%);
+}
+
+.phone-search [role="alert"] {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
+}
+
+/* Level with the search field. */
+html:has(.sheet-root) .base-switcher {
+  top: calc(var(--safe-top) + var(--edge) + (var(--search-height) - var(--control-size)) / 2);
+  right: calc(var(--edge) + env(safe-area-inset-right));
+}
+
+/* MapLibre's controls and the attribution ride above the sheet, up to half the screen, and
+   clear the home indicator. They follow the sheet as it scrolls, without a transition. */
+html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
+  translate: 0 calc(-1 * max(min(var(--sheet-visible, 0px), 50svh), env(safe-area-inset-bottom)));
+}
+
+.sheet {
+  box-sizing: border-box;
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -1px 6px rgb(0 0 0 / 25%);
+  background: Canvas;
+  color: CanvasText;
+}
+
+.sheet-handle {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 6px;
+}
+
+.sheet-handle::before {
+  content: "";
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--control-edge);
+}
+
+/* The sidebar or a playground, as the sheet's content. The sheet scrolls, not they. A flow
+   root, so that its first child's top margin stays inside it, below home's Sulje. */
+.sheet > .panel {
+  display: flow-root;
+  position: relative;
+  overflow: visible;
+  padding: 0 var(--pad-x) calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+/* Closing, the sidebar stays in view while the sheet goes down. */
+.sheet > .sidebar[hidden] {
+  display: block;
+}
+
+/* Home's Sulje, at the sheet's top right, beside the progress. */
+.home-head {
+  position: absolute;
+  top: -0.5rem;
+  right: 0.25rem;
+}
+
+.home-head + :not(.shortcuts) {
+  margin-top: 0;
+  margin-right: 2.5rem;
+}
+
+.home-head + .shortcuts {
+  margin-top: 2.75rem;
+}
+
+/* The page's bar stays at the top of the full sheet as it scrolls. */
+.sheet .panel-head {
+  top: 0;
+}
+
+/* The scroller that moves the sheet (src/sheet/snap-sheet.tsx). */
+.snap-scroller {
+  position: fixed;
+  inset: var(--sheet-top) 0 0;
+  z-index: 10;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  /* Clipped to the sheet by src/sheet/snap-sheet.tsx, and to nothing until it starts. */
+  clip-path: inset(100% 0 0 0);
+}
+
+.snap-space {
+  position: relative;
+  height: 100%;
+}
+
+.snap-point {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+}
+
+/* A fling stops at each height, rather than flying on into the content. */
+.snap-low,
+.snap-scroller .sheet {
+  scroll-snap-stop: always;
+}
+
+.snap-point.snap-low {
+  top: var(--sheet-low);
+}
+
+/* Where a pullable sheet rests: its content's height (src/sheet/snap-sheet.tsx). */
+.snap-point.snap-rest {
+  top: var(--sheet-rest, 0px);
+}
+
+/* While a mouse drags the sheet, it selects no text. */
+.snap-scroller.dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+
+/* Room below the content, to drag a pullable sheet higher. */
+.snap-scroller .sheet.pullable {
+  min-height: 100%;
+}
+
+.snap-scroller .sheet {
+  scroll-snap-align: start;
+}
+
+.snap-end {
+  height: 1px;
+  margin-top: -1px;
+  scroll-snap-align: end;
 }
 
 .details-place {
@@ -440,21 +656,128 @@ summary,
 }
 
 /* One per line: the labels are long enough to wrap unevenly side by side. */
-.details .details-links {
+/* One button, 40 px like the others: a link to the chosen map app, and at its
+   end a chevron that lists the others. Each part shows its own hover. */
+.map-app-button {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-top: 1.25rem;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 4px;
+  background: Canvas;
 }
 
-/* Taller than the text, for fingers. The icon after the text says it leaves the app. With
-   large text on a narrow phone, a long word breaks. */
-.details-links a {
-  display: inline-flex;
+.map-app-main,
+.map-app-more {
+  display: flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0;
-  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.map-app-main {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+}
+
+.map-app-more {
+  flex: none;
+  justify-content: center;
+  width: 2.5rem;
+  padding: 0;
+}
+
+.map-app-main:hover,
+.map-app-more:hover,
+.map-app-more[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.map-apps {
+  /* A popover: map-app-button.tsx places it beside the button. */
+  position: fixed;
+  inset: auto;
+  width: 15rem;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: Canvas;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 22%);
+}
+
+.map-apps a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.map-apps a span {
+  flex: 1;
+}
+
+.map-apps a:hover {
+  background: var(--hover);
+}
+
+/* The chosen app: filled, bold and checked. */
+.map-apps a[aria-current="true"] {
+  background: var(--notice);
+  font-weight: 600;
+}
+
+.map-apps svg {
+  color: var(--brand);
+}
+
+/* Kaikki tiedot: a visited playground's days, note, source and edit mode, closed at first. */
+.details .more {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary svg {
+  color: var(--muted);
+}
+
+.more[open] summary svg {
+  rotate: 180deg;
+}
+
+.more .visit-dates {
+  margin-top: 0.5rem;
+}
+
+.more .note {
+  margin-top: 1.25rem;
 }
 
 .details .details-source {
@@ -521,17 +844,25 @@ summary,
   gap: 1.25rem;
 }
 
-.visited {
+.visit-actions {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-weight: 600;
-  cursor: pointer;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 0.5rem;
 }
 
-.visited input {
-  width: 1.375rem;
-  height: 1.375rem;
+.button.visited {
+  justify-content: center;
+  font-weight: 600;
+}
+
+.button.visited[aria-pressed="true"] {
+  border: 2px solid var(--visited);
+}
+
+/* The disc: Phosphor's check circle, filled, whose check shows the button through it. */
+.button.visited[aria-pressed="true"] svg {
+  color: var(--visited);
 }
 
 .rating {
@@ -563,8 +894,13 @@ summary,
   color: var(--accent-edge);
 }
 
-/* A chosen star is yellow inside its edge. */
-.star svg[fill="currentColor"] {
+/* An icon's filled shape, below its outline (src/icon.tsx): empty unless the place colours it.
+   A chosen star is yellow inside its edge. */
+.icon-fill {
+  fill: none;
+}
+
+.filled .icon-fill {
   fill: var(--accent);
 }
 
@@ -585,12 +921,12 @@ summary,
 
 /* With a mouse, the stars up to the one under the pointer fill. */
 @media (hover: hover) {
-  .stars:hover svg {
+  .stars:hover .icon-fill {
     fill: none;
   }
 
-  .star:hover svg,
-  .star:has(~ .star:hover) svg {
+  .star:hover .icon-fill,
+  .star:has(~ .star:hover) .icon-fill {
     fill: var(--accent);
   }
 }
@@ -607,6 +943,10 @@ summary,
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.add-visit-open {
   margin-top: 0.5rem;
 }
 
@@ -658,9 +998,11 @@ summary,
   background: var(--hover);
 }
 
+/* 40 px, as tall as the segments of the visit filter. */
 .button,
 .add-visit input {
-  min-height: 2.25rem;
+  box-sizing: border-box;
+  min-height: 2.5rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--control-edge);
   border-radius: 4px;
@@ -746,21 +1088,54 @@ summary,
 
 /* The sidebar's contents. */
 
+/* The search field: a magnifier, the field, and at its end the buttons that clear the query and
+   collapse or open the panel. */
 .search {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding: 0 0.25rem 0 0.875rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
 }
 
-/* The magnifier at the start of the field. */
+.search:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
 .search > svg {
-  position: absolute;
-  top: 50%;
-  left: 0.75rem;
-  translate: 0 -50%;
+  flex: none;
   color: var(--muted);
-  pointer-events: none;
 }
 
-.search input,
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  /* At least 16 px, or iOS zooms in on the field. */
+  font: inherit;
+}
+
+.search .icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+}
+
+.search .clear {
+  color: var(--muted);
+}
+
 .field select {
   box-sizing: border-box;
   width: 100%;
@@ -773,11 +1148,6 @@ summary,
   /* At least 16 px, or iOS zooms in on the field. */
   font: inherit;
   font-weight: normal;
-}
-
-.search input {
-  padding-right: 2.75rem;
-  padding-left: 2.375rem;
 }
 
 /* Our own clear button takes the place of the browser's, which some browsers don't draw. */
@@ -830,10 +1200,6 @@ summary,
   color: var(--accent-edge);
 }
 
-.result-stars svg[fill="currentColor"] {
-  fill: var(--accent);
-}
-
 /* The buttons to the previous and next page of a list. */
 .pager {
   display: flex;
@@ -884,9 +1250,113 @@ summary,
   height: 0.75rem;
 }
 
-/* The home page's list of the other pages, one row each, between rules. */
+/* The home page's progress in the municipality at the map's centre: its name, the numbers and
+   a bar. */
+.home-progress .progress-place {
+  font-weight: 600;
+}
+
+.home-progress .hint {
+  margin: 0.5rem 0 0;
+}
+
+/* The home page's shortcuts: an icon in a circle of faint blue over a short name, in a row
+   across the sidebar, to its edges, so that five fit on a narrow phone. */
+.panel .shortcuts ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0;
+  margin: 1rem calc(-1 * var(--pad-x)) 0;
+}
+
+.shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  padding: 0.125rem 0 0.375rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  /* A word too long for its column, as with large text, breaks: with a hyphen where the
+     browser knows the language's hyphenation, and anywhere otherwise. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  cursor: pointer;
+}
+
+/* Five labels fit a phone narrower than 376 px, such as many Androids at 360. */
+@media (max-width: 23.5rem) {
+  .shortcut {
+    font-size: 0.6875rem;
+  }
+}
+
+.shortcut-disc {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--notice);
+  color: var(--brand);
+}
+
+/* A tap or hover darkens only the circle. */
+.shortcut:hover .shortcut-disc,
+.shortcut:active .shortcut-disc {
+  background: color-mix(in srgb, var(--brand) 28%, Canvas);
+}
+
+/* The focus ring goes round the circle, not the whole column. */
+.shortcut:focus-visible {
+  outline: none;
+}
+
+.shortcut:focus-visible .shortcut-disc {
+  box-shadow: var(--focus-ring);
+}
+
+/* How many filters are on, on Suodattimet's circle. */
+.badge {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.5rem;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3125rem;
+  border: 2px solid Canvas;
+  border-radius: 0.625rem;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .shortcut-disc {
+    border: 1px solid CanvasText;
+  }
+
+  .badge {
+    border-color: CanvasText;
+  }
+}
+
+/* Valikko's list of the other pages, one row each, between rules. */
 .panel .nav {
-  margin: 1.5rem calc(-1 * var(--pad-x)) 0;
+  margin: 1rem calc(-1 * var(--pad-x)) 0;
   border-top: 1px solid var(--rule);
 }
 
@@ -1078,13 +1548,12 @@ summary,
   gap: 1rem;
 }
 
-/* On the home page, under their heading. */
-.home-filters {
-  gap: 0.5rem;
-}
-
-.home-filters .segmented {
-  margin-top: 0;
+/* Two short fields side by side: Oma arvio and Lähde. */
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-self: stretch;
 }
 
 .filter-count {
@@ -1136,7 +1605,7 @@ summary,
 /* Checkboxes and radio buttons drawn by the app: accent-color can't give the yellow box its ink
    edge. A checked box is yellow with an ink check, and a chosen radio button a yellow circle
    with an ink dot, the same in both themes. */
-:is(.visited, .check) input {
+.check input {
   flex: none;
   box-sizing: border-box;
   margin: 0;
@@ -1147,7 +1616,7 @@ summary,
   cursor: pointer;
 }
 
-:is(.visited, .check) input:checked {
+.check input:checked {
   border-color: var(--accent-edge);
   background:
     var(--accent)
@@ -1166,13 +1635,13 @@ summary,
     center / 100% no-repeat;
 }
 
-:is(.visited, .check) input:focus-visible {
+.check input:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
 @media (forced-colors: active) {
-  :is(.visited, .check) input {
+  .check input {
     appearance: auto;
   }
 }
@@ -1227,32 +1696,15 @@ summary,
   margin: 0;
 }
 
-/* The search field's clear button, inside the end of the field. */
-.search .clear {
-  position: absolute;
-  top: 50%;
-  right: 0.25rem;
-  width: 2.25rem;
-  height: 2.25rem;
-  margin: 0;
-  translate: 0 -50%;
-  color: var(--muted);
-}
-
-/* The bar's buttons, on its blue. */
 .panel-head .icon-button {
   margin: 0;
-}
-
-.panel-head .icon-button:hover {
-  background: color-mix(in srgb, var(--on-brand) 12%, transparent);
 }
 
 .edit-list p.result {
   cursor: default;
 }
 
-/* Taller than the text, for fingers, as the map links. */
+/* Taller than the text, for fingers. */
 .external-link a {
   display: inline-flex;
   align-items: center;

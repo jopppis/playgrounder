@@ -1,9 +1,9 @@
 import { computed, signal } from '@preact/signals';
-import { Star } from 'lucide';
 import { useMemo } from 'preact/hooks';
 import type { Playground, PlaygroundData } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { Star } from '../icons';
 import { filters, goTo, type MapTarget, mapCentre, playgrounds, visits } from '../state';
 import { isVisited } from '../store/visits';
 import { setFilters } from './filter-section';

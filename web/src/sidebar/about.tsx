@@ -2,10 +2,10 @@
 // and to the sources and licences of its data and libraries (src/sidebar/licences.tsx), its
 // source code, and where to send feedback and report security issues (SECURITY.md).
 
-import { ExternalLink } from 'lucide';
 import type { ComponentChildren } from 'preact';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { ArrowSquareOut } from '../icons';
 import { NavRow } from './pages';
 
 const REPO = 'https://github.com/jopppis/playgrounder';
@@ -61,7 +61,7 @@ export function OutLink({ href, children }: { href: string; children: ComponentC
   return (
     <a href={href} target="_blank" rel="noreferrer">
       {children}
-      <Icon icon={ExternalLink} size={16} />
+      <Icon icon={ArrowSquareOut} size={16} />
     </a>
   );
 }

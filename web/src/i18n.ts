@@ -46,18 +46,19 @@ const fi = {
   'base.aerial': 'Ilmakuva',
 
   sidebar: 'Haku, suodattimet ja tilastot',
+  // The chevron at the end of the search field, which collapses the panel to the field.
+  collapse: 'Pienennä paneeli',
   back: 'Takaisin',
   stats: 'Tilastot',
   noStats: 'Tilastot kunnittain ja vuosittain näkyvät, kun olet merkinnyt käyntejä.',
   editsCount: (n: number) => (n === 1 ? '1 muutos' : `${formatNumber(n)} muutosta`),
-  // Varmuuskopio 41 päivää sitten
-  backupAge: (days: number) => `Varmuuskopio ${daysAgo(days)}`,
-  noBackupShort: 'Ei varmuuskopiota',
-  // The button that changes the language, in the other language.
+  // The row that changes the language, in the other language.
   otherLanguage: 'In English',
-  // Shown on the sidebar's button while filters hide playgrounds.
-  showing: (shown: number, total: number) =>
-    `Näkyvissä ${formatNumber(shown)} / ${formatNumber(total)}`,
+  // The home page's shortcuts to the pages, and the button that lists the rest.
+  pages: 'Sivut',
+  menu: 'Valikko',
+  // Read after Suodattimet while filters hide playgrounds. Its badge shows the number.
+  filtersOn: (n: number) => `${formatNumber(n)} käytössä`,
   search: 'Hae leikkipaikkaa',
   searchPlaceholder: 'Hae nimellä tai kunnalla',
   clearSearch: 'Tyhjennä haku',
@@ -67,6 +68,8 @@ const fi = {
   municipalityMatch: (n: number) => `Kunta, ${countFi(n)}`,
   // The page that lists the playgrounds on the map, nearest to the map's centre first.
   nearestTitle: 'Lähimmät leikkipaikat',
+  // The nearest list's shortcut on the home page, where the title is too long.
+  nearestShort: 'Lähimmät',
   nearestText: 'Kartan keskikohtaa lähimmät ensin.',
   noneShown: 'Suodattimet piilottavat kaikki leikkipaikat.',
   // 21–40 / 6 400
@@ -78,6 +81,8 @@ const fi = {
   visitedTitle: 'Vieraillut leikkipaikat',
   finland: 'Koko Suomi',
   fraction,
+  // The progress on the home page: Vierailtu 7 / 304.
+  visitedFraction: (visited: number, total: number) => `Vierailtu ${fraction(visited, total)}`,
   // Under the progress on the home page, while filters are on.
   onlyFiltered: 'Vain suodattimien mukaiset leikkipaikat.',
   // The statistics page's checkbox, while filters are on.
@@ -90,8 +95,6 @@ const fi = {
   legendSomeVisited: (n: number) => `${countFi(n)}, osa vierailtuja`,
   legendAllVisited: (n: number) => `${countFi(n)}, kaikki vierailtuja`,
   filters: 'Suodattimet',
-  // The page with every filter. The home page has the main ones.
-  allFilters: 'Kaikki suodattimet',
   onMap: (shown: number, total: number) =>
     shown === total
       ? `Kartalla ${countFi(total)}`
@@ -164,6 +167,9 @@ const fi = {
   'source.manual': 'Lähde: käyttäjän lisäämä',
 
   visited: 'Vierailtu',
+  // Opens a visited playground's days, note, source and edit mode.
+  allDetails: 'Kaikki tiedot',
+  markVisited: 'Merkitse käydyksi',
   rating: 'Oma arvio',
   stars: starsFi,
   removeRating: 'Poista arvio',
@@ -185,11 +191,15 @@ const fi = {
   remove: 'Poista',
   cancel: 'Peruuta',
   storageFailed: 'Muutoksia ei voitu tallentaa. Ne katoavat, kun suljet sivun.',
-  'map.apple': 'Näytä Apple Kartoissa',
-  'map.geo': 'Näytä karttasovelluksessa',
-  'map.google': 'Näytä Google Mapsissa',
-  'map.search': 'Hae Google Mapsista',
-  'map.osm': 'Näytä OpenStreetMapissa',
+  chooseMapApp: 'Valitse karttasovellus',
+  'showIn.apple': 'Näytä Apple Kartoissa',
+  'showIn.google': 'Näytä Google Mapsissa',
+  'showIn.geo': 'Näytä karttasovelluksessa',
+  'showIn.osm': 'Näytä OpenStreetMapissa',
+  'mapApp.apple': 'Apple Kartat',
+  'mapApp.google': 'Google Maps',
+  'mapApp.geo': 'Puhelimen karttasovellus',
+  'mapApp.osm': 'OpenStreetMap',
 
   editMode: 'Muokkaustila',
   edit: 'Muokkaa tietoja',
@@ -200,6 +210,7 @@ const fi = {
   discardTitle: 'Hylätäänkö muutokset?',
   discardText: 'Leikkipaikka palaa sellaiseksi kuin se on kartalla kaikille.',
   discardAddText: 'Lisäämäsi leikkipaikka poistuu kartalta.',
+  formDiscardText: 'Lomake sulkeutuu, eikä sen muutoksia tallenneta.',
   discard: 'Hylkää',
   name: 'Nimi',
   nameHint: 'Jätä tyhjäksi, jos leikkipaikalla ei ole nimeä.',
@@ -297,14 +308,15 @@ const en: Strings = {
   'base.aerial': 'Aerial',
 
   sidebar: 'Search, filters and statistics',
+  collapse: 'Collapse panel',
   back: 'Back',
   stats: 'Statistics',
   noStats: 'Statistics by municipality and by year show once you have recorded visits.',
   editsCount: (n) => (n === 1 ? '1 change' : `${formatNumber(n)} changes`),
-  backupAge: (days) => `Backup ${daysAgo(days)}`,
-  noBackupShort: 'No backup',
   otherLanguage: 'Suomeksi',
-  showing: (shown, total) => `Showing ${formatNumber(shown)} of ${formatNumber(total)}`,
+  pages: 'Pages',
+  menu: 'Menu',
+  filtersOn: (n) => `${formatNumber(n)} on`,
   search: 'Search for a playground',
   searchPlaceholder: 'Search by name or municipality',
   clearSearch: 'Clear search',
@@ -312,6 +324,7 @@ const en: Strings = {
   firstMatches: (n) => `Showing the first ${n}.`,
   municipalityMatch: (n) => `Municipality, ${countEn(n)}`,
   nearestTitle: 'Nearest playgrounds',
+  nearestShort: 'Nearest',
   nearestText: 'Nearest to the map’s centre first.',
   noneShown: 'The filters hide all playgrounds.',
   range: (first, last, total) =>
@@ -322,6 +335,7 @@ const en: Strings = {
   visitedTitle: 'Visited playgrounds',
   finland: 'All of Finland',
   fraction,
+  visitedFraction: (visited, total) => `Visited ${fraction(visited, total)}`,
   onlyFiltered: 'Only playgrounds that pass the filters.',
   countOnlyFiltered: 'Use the filters',
   legendTitle: 'Map symbols',
@@ -331,7 +345,6 @@ const en: Strings = {
   legendSomeVisited: (n) => `${countEn(n)}, some visited`,
   legendAllVisited: (n) => `${countEn(n)}, all visited`,
   filters: 'Filters',
-  allFilters: 'All filters',
   onMap: (shown, total) =>
     shown === total
       ? `${countEn(total)} on the map`
@@ -398,6 +411,8 @@ const en: Strings = {
   'source.manual': 'Source: added by a user',
 
   visited: 'Visited',
+  allDetails: 'All details',
+  markVisited: 'Mark as visited',
   rating: 'Your rating',
   stars: starsEn,
   removeRating: 'Remove rating',
@@ -418,11 +433,15 @@ const en: Strings = {
   remove: 'Remove',
   cancel: 'Cancel',
   storageFailed: 'Your changes could not be saved. They will be lost when you close the page.',
-  'map.apple': 'Show in Apple Maps',
-  'map.geo': 'Show in map app',
-  'map.google': 'Show in Google Maps',
-  'map.search': 'Search Google Maps',
-  'map.osm': 'Show in OpenStreetMap',
+  chooseMapApp: 'Choose map app',
+  'showIn.apple': 'Show in Apple Maps',
+  'showIn.google': 'Show in Google Maps',
+  'showIn.geo': 'Show in map app',
+  'showIn.osm': 'Show in OpenStreetMap',
+  'mapApp.apple': 'Apple Maps',
+  'mapApp.google': 'Google Maps',
+  'mapApp.geo': 'Phone’s map app',
+  'mapApp.osm': 'OpenStreetMap',
 
   editMode: 'Edit mode',
   edit: 'Edit details',
@@ -433,6 +452,7 @@ const en: Strings = {
   discardTitle: 'Discard the changes?',
   discardText: 'The playground goes back to how it is on the map for everyone.',
   discardAddText: 'The playground you added is removed from the map.',
+  formDiscardText: "The form closes, and its changes aren't saved.",
   discard: 'Discard',
   name: 'Name',
   nameHint: 'Leave it empty if the playground has no name.',
@@ -549,7 +569,7 @@ function daysAgo(days: number): string {
   return new Intl.RelativeTimeFormat(LOCALES[lang.value], { numeric: 'auto' }).format(-days, 'day');
 }
 
-function formatNumber(n: number): string {
+export function formatNumber(n: number): string {
   return n.toLocaleString(LOCALES[lang.value]);
 }
 

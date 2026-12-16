@@ -3,11 +3,13 @@ import {
   details,
   expect,
   goHome,
+  markVisited,
   openPage,
   sidebar,
   storedVisit,
   test,
   today,
+  visitedButton,
 } from './fixtures.ts';
 
 test('a backup brings visits and ratings back, and deleting the data removes them', async ({
@@ -16,7 +18,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   // Siltalanpuisto, in Helsinki. The home page counts Helsinki's two playgrounds.
   await page.goto('/#p=3');
   const panel = details(page);
-  await panel.getByRole('checkbox', { name: 'Vierailtu' }).check();
+  await markVisited(panel);
   await panel.getByRole('radio', { name: '4 tähteä' }).check();
   await expect.poll(() => storedVisit(page, 3)).toMatchObject({ rating: 4 });
   await panel.getByRole('button', { name: 'Sulje' }).click();
@@ -66,7 +68,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
 
   await page.goto('/#p=3');
   await page.reload();
-  await expect(panel.getByRole('checkbox', { name: 'Vierailtu' })).toBeChecked();
+  await expect(visitedButton(panel)).toBeVisible();
   await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
 
   // Deleting the data asks first, and then it is gone after a reload too.

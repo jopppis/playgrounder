@@ -8,6 +8,12 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- UI overhaul
+- The app's JavaScript has a size budget of 50 KB gzipped, up from 40 KB, not counting the map libraries.
+- The end-to-end tests also run on a phone-sized screen with touch.
+
 ## [2026.12.16] - 2026-12-16
 
 ### Changed

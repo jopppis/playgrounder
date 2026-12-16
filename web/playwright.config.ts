@@ -16,7 +16,15 @@ export default defineConfig({
     // block it. offline.spec.ts allows it.
     serviceWorkers: 'block',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: 'phone.spec.ts' },
+    // The layout on a phone: the search field on the map and the bottom sheet.
+    {
+      name: 'phone',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true },
+      testMatch: ['phone.spec.ts', 'offline.spec.ts'],
+    },
+  ],
   webServer: {
     command: `npm run preview -- --port ${port} --strictPort`,
     url: `http://localhost:${port}`,

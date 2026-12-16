@@ -39,12 +39,21 @@ export function VisitedSection({ data }: { data: PlaygroundData }) {
   if (!herePlace || !hereProgress) return null;
 
   return (
-    <section aria-labelledby="visited-title">
-      <h2 id="visited-title">{t('visitedTitle')}</h2>
+    <section class="home-progress" aria-labelledby="visited-title">
+      {/* The municipality and the numbers say what it is. */}
+      <h2 id="visited-title" class="visually-hidden">
+        {t('visitedTitle')}
+      </h2>
+      <div class="progress">
+        <span class="progress-place">{herePlace.fi}</span>
+        <span>{t('visitedFraction')(hereProgress.visited, hereProgress.total)}</span>
+        <progress
+          value={hereProgress.visited}
+          max={Math.max(hereProgress.total, 1)}
+          aria-hidden="true"
+        />
+      </div>
       {isFiltered(filters.value) && <p class="hint">{t('onlyFiltered')}</p>}
-      <ul class="progress-list">
-        <ProgressItem label={herePlace.fi} progress={hereProgress} />
-      </ul>
     </section>
   );
 }

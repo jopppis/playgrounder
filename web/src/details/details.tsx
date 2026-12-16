@@ -1,18 +1,26 @@
-// The open playground's details: a column beside the map on a wide screen and a sheet below
-// it on a phone. The map gives the panel its space and keeps its own content still (see
-// src/map/map-view.tsx).
+// The open playground's details, in the panel on a wide screen (src/sidebar/panel.tsx) and in
+// the sheet on a phone (src/sheet/phone.tsx).
 
-import { ExternalLink, X } from 'lucide';
+import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Playground } from '../data';
+import { askToDiscard } from '../discard';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { closeDetails, placing, playgrounds, selected, selectedId, sidebarCovers } from '../state';
+import { CaretDown, X } from '../icons';
+import {
+  closeDetails,
+  editingPlayground,
+  placing,
+  playgrounds,
+  selected,
+  selectedId,
+} from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
 import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
-import { mapLinks } from './map-links';
-import { VisitSection } from './visit';
+import { MapAppButton } from './map-app-button';
+import { VisitRecord, VisitSection } from './visit';
 
 /** Shows while a playground is open, also while the playgrounds load, or while adding one. */
 export function Details({ failed }: { failed: boolean }) {
@@ -27,8 +35,10 @@ export function Details({ failed }: { failed: boolean }) {
       const inDialog = event.target instanceof Element && event.target.closest('dialog');
       if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
       // While moving the playground, it goes back to its details.
-      if (placing.peek() === 'move') placing.value = undefined;
-      else closeDetails();
+      askToDiscard(() => {
+        if (placing.peek() === 'move') placing.value = undefined;
+        else closeDetails();
+      });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
@@ -36,7 +46,7 @@ export function Details({ failed }: { failed: boolean }) {
 
   if (adding && data) {
     return (
-      <aside class="details panel" aria-label={t('details')} inert={sidebarCovers.value}>
+      <aside class="details panel" aria-label={t('details')}>
         <AddPlayground />
       </aside>
     );
@@ -44,7 +54,7 @@ export function Details({ failed }: { failed: boolean }) {
   if (id === undefined || (failed && !data)) return null;
   const playground = selected.value;
   return (
-    <aside class="details panel" aria-label={t('details')} inert={sidebarCovers.value}>
+    <aside class="details panel" aria-label={t('details')}>
       {!data ? (
         <div class="panel-head">
           <p role="status">{t('loading')}</p>
@@ -68,6 +78,13 @@ export function Details({ failed }: { failed: boolean }) {
  */
 function PlaygroundDetails({ playground }: { playground: Playground }) {
   const [editing, setEditing] = useState(false);
+  // For the search field, which asks before it closes the form.
+  useEffect(() => {
+    editingPlayground.value = editing;
+    return () => {
+      editingPlayground.value = false;
+    };
+  }, [editing]);
   const { name, municipality, source, supervised } = playground.properties;
   const title = name ?? t('unnamed');
   if (placing.value === 'move') {
@@ -102,23 +119,34 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
           ))}
         </ul>
       )}
-      <VisitSection playgroundId={playground.id} />
-      <ul class="details-links">
-        {mapLinks(name, coordinates).map(({ kind, href }) => (
-          <li key={kind}>
-            {/* A geo: link hands over to an app, so it needs no tab of its own. */}
-            <a href={href} {...(kind === 'geo' ? {} : { target: '_blank', rel: 'noreferrer' })}>
-              {t(`map.${kind}`)}
-              <Icon icon={ExternalLink} size={16} />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p class="details-source">{t(`source.${source}`)}</p>
-      <EditActions playground={playground} onEdit={() => setEditing(true)} />
+      <VisitSection playgroundId={playground.id}>
+        <MapAppButton name={name} point={coordinates} />
+      </VisitSection>
+      <details
+        class="more"
+        open={moreOpen.value}
+        onToggle={(event) => {
+          moreOpen.value = event.currentTarget.open;
+        }}
+      >
+        <summary>
+          {t('allDetails')}
+          <Icon icon={CaretDown} size={20} />
+        </summary>
+        <VisitRecord playgroundId={playground.id} />
+        <p class="details-source">{t(`source.${source}`)}</p>
+        <EditActions playground={playground} onEdit={() => setEditing(true)} />
+      </details>
     </>
   );
 }
+
+/**
+ * Whether Kaikki tiedot is open: the visit's days and note, the source and edit mode, below the
+ * visit, the map app and the rating. Closed at start, it stays as the user left it for the next
+ * playground.
+ */
+const moreOpen = signal(false);
 
 /** A new playground: where it is and what it has. Once added, its details open. */
 function AddPlayground() {
@@ -159,7 +187,7 @@ function CloseButton() {
       class="icon-button"
       aria-label={t('close')}
       title={t('close')}
-      onClick={closeDetails}
+      onClick={() => askToDiscard(closeDetails)}
     >
       <Icon icon={X} size={22} />
     </button>

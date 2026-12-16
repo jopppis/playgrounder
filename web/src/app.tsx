@@ -1,22 +1,28 @@
 import { untracked, useSignalEffect } from '@preact/signals';
-import { MapPin } from 'lucide';
 import { useEffect, useState } from 'preact/hooks';
 import { loadPlaygrounds } from './data';
-import { Details } from './details/details';
+import { DiscardDialog } from './discard';
 import type { View } from './hash';
-import { isLang, lang, t } from './i18n';
+import { isLang, lang } from './i18n';
 import { Icon } from './icon';
+import { MapPin } from './icons';
 import { loadManifest, type Manifest } from './manifest';
 import { BaseSwitcher } from './map/base-switcher';
 import { MapView } from './map/map-view';
+import { PhoneSearch, PhoneSheet } from './sheet/phone';
 import { setFilters } from './sidebar/filter-section';
 import { dropEmptyMunicipality, readFilters } from './sidebar/filters';
 import { installHintHidden } from './sidebar/install-hint';
 import { restoreSidebar, trackSidebar } from './sidebar/navigation';
-import { Sidebar, SidebarButton } from './sidebar/sidebar';
-import { base, edits, filters, master, placing, sidebarCovers, sidebarOpen, wide } from './state';
+import { WidePanel } from './sidebar/panel';
+import { base, edits, filters, mapApp, master, placing, sidebarOpen, wide } from './state';
 import type { Settings } from './store/db';
 import { dropSettledEdits, loadLocal, storage } from './store/local';
+
+// The app: the map, which fills the screen, and over it the search field and the panel. On a
+// wide screen the panel lies at the map's top left (src/sidebar/panel.tsx), and on a phone it
+// is a sheet at the bottom (src/sheet/phone.tsx). The panel holds the sidebar's home, a page,
+// the search results or a playground.
 
 /** How long the map waits for the saved settings before it starts without them. */
 const SETTINGS_WAIT_MS = 1000;
@@ -35,9 +41,9 @@ export function App() {
     ]).then((saved) => {
       if (isLang(saved.language)) lang.value = saved.language;
       if (saved.installHintHidden === true) installHintHidden.value = true;
-      // A reload keeps the sidebar as it was. A fresh start opens it only beside the map, and
-      // only where the user left it open.
-      if (!restoreSidebar() && saved.sidebarOpen === true && wide.peek()) sidebarOpen.value = true;
+      mapApp.value = saved.mapApp;
+      // A reload keeps the panel as it was. A fresh start opens it, unless the user closed it.
+      if (!restoreSidebar() && saved.sidebarOpen !== false) sidebarOpen.value = true;
       trackSidebar();
       setReady(true);
       return saved;
@@ -72,21 +78,17 @@ export function App() {
 
   if (!ready) return null;
 
-  // The sidebar and the details panel take their space from the map: beside it on a wide
-  // screen, where the details take the sidebar's place. On a phone the details go below the
-  // map and the sidebar covers it.
+  // The map fills the screen. On a wide screen one panel at its top left holds the search,
+  // home, a page or a playground. On a phone the search field is on the map, and a sheet at
+  // the bottom holds the rest.
+  const isWide = wide.value;
   return (
     <main>
-      <Sidebar failed={failed} />
-      <div class="map-area" inert={sidebarCovers.value}>
-        {/* Before the map, so that Tab reaches the sidebar's button first. It draws on top. */}
-        <div class="map-top">
-          <div class="map-corner">
-            <SidebarButton />
-            {failed && <p role="alert">{t('loadFailed')}</p>}
-          </div>
-          {start && <BaseSwitcher />}
-        </div>
+      {/* Before the map, so that Tab reaches the search first. */}
+      {isWide ? <WidePanel failed={failed} /> : <PhoneSearch failed={failed} />}
+      <div class="map-area">
+        {/* Before the map, so that Tab reaches it before the map's own buttons. */}
+        {start && <BaseSwitcher />}
         {/* A new map for another language: its labels and controls take the language as the
             map starts. It starts where the URL says the map is. */}
         {start && <MapView key={lang.value} manifest={start.manifest} savedView={start.view} />}
@@ -97,7 +99,8 @@ export function App() {
           </div>
         )}
       </div>
-      <Details failed={failed} />
+      {!isWide && <PhoneSheet failed={failed} />}
+      <DiscardDialog />
     </main>
   );
 }

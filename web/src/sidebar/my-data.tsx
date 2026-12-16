@@ -3,12 +3,12 @@
 // enough has changed since the last backup.
 
 import { computed, signal } from '@preact/signals';
-import { Download, Trash, Upload } from 'lucide';
 import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { downloadJson } from '../download';
 import { t } from '../i18n';
 import { Icon } from '../icon';
+import { DownloadSimple, Trash, UploadSimple } from '../icons';
 import { edits, lastBackupAt, master, masterById, visits } from '../state';
 import {
   backupName,
@@ -46,7 +46,7 @@ export function BackupReminder() {
     <section class="reminder">
       <p>{t('unsaved')(unsaved)}</p>
       <button type="button" class="button" onClick={exportBackup}>
-        <Icon icon={Download} size={18} />
+        <Icon icon={UploadSimple} size={18} />
         {t('exportBackup')}
       </button>
     </section>
@@ -84,7 +84,7 @@ export function MyDataSection() {
               disabled={loading}
               onClick={exportBackup}
             >
-              <Icon icon={Download} size={18} />
+              <Icon icon={UploadSimple} size={18} />
               {t('export')}
             </button>
           )}
@@ -183,7 +183,7 @@ function ImportButton({ disabled }: { disabled: boolean }) {
         disabled={disabled}
         onClick={() => input.current?.click()}
       >
-        <Icon icon={Upload} size={18} />
+        <Icon icon={DownloadSimple} size={18} />
         {t('import')}
       </button>
       <input

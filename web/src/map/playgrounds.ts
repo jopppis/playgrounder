@@ -15,7 +15,9 @@ import type {
   MapMouseEvent,
 } from 'maplibre-gl';
 import type { Playground } from '../data';
+import { askToDiscard } from '../discard';
 import {
+  menuOpen,
   placing,
   playgrounds,
   playgroundsById,
@@ -247,6 +249,8 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
   });
 
   const onClick = (event: MapMouseEvent) => {
+    // A click on the map closes the home page's list of pages.
+    menuOpen.value = false;
     // While placing a playground, a tap brings that spot under the pin.
     if (placing.peek()) {
       map.easeTo({ center: event.lngLat });
@@ -270,11 +274,18 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
       if (distance < nearestDistance) [nearest, nearestDistance] = [hit, distance];
     }
     if (!nearest) {
-      selectedId.value = undefined;
+      askToDiscard(() => {
+        selectedId.value = undefined;
+      });
     } else if (nearest.layer.id === CLUSTERS) {
       if (source) void zoomToCluster(map, source, nearest);
     } else {
-      selectedId.value = Number(nearest.id);
+      const id = Number(nearest.id);
+      if (id !== selectedId.peek()) {
+        askToDiscard(() => {
+          selectedId.value = id;
+        });
+      }
     }
   };
   const subscriptions = [
@@ -340,9 +351,10 @@ export function boundsOf(
 }
 
 /**
- * Keeps the open playground in view: when it opens off the map's edge, and when the map gets
- * smaller over it, such as when the details panel opens or grows. A playground the user has
- * moved off the map stays off it, and so does one the user is moving under the pin.
+ * Keeps the open playground in view: when it opens off the map's edge or under the panel, and
+ * when the screen gets smaller over it, as when a phone turns. A playground the user has moved
+ * off the map stays off it, and so does one the user is moving under the pin. A new size of the
+ * panel moves the map's padding, which reveals the playground itself (src/map/map-view.tsx).
  */
 function keepSelectedInView(map: MapLibreMap): () => void {
   const container = map.getContainer();
@@ -353,9 +365,8 @@ function keepSelectedInView(map: MapLibreMap): () => void {
     before = after;
     const playground = selected.peek();
     if (!playground || placing.peek()) return;
-    // Where the playground is on the screen. Once the user has touched the map, it keeps its
-    // content still as it resizes (src/map/map-view.tsx), so this is where it was before.
-    // Until then the map keeps its centre, and this is close to it.
+    // Where the playground is on the screen. The map keeps its centre as it resizes, so this is
+    // close to where it was before.
     const { x, y } = map.project(playground.geometry.coordinates);
     const [left, top] = [after.left + x, after.top + y];
     if (left >= was.left && left <= was.right && top >= was.top && top <= was.bottom) {
@@ -373,13 +384,19 @@ function keepSelectedInView(map: MapLibreMap): () => void {
   };
 }
 
-/** Centres the map on a playground that is off it or close to its edge. */
-function reveal(map: MapLibreMap, playground: Playground): void {
+/**
+ * Centres the map on a playground that is off it or close to its edge, or under the part of it
+ * that the panel covers (the map's padding).
+ */
+export function reveal(map: MapLibreMap, playground: Playground): void {
   const { x, y } = map.project(playground.geometry.coordinates);
   // The canvas has the size the map works with. The container may already have a new size,
   // which the map takes up a moment later, with a resize event.
   const { clientWidth: width, clientHeight: height } = map.getCanvas();
-  if (x < EDGE || y < EDGE || x > width - EDGE || y > height - EDGE) {
+  const pad = map.getPadding();
+  const [left, top] = [EDGE + (pad.left ?? 0), EDGE + (pad.top ?? 0)];
+  const [right, bottom] = [width - EDGE - (pad.right ?? 0), height - EDGE - (pad.bottom ?? 0)];
+  if (x < left || y < top || x > right || y > bottom) {
     map.easeTo({ center: playground.geometry.coordinates });
   }
 }

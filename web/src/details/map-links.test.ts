@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapLinks } from './map-links';
+import { chosenMapApp, mapAppLink, mapApps } from './map-links';
 
 const SOIHTU: [number, number] = [24.930758, 60.254466];
 const NAME = 'Leikkipuisto Soihtu';
@@ -14,45 +14,56 @@ const ANDROID =
 const WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36';
 
-const APPLE = { kind: 'apple', href: 'https://maps.apple.com/?ll=60.254466%2C24.930758' };
-const SEARCH = {
-  kind: 'search',
-  href: 'https://www.google.com/maps/search/?api=1&query=Leikkipuisto+Soihtu+near+60.254466%2C24.930758',
-};
-const GOOGLE = {
-  kind: 'google',
-  href: 'https://www.google.com/maps/search/?api=1&query=60.254466%2C24.930758',
-};
-const OSM = {
-  kind: 'osm',
-  href: 'https://www.openstreetmap.org/?mlat=60.254466&mlon=24.930758#map=18/60.254466/24.930758',
-};
+describe('mapApps', () => {
+  it('lists the device’s own app first, and OpenStreetMap last', () => {
+    expect(mapApps(IPHONE)).toEqual(['apple', 'google', 'osm']);
+    expect(mapApps(MAC)).toEqual(['apple', 'google', 'osm']);
+    expect(mapApps(ANDROID)).toEqual(['google', 'geo', 'osm']);
+    expect(mapApps(WINDOWS)).toEqual(['google', 'osm']);
+  });
+});
 
-describe('mapLinks', () => {
-  it('shows the point in Apple Maps on Apple devices, and searches Google Maps', () => {
-    expect(mapLinks(NAME, SOIHTU, IPHONE)).toEqual([APPLE, SEARCH, OSM]);
-    expect(mapLinks(NAME, SOIHTU, MAC)).toEqual([APPLE, SEARCH, OSM]);
-    expect(mapLinks(undefined, SOIHTU, IPHONE)).toEqual([APPLE, GOOGLE, OSM]);
+describe('chosenMapApp', () => {
+  it('keeps a choice the device lists, and otherwise takes its own app', () => {
+    expect(chosenMapApp('osm', mapApps(IPHONE))).toBe('osm');
+    expect(chosenMapApp(undefined, mapApps(IPHONE))).toBe('apple');
+    expect(chosenMapApp('apple', mapApps(ANDROID))).toBe('google');
+    expect(chosenMapApp('geo', mapApps(WINDOWS))).toBe('google');
+    expect(chosenMapApp(42, mapApps(WINDOWS))).toBe('google');
+  });
+});
+
+describe('mapAppLink', () => {
+  it('shows the point in Apple Maps', () => {
+    expect(mapAppLink('apple', NAME, SOIHTU)).toBe(
+      'https://maps.apple.com/?ll=60.254466%2C24.930758',
+    );
+  });
+
+  it('searches Google Maps for a named playground, and shows the point of an unnamed one', () => {
+    expect(mapAppLink('google', NAME, SOIHTU)).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Leikkipuisto+Soihtu+near+60.254466%2C24.930758',
+    );
+    expect(mapAppLink('google', undefined, SOIHTU)).toBe(
+      'https://www.google.com/maps/search/?api=1&query=60.254466%2C24.930758',
+    );
   });
 
   it('gives Android a geo: link with a labelled pin', () => {
-    expect(mapLinks(NAME, SOIHTU, ANDROID)).toEqual([
-      { kind: 'geo', href: 'geo:60.254466,24.930758?q=60.254466,24.930758(Leikkipuisto%20Soihtu)' },
-      SEARCH,
-      OSM,
-    ]);
-    expect(mapLinks('Puisto (itä)', SOIHTU, ANDROID)[0]?.href).toBe(
+    expect(mapAppLink('geo', NAME, SOIHTU)).toBe(
+      'geo:60.254466,24.930758?q=60.254466,24.930758(Leikkipuisto%20Soihtu)',
+    );
+    expect(mapAppLink('geo', 'Puisto (itä)', SOIHTU)).toBe(
       'geo:60.254466,24.930758?q=60.254466,24.930758(Puisto%20%28it%C3%A4%29)',
     );
-    expect(mapLinks(undefined, SOIHTU, ANDROID)).toEqual([
-      { kind: 'geo', href: 'geo:60.254466,24.930758?q=60.254466,24.930758' },
-      GOOGLE,
-      OSM,
-    ]);
+    expect(mapAppLink('geo', undefined, SOIHTU)).toBe(
+      'geo:60.254466,24.930758?q=60.254466,24.930758',
+    );
   });
 
-  it('uses Google Maps elsewhere, once for a playground without a name', () => {
-    expect(mapLinks(NAME, SOIHTU, WINDOWS)).toEqual([GOOGLE, SEARCH, OSM]);
-    expect(mapLinks(undefined, SOIHTU, WINDOWS)).toEqual([GOOGLE, OSM]);
+  it('shows the point in OpenStreetMap', () => {
+    expect(mapAppLink('osm', NAME, SOIHTU)).toBe(
+      'https://www.openstreetmap.org/?mlat=60.254466&mlon=24.930758#map=18/60.254466/24.930758',
+    );
   });
 });

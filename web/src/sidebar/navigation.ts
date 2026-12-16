@@ -3,14 +3,20 @@
 // - Opening a page adds a history entry, so Back, also a phone's back gesture, returns to the
 //   home page.
 // - Each entry records the page and whether the sidebar is open, and a reload keeps them. A
-//   fresh start has neither: the sidebar starts closed, or open on a wide screen where the user
-//   left it open (src/app.tsx).
+//   fresh start has neither: the sidebar starts open, unless the user closed it (src/app.tsx).
 // - The URL stays as the map writes it. Going back or forward changes only the page: the map's
 //   current view and the open playground replace the entry's, so the map doesn't move.
 
 import { effect } from '@preact/signals';
 import { formatHash } from '../hash';
-import { mapView, type SidebarPage, selectedId, sidebarOpen, sidebarPage } from '../state';
+import {
+  mapView,
+  menuOpen,
+  type SidebarPage,
+  selectedId,
+  sidebarOpen,
+  sidebarPage,
+} from '../state';
 
 /** What an entry records. */
 interface Entry {
@@ -39,6 +45,28 @@ export function restoreSidebar(): boolean {
   sidebarOpen.value = open;
   sidebarPage.value = page ?? 'home';
   return true;
+}
+
+/** Set as Valikko opens the list of pages, so that the focus moves to its first row. */
+let focusMenu = false;
+
+/** Opens the home page's list of pages, from Valikko. */
+export function openMenu(): void {
+  focusMenu = true;
+  menuOpen.value = true;
+}
+
+/** Whether the list just opened from Valikko, and its first row should take the focus. */
+export function takeMenuFocus(): boolean {
+  const take = focusMenu;
+  focusMenu = false;
+  return take;
+}
+
+/** Closes the list, and the focus goes back to Valikko, once that shows again. */
+export function closeMenu(): void {
+  menuOpen.value = false;
+  setTimeout(() => document.querySelector<HTMLElement>('[data-menu]')?.focus());
 }
 
 /** Opens a page, in a history entry of its own. */
