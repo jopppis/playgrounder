@@ -14,6 +14,12 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 - The app's JavaScript has a size budget of 50 KB gzipped, up from 40 KB, not counting the map libraries.
 - The end-to-end tests also run on a phone-sized screen with touch.
 
+## [2026.12.16] - 2026-12-16
+
+### Changed
+
+- Oulu's playgrounds come from the city's current data: 67 more, 168 in all, where the map had 0.x's copy of 101 from early 2025. `pg municipal-sync` now keeps them up to date with the other cities.
+
 ## [2026.12.13.2] - 2026-12-13
 
 ### Changed

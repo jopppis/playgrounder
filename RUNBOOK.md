@@ -223,13 +223,13 @@ The command then exits with status 1 and says why. Where it got a response, the 
 
 ## Sync municipal data
 
-`pg municipal-sync` brings the playgrounds of Helsinki, Espoo, Vantaa, Kauniainen, Turku and Tampere up to date with the cities' open data. Run it by hand, at the same time as the OSM sync, every month or two. It takes a few seconds. `docs/data.md`, "Municipal data sync", has the rules it follows.
+`pg municipal-sync` brings the playgrounds of Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu up to date with the cities' open data. Run it by hand, at the same time as the OSM sync, every month or two. It takes a few seconds. `docs/data.md`, "Municipal data sync", has the rules it follows.
 
 ### Steps
 
 1. Start a branch from `main`, or use the OSM sync's.
 
-2. Do a dry run. It reads the three datasets, writes `build/municipal/report.md` and keeps what it read as `build/municipal/units.json`. `data/` stays as it is.
+2. Do a dry run. It reads the four datasets, writes `build/municipal/report.md` and keeps what it read as `build/municipal/units.json`. `data/` stays as it is.
 
    ```sh
    uv run pg municipal-sync --dry-run

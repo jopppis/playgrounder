@@ -83,7 +83,7 @@ It writes `build/osm/report.md`, which lists the changes, and keeps the Overpass
 | `hel` | The service register's REST API, `https://www.hel.fi/palvelukarttaws/rest/v4/unit/?ontologytree=<node>` | Node 68, *Leikkipuistot*, has two children: 69 for playgrounds with supervised play (*Ohjattu leikkipuistotoiminta*) and 70 for the others (*Leikkipaikat (ei ohjattua toimintaa)*). The unit's `name_fi`, `longitude` and `latitude`. The register places a staffed playground park at its building's address, often 50–200 m from the middle of the yard. |
 | `tku` | Turku's OGC API, collection `GIS:Leikkipaikat`, 100 features a page | `Leikkipaikkanimi` |
 | `tre` | Tampere's WFS, layer `locus:Leikkipaikat_t_RpaParkPart_Point_gsview`, in EPSG:3878 | The name is made from the park's name and code as 0.x made it: `837IHAISTENPUISTO 2582-005` gives `Ihaistenpuisto`. A playground whose `toimenpide` is *Uusi rakennettava leikkipaikka* isn't built yet, and isn't added. |
-| `oulu` | Not read. Its WFS service, `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, refused connections on 2026-12-11. | |
+| `oulu` | Oulu's WFS, `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, layer `gis:Leikkipaikat`, in EPSG:3067. It serves only GML, and 100 features unless the request sets `maxFeatures`. | The name is made from `Tunnus` as 0.x made it, with a capital after a hyphen: `564 MERI-TOPPILAN KESKUSLEIKKIPUISTO` gives `Meri-Toppilan keskusleikkipuisto`. A renamed playground gets a new `Tunnus`, which the new-ID rule below catches. |
 
 For each dataset's rows:
 
@@ -111,9 +111,9 @@ It writes `build/municipal/report.md`, which lists the changes, and keeps what i
 | `hel`  | Helsinki region service register (TPR), behind the service map palvelukartta.hel.fi: Helsinki, Espoo, Vantaa and Kauniainen | the unit's `id`. 0.x's copy came from a map layer with IDs of its own, and its `PKS_ID` is the unit's. |
 | `tku`  | Turku and Kaarina playgrounds (`GIS:Leikkipaikat`). Only Turku's are used. | `Id` |
 | `tre`  | Tampere playgrounds (`locus:Leikkipaikat_t_RpaParkPart_Point_gsview`) | `ID` |
-| `oulu` | Oulu playgrounds (`gis:leikkipaikat`) | `Tunnus`, which is unique in that dataset |
+| `oulu` | Oulu playgrounds (`gis:Leikkipaikat`) | `Tunnus`, which is unique in that dataset |
 
-`pg municipal-sync` keeps `hel`, `tku` and `tre` up to date. `oulu` stays as 0.x imported it in 2025, because Oulu's WFS service doesn't answer (see below). 0.x's raw files are in git at tag `v0.27.0`, under `data/playgrounds/`.
+`pg municipal-sync` keeps all four up to date. 0.x's raw files are in git at tag `v0.27.0`, under `data/playgrounds/`.
 
 ### Rules
 
