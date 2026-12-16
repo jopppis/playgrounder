@@ -157,3 +157,53 @@ test('dragging home higher opens the list of pages', async ({ page }) => {
   await expect(menu).toBeHidden();
   await expect.poll(() => sheetHeight(page)).toBeGreaterThan(rest);
 });
+
+test('a mouse drags the sheet: higher opens the list of pages, down closes it', async ({
+  page,
+}) => {
+  await page.goto('/#12/60.25/24.95');
+  await expect(home(page)).toBeVisible();
+  await expect.poll(() => settled(page)).toBe(true);
+  const rest = await sheetHeight(page);
+  const handle = await page.locator('.sheet-handle').boundingBox();
+  if (!handle) throw new Error('no handle');
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+
+  // A short drag goes back to where it rests.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 50, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => settled(page)).toBe(true);
+  expect(await sheetHeight(page)).toBe(rest);
+  await expect(sidebar(page).getByRole('button', { name: 'Valikko' })).toBeVisible();
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 100, { steps: 5 });
+  await page.mouse.move(x, y - 200, { steps: 5 });
+  await page.mouse.up();
+  await expect(
+    sidebar(page).getByRole('button', { name: 'Tietoa Leikkipuistokartasta' }),
+  ).toBeVisible();
+  await expect.poll(() => sheetHeight(page)).toBeGreaterThan(rest);
+  await expect.poll(() => settled(page)).toBe(true);
+
+  const top = await page.locator('.sheet-handle').boundingBox();
+  if (!top) throw new Error('no handle');
+  await page.mouse.move(x, top.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(x, top.y + 300, { steps: 5 });
+  await page.mouse.move(x, 840, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Haku, suodattimet ja tilastot' })).toBeVisible();
+  await expect.poll(() => sheetHeight(page)).toBe(0);
+});
+
+test('a mouse click on the sheet still clicks', async ({ page }) => {
+  await page.goto('/#12/60.25/24.95');
+  await expect.poll(() => settled(page)).toBe(true);
+  await sidebar(page).getByRole('button', { name: 'Suodattimet' }).click();
+  await expect(sidebar(page).getByText('Kartalla 3 leikkipaikkaa')).toBeVisible();
+});

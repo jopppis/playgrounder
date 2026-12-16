@@ -623,6 +623,12 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   top: var(--sheet-rest, 0px);
 }
 
+/* While a mouse drags the sheet, it selects no text. */
+.snap-scroller.dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+
 /* Room below the content, to drag a pullable sheet higher. */
 .snap-scroller .sheet.pullable {
   min-height: 100%;

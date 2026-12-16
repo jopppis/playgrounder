@@ -11,6 +11,9 @@
 // goes while the sheet moves: from a touch, a wheel or any other scroll, until it settles.
 // Otherwise it would hide the sheet rising above where it was.
 //
+// A mouse doesn't scroll by dragging, so a drag with one moves the sheet here, with snapping off
+// on the way, and the browser snaps it once it's let go. A press on a control stays a click.
+//
 // A sheet that can be pulled, such as home, rests at its content's own height, where a snap
 // point of its own is, and has room below its content to be dragged higher. Settling there
 // calls onPull, which gives it more to show.
@@ -42,6 +45,12 @@ const MOVE_MS = 1000;
 
 /** How far the clip reaches above the sheet's top, for its shadow. */
 const SHADOW = 12;
+
+/** How far a mouse must move before its press is a drag rather than a click. */
+const DRAG_START = 4;
+
+/** What a mouse press works as it does elsewhere, rather than dragging the sheet. */
+const PRESSABLE = 'a, button, input, select, textarea, label, summary, [contenteditable]';
 
 /** How far above its content's height a pull must settle to count. */
 const PULL = 24;
@@ -103,7 +112,8 @@ export function SnapSheet({ want, content, onSettle, onClose, onPull, children }
   const first = useRef(true);
   // While the app moves the sheet: where to, and since when. It settles once there.
   const moving = useRef(false);
-  const goal = useRef({ near: 0, top: 0, since: 0 });
+  // `user` marks a move that finishes the user's own drag, which counts as theirs.
+  const goal = useRef({ near: 0, top: 0, since: 0, user: false });
   const stopMove = useRef(() => {});
   const callbacks = useRef({ onSettle, onClose, onPull });
   callbacks.current = { onSettle, onClose, onPull };
@@ -139,7 +149,7 @@ export function SnapSheet({ want, content, onSettle, onClose, onPull, children }
     }
     // Until the frame, the move has no goal yet.
     moving.current = true;
-    goal.current = { near: Number.NaN, top: Number.NaN, since: Date.now() };
+    goal.current = { near: Number.NaN, top: Number.NaN, since: Date.now(), user: false };
     const frame = requestAnimationFrame(() => {
       const top = target();
       // Already there: no scroll would settle and clip again.
@@ -151,7 +161,7 @@ export function SnapSheet({ want, content, onSettle, onClose, onPull, children }
       // Chromium then snaps to where the sheet is, rather than back to where it last snapped.
       const near = top + Math.sign(el.scrollTop - top);
       moving.current = true;
-      goal.current = { near, top, since: Date.now() };
+      goal.current = { near, top, since: Date.now(), user: false };
       clipToSheet(el, false);
       el.style.scrollSnapType = 'none';
       stopMove.current = scrollTo(el, near);
@@ -179,8 +189,8 @@ export function SnapSheet({ want, content, onSettle, onClose, onPull, children }
         timer = setTimeout(settle, SETTLE_MS);
         return;
       }
-      const ownMove = moving.current;
-      if (ownMove) stopMove.current();
+      const ownMove = moving.current && !goal.current.user;
+      if (moving.current) stopMove.current();
       // A closed sheet keeps snapping off until it opens: nothing can drag it, and Chromium
       // would snap it open again.
       if (wantRef.current !== 'closed') el.style.scrollSnapType = '';
@@ -232,6 +242,61 @@ export function SnapSheet({ want, content, onSettle, onClose, onPull, children }
       clearTimeout(timer);
       timer = setTimeout(settle, SETTLE_MS);
     };
+    // A drag with a mouse: where it started, and whether it has moved far enough to count.
+    let drag: { id: number; y: number; top: number; moved: boolean } | undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      if (event.target instanceof Element && event.target.closest(PRESSABLE)) return;
+      drag = { id: event.pointerId, y: event.clientY, top: el.scrollTop, moved: false };
+      // At once: above the sheet's top, the clip lets the map take the pointer.
+      el.setPointerCapture(event.pointerId);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved) {
+        if (Math.abs(dy) < DRAG_START) return;
+        drag.moved = true;
+        onTouchStart();
+        el.classList.add('dragging');
+        el.style.scrollSnapType = 'none';
+        getSelection()?.removeAllRanges();
+      }
+      el.scrollTop = drag.top - dy;
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const { moved } = drag;
+      drag = undefined;
+      if (!moved) return;
+      el.classList.remove('dragging');
+      touching = false;
+      // To the nearest height, as the app moves the sheet: snapping back on would take it to
+      // where it last snapped. Above the sheet's top, a tall sheet scrolls freely.
+      const max = el.scrollHeight - el.clientHeight;
+      const points = [...el.querySelectorAll<HTMLElement>('.snap-point'), sheet.current]
+        .map((point) => Math.min(point?.offsetTop ?? 0, max))
+        .concat(max);
+      const top = el.scrollTop;
+      const free = top >= Math.min(sheet.current?.offsetTop ?? 0, max);
+      const to = free
+        ? top
+        : points.reduce((a, b) => (Math.abs(b - top) < Math.abs(a - top) ? b : a));
+      clearTimeout(timer);
+      if (Math.abs(to - top) < 1) {
+        if (wantRef.current !== 'closed') el.style.scrollSnapType = '';
+        timer = setTimeout(settle, SETTLE_MS);
+      } else {
+        const near = to + Math.sign(top - to);
+        moving.current = true;
+        goal.current = { near, top: to, since: Date.now(), user: true };
+        stopMove.current = scrollTo(el, near);
+      }
+      // The press that ends a drag clicks nothing. Its click, if any, comes in this task.
+      const swallow = (click: MouseEvent) => click.stopPropagation();
+      el.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => el.removeEventListener('click', swallow, { capture: true }));
+    };
     // Where a pullable sheet rests: its content's height.
     const markRest = () => {
       if (sheet.current) el.style.setProperty('--sheet-rest', `${contentHeight(sheet.current)}px`);
@@ -253,6 +318,10 @@ export function SnapSheet({ want, content, onSettle, onClose, onPull, children }
     el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchend', onTouchEnd, { passive: true });
     el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerup', onPointerUp);
+    el.addEventListener('pointercancel', onPointerUp);
     return () => {
       clearTimeout(timer);
       cancelAnimationFrame(frame);
@@ -263,6 +332,10 @@ export function SnapSheet({ want, content, onSettle, onClose, onPull, children }
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('pointercancel', onPointerUp);
     };
   }, []);
 
