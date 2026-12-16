@@ -4,6 +4,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Playground } from '../data';
+import { askToDiscard } from '../discard';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { CaretDown, X } from '../icons';
@@ -34,8 +35,10 @@ export function Details({ failed }: { failed: boolean }) {
       const inDialog = event.target instanceof Element && event.target.closest('dialog');
       if (event.key !== 'Escape' || event.defaultPrevented || inDialog) return;
       // While moving the playground, it goes back to its details.
-      if (placing.peek() === 'move') placing.value = undefined;
-      else closeDetails();
+      askToDiscard(() => {
+        if (placing.peek() === 'move') placing.value = undefined;
+        else closeDetails();
+      });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
@@ -184,7 +187,7 @@ function CloseButton() {
       class="icon-button"
       aria-label={t('close')}
       title={t('close')}
-      onClick={closeDetails}
+      onClick={() => askToDiscard(closeDetails)}
     >
       <Icon icon={X} size={22} />
     </button>

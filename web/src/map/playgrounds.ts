@@ -15,6 +15,7 @@ import type {
   MapMouseEvent,
 } from 'maplibre-gl';
 import type { Playground } from '../data';
+import { askToDiscard } from '../discard';
 import {
   menuOpen,
   placing,
@@ -273,11 +274,18 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
       if (distance < nearestDistance) [nearest, nearestDistance] = [hit, distance];
     }
     if (!nearest) {
-      selectedId.value = undefined;
+      askToDiscard(() => {
+        selectedId.value = undefined;
+      });
     } else if (nearest.layer.id === CLUSTERS) {
       if (source) void zoomToCluster(map, source, nearest);
     } else {
-      selectedId.value = Number(nearest.id);
+      const id = Number(nearest.id);
+      if (id !== selectedId.peek()) {
+        askToDiscard(() => {
+          selectedId.value = id;
+        });
+      }
     }
   };
   const subscriptions = [

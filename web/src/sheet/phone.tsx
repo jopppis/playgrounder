@@ -9,8 +9,10 @@
 // Sulje at the sheet's top right, or dragging it down, closes it. ☰ at the end of the search
 // field then opens it again. The map counts its centre in the part above the settled sheet.
 
+import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { Details } from '../details/details';
+import { askToDiscard } from '../discard';
 import { t } from '../i18n';
 import { SearchField } from '../sidebar/search-field';
 import { query } from '../sidebar/search-results';
@@ -50,7 +52,7 @@ export function PhoneSheet({ failed }: { failed: boolean }) {
   const page = sidebarPage.value;
   const tall = searching || page !== 'home' || menuOpen.value;
   const want: SheetHeight = !open ? 'closed' : !details && tall ? 'full' : 'low';
-  const content = details ? `playground ${selectedId.value ?? 'new'}` : searching ? 'search' : page;
+  const content = `${details ? `playground ${selectedId.value ?? 'new'}` : searching ? 'search' : page} ${kept.value}`;
 
   useEffect(
     () => () => {
@@ -75,9 +77,22 @@ export function PhoneSheet({ failed }: { failed: boolean }) {
   );
 }
 
-/** Dragged shut: the playground closes, and so does the sheet. */
+/** How many times the user kept a form they dragged shut. Each time the sheet rises again. */
+const kept = signal(0);
+
+/**
+ * Dragged shut: the playground closes, and so does the sheet. A form asks first, and the sheet
+ * rises again if the user keeps it.
+ */
 function close() {
-  selectedId.value = undefined;
-  placing.value = undefined;
-  closeSidebar();
+  askToDiscard(
+    () => {
+      selectedId.value = undefined;
+      placing.value = undefined;
+      closeSidebar();
+    },
+    () => {
+      kept.value++;
+    },
+  );
 }

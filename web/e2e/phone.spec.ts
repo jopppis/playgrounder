@@ -15,6 +15,18 @@ import {
   visitedButton,
 } from './fixtures.ts';
 
+/** Whether the sheet has settled at its low height. */
+function settledLow(page: Page): Promise<boolean> {
+  return page
+    .locator('.snap-scroller')
+    .evaluate(
+      (el) =>
+        el.scrollTop > 0 &&
+        el.scrollTop === (el.querySelector('.snap-low') as HTMLElement).offsetTop &&
+        (el as HTMLElement).style.clipPath !== 'none',
+    );
+}
+
 /** How much of the screen the sheet covers. */
 function sheetHeight(page: Page): Promise<number> {
   return page.locator('.snap-scroller').evaluate((el) => Math.min(el.scrollTop, el.clientHeight));
@@ -94,4 +106,28 @@ test('search results open a playground in the sheet', async ({ page }) => {
   await expect(
     details(page).getByRole('heading', { name: 'Leikkipaikka Siltalanpuisto' }),
   ).toBeVisible();
+});
+
+test('dragging shut a playground being added asks first, and keeping it raises the sheet', async ({
+  page,
+}) => {
+  await page.goto('/#17/60.23195/24.778303');
+  const changes = await openPage(page, 'Muutoksesi karttaan');
+  await changes.getByRole('button', { name: 'Lisää leikkipaikka' }).tap();
+  const heading = details(page).getByRole('heading', { name: 'Uusi leikkipaikka' });
+  await expect(heading).toBeVisible();
+  // A drag while the sheet still moves to the form would be overridden by the move.
+  await expect.poll(() => settledLow(page)).toBe(true);
+
+  const dialog = page.getByRole('dialog', { name: 'Hylätäänkö muutokset?' });
+  await page.locator('.snap-scroller').evaluate((el) => el.scrollTo({ top: 0 }));
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Peruuta' }).tap();
+  await expect(heading).toBeVisible();
+  await expect.poll(() => settledLow(page)).toBe(true);
+
+  await page.locator('.snap-scroller').evaluate((el) => el.scrollTo({ top: 0 }));
+  await dialog.getByRole('button', { name: 'Hylkää' }).tap();
+  await expect(heading).toBeHidden();
+  await expect.poll(() => sheetHeight(page)).toBe(0);
 });

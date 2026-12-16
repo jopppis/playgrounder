@@ -11,6 +11,7 @@
 
 import { effect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
+import { askToDiscard } from '../discard';
 import { type Lang, lang, t } from '../i18n';
 import { Icon } from '../icon';
 import { ArrowLeft, Translate, X } from '../icons';
@@ -248,8 +249,12 @@ function LanguageRow() {
   );
 }
 
-/** Opens the panel. It opens at the next start too. */
+/** Opens the panel. It opens at the next start too. On a wide screen it asks before it closes a form. */
 export function openSidebar(): void {
+  askToDiscard(showSidebar);
+}
+
+function showSidebar(): void {
   openedBySearch = false;
   placing.value = undefined;
   // On a wide screen, the open playground's details would cover it.

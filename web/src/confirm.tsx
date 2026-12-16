@@ -13,19 +13,21 @@ export function openDialog(dialog: HTMLDialogElement | null): void {
 
 /**
  * Asks with a title and text. onConfirm runs when the user chooses the action, which loses
- * something, so its button is red.
+ * something, so its button is red. onCancel runs when they don't: Peruuta, or Escape.
  */
 export function ConfirmDialog({
   dialog,
   title,
   action,
   onConfirm,
+  onCancel,
   children,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   title: string;
   action: string;
   onConfirm: () => void;
+  onCancel?: () => void;
   children: ComponentChildren;
 }) {
   const id = useId();
@@ -36,6 +38,7 @@ export function ConfirmDialog({
       aria-labelledby={id}
       onClose={(event) => {
         if (event.currentTarget.returnValue === 'confirm') onConfirm();
+        else onCancel?.();
       }}
     >
       <form method="dialog">

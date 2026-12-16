@@ -120,3 +120,36 @@ test('typing in the search field asks before it closes a playground being added'
   await expect(searchField(page)).toHaveValue('s');
   await expect(sidebar(page).getByRole('region', { name: 'Hae leikkipaikkaa' })).toBeVisible();
 });
+
+test('Sulje and Escape ask before they close a form, and its own Peruuta does not', async ({
+  page,
+}) => {
+  await page.goto('/#17/60.23195/24.778303&p=1');
+  const panel = details(page);
+  const heading = panel.getByRole('heading', { name: 'Tähtimöpuiston leikkipaikka' });
+  await panel.getByText('Kaikki tiedot').click();
+  await panel.getByRole('checkbox', { name: 'Muokkaustila' }).check();
+  const edit = panel.getByRole('button', { name: 'Muokkaa tietoja' });
+  const name = panel.getByLabel('Nimi');
+  const dialog = page.getByRole('dialog', { name: 'Hylätäänkö muutokset?' });
+
+  // The form's own Peruuta closes it at once.
+  await edit.click();
+  await panel.getByRole('button', { name: 'Peruuta' }).click();
+  await expect(name).toBeHidden();
+  await expect(dialog).toBeHidden();
+
+  await edit.click();
+  await name.fill('Uusi nimi');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Peruuta' }).click();
+  await expect(name).toHaveValue('Uusi nimi');
+
+  await panel.getByRole('button', { name: 'Sulje' }).click();
+  await dialog.getByRole('button', { name: 'Peruuta' }).click();
+  await expect(name).toHaveValue('Uusi nimi');
+  await panel.getByRole('button', { name: 'Sulje' }).click();
+  await dialog.getByRole('button', { name: 'Hylkää' }).click();
+  await expect(heading).toBeHidden();
+});

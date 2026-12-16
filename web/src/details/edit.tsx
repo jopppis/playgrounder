@@ -10,6 +10,7 @@ import type { TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ConfirmDialog, openDialog } from '../confirm';
 import type { Playground } from '../data';
+import { askToDiscard } from '../discard';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { ArrowsOutCardinal, PencilSimple } from '../icons';
@@ -238,7 +239,7 @@ function PlaygroundForm({
       const target = event.target instanceof Element ? event.target : undefined;
       if (event.key !== 'Escape' || target?.closest('dialog, .sidebar')) return;
       event.preventDefault();
-      cancel.current();
+      askToDiscard(() => cancel.current());
     };
     addEventListener('keydown', onKey, { capture: true });
     return () => removeEventListener('keydown', onKey, { capture: true });

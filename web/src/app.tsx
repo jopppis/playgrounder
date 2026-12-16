@@ -1,6 +1,7 @@
 import { untracked, useSignalEffect } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { loadPlaygrounds } from './data';
+import { DiscardDialog } from './discard';
 import type { View } from './hash';
 import { isLang, lang } from './i18n';
 import { Icon } from './icon';
@@ -99,6 +100,7 @@ export function App() {
         )}
       </div>
       {!isWide && <PhoneSheet failed={failed} />}
+      <DiscardDialog />
     </main>
   );
 }
