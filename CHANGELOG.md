@@ -22,6 +22,7 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
   - On a wide screen, a panel at the map's top left holds them. A page or a playground grows it to full height, and the map's centre moves beside it.
 - Home shows the progress in the municipality at the map's centre and five shortcuts: Lähimmät, Suodattimet, Tilastot, Omat tiedot and Valikko. Valikko lists the other pages and the other language.
 - Typing in the search field opens the panel for the results, and clearing it closes the panel again if typing opened it.
+- While a playground is being added, moved or edited, typing in the search field first asks whether to discard the form.
 - The Suodattimet page has all the filters, the visits filter and "Piilota nimettömät" included.
 - A playground's visit is a button, "Merkitse käydyksi", which reads "Vierailtu" once visited. Its days, note, source and edit mode are under Kaikki tiedot, closed at first.
 - One map app button replaces a playground's three map links.

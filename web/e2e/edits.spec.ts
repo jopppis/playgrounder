@@ -1,5 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import { details, expect, openPage, storedEdit, test, today } from './fixtures.ts';
+import {
+  details,
+  expect,
+  openPage,
+  searchField,
+  sidebar,
+  storedEdit,
+  test,
+  today,
+} from './fixtures.ts';
 
 test('a moved and an added playground are in the exported changes', async ({ page }) => {
   await page.goto('/#17/60.23195/24.778303&p=1');
@@ -83,4 +92,31 @@ test('a moved and an added playground are in the exported changes', async ({ pag
     ],
   });
   expect(file.features[1].id).toBeGreaterThanOrEqual(1_000_000_000);
+});
+
+test('typing in the search field asks before it closes a playground being added', async ({
+  page,
+}) => {
+  await page.goto('/#17/60.23195/24.778303');
+  const changes = await openPage(page, 'Muutoksesi karttaan');
+  await changes.getByRole('button', { name: 'Lisää leikkipaikka' }).click();
+  const panel = details(page);
+  const heading = panel.getByRole('heading', { name: 'Uusi leikkipaikka' });
+  await expect(heading).toBeVisible();
+  await panel.getByLabel('Nimi').fill('Testipuisto');
+
+  const dialog = page.getByRole('dialog', { name: 'Hylätäänkö muutokset?' });
+  await searchField(page).pressSequentially('s');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Peruuta' }).click();
+  // The form stays as it was, and the query waits.
+  await expect(heading).toBeVisible();
+  await expect(panel.getByLabel('Nimi')).toHaveValue('Testipuisto');
+  await expect(searchField(page)).toHaveValue('');
+
+  await searchField(page).pressSequentially('s');
+  await dialog.getByRole('button', { name: 'Hylkää' }).click();
+  await expect(heading).toBeHidden();
+  await expect(searchField(page)).toHaveValue('s');
+  await expect(sidebar(page).getByRole('region', { name: 'Hae leikkipaikkaa' })).toBeVisible();
 });

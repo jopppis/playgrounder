@@ -56,6 +56,14 @@ export const selectedId = signal<number | undefined>(undefined);
  */
 export const placing = signal<'add' | 'move' | undefined>(undefined);
 
+/** Whether the open playground's edit form is open (src/details/details.tsx). */
+export const editingPlayground = signal(false);
+
+/** Whether a form is open whose changes closing the playground would lose. */
+export function formOpen(): boolean {
+  return placing.peek() !== undefined || editingPlayground.peek();
+}
+
 /** The open playground, if it is in the data. */
 export const selected = computed(() =>
   selectedId.value === undefined ? undefined : playgroundsById.value.get(selectedId.value),

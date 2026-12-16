@@ -7,7 +7,14 @@ import type { Playground } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { CaretDown, X } from '../icons';
-import { closeDetails, placing, playgrounds, selected, selectedId } from '../state';
+import {
+  closeDetails,
+  editingPlayground,
+  placing,
+  playgrounds,
+  selected,
+  selectedId,
+} from '../state';
 import type { Fields } from '../store/edits';
 import { addPlayground } from '../store/local';
 import { AddPlaygroundForm, EditActions, EditPlayground, MovePlayground } from './edit';
@@ -68,6 +75,13 @@ export function Details({ failed }: { failed: boolean }) {
  */
 function PlaygroundDetails({ playground }: { playground: Playground }) {
   const [editing, setEditing] = useState(false);
+  // For the search field, which asks before it closes the form.
+  useEffect(() => {
+    editingPlayground.value = editing;
+    return () => {
+      editingPlayground.value = false;
+    };
+  }, [editing]);
   const { name, municipality, source, supervised } = playground.properties;
   const title = name ?? t('unnamed');
   if (placing.value === 'move') {
