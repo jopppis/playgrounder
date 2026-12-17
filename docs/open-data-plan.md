@@ -60,6 +60,7 @@ Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere an
    - **LIPAS,** the national register of sports facilities (CC BY 4.0), has no playground type. Each city has at most a dozen entries with "leikki" in the name, under other types.
    - **Lists in PDF only:** Kuopio, Seinäjoki, Lappeenranta (its playground programme for 2025–2035) and Hämeenlinna (its programme for 2025–2032, about 105 park playgrounds).
    - **Nothing found:** Kouvola, Joensuu and Rovaniemi.
+   - **Also checked, on the owner's request:** Seinäjoki's public WFS (kartat.seinajoki.fi) has no playground layer. Ilmajoki has only PDF maps of its playgrounds, from 2020. Oulainen's map (kartat.sweco.fi/oulainen) shows only LIPAS's sports places, none of them a playground.
 
    The closest are Hämeenlinna's and Vaasa's map layers and the four green area registers. Those cities could be asked to open them.
 
