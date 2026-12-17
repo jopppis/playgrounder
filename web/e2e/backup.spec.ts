@@ -67,8 +67,10 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await goHome(page);
   await expect(sidebar(page).getByText('1 / 2')).toBeVisible();
 
+  // A new page load, not a hash change: the map writes its view into the hash 300 ms after it
+  // moves, and that write could replace #p=3 before a reload.
+  await page.goto('about:blank');
   await page.goto('/#p=3');
-  await page.reload();
   await expect(visitedButton(panel)).toBeVisible();
   await expect(panel.getByRole('radio', { name: '4 tähteä' })).toBeChecked();
 
