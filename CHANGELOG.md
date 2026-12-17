@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.17.5] - 2026-12-17
+
 ### Changed
 
 - Unnamed OpenStreetMap playgrounds no longer show in municipalities with their own open data, unless you have visited them. In Suodattimet, "Nimettömät leikkipaikat" replaces "Piilota nimettömät": "Näytä aina" shows every unnamed playground and isn't counted as a filter, so "Poista suodattimet" keeps it. "Piilota aina" hides them all. The counts and statistics count the playgrounds this leaves on the map, and the search still finds them all.
