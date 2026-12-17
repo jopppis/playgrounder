@@ -1,9 +1,9 @@
 """`pg municipal-sync`: bring the municipal playgrounds in data/ up to date with the cities'
 open data.
 
-In Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, the playgrounds come from
-the cities' own data, not from OSM. It reads each dataset whole, then, for that dataset's
-records:
+In Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, the playgrounds come first
+from the cities' own data. OSM sync adds OSM playgrounds only more than 200 m from them. It
+reads each dataset whole, then, for that dataset's records:
 
 - updates the records it finds by source_ref: their name, their point when it moved 5 m or
   more, and, in the Helsinki region, whether there is supervised play. Fields in

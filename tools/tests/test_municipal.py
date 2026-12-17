@@ -5,7 +5,7 @@ import pytest
 import shapely
 from conftest import ESPOO, HELSINKI, playground
 
-from pgtools import municipal, osm, schema
+from pgtools import municipal, schema
 from pgtools.municipal import Unit
 from pgtools.schema import Municipality, Playground
 
@@ -43,9 +43,7 @@ def by_id(outcome: municipal.Outcome) -> dict[int, Playground]:
     return {r.id: r for r in outcome.rows}
 
 
-def test_datasets_cover_the_cities_where_municipal_data_comes_first():
-    cities = set().union(*(d.cities for d in municipal.DATASETS))
-    assert cities == set(osm.MUNICIPAL_DATA_CITIES)
+def test_each_dataset_has_a_prefix():
     assert {d.prefix for d in municipal.DATASETS} == set(schema.MUNICIPAL_DATASETS)
 
 

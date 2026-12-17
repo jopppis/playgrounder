@@ -1,6 +1,6 @@
 # Open data plan
 
-Status: started 2026-12-16. No step is done yet. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-16. Step 1 is done. Each step says when it's done, as in the 1.0 plan.
 
 This is a temporary plan for finding more open playground data, moved from [follow-ups.md](follow-ups.md), step 2. Once every step is done, this file is deleted.
 
@@ -17,7 +17,6 @@ Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere an
 
 - A reader in `DATASETS` (`tools/src/pgtools/municipal.py`).
 - A prefix in `MUNICIPAL_DATASETS` (`tools/src/pgtools/schema.py`).
-- The city in `MUNICIPAL_DATA_CITIES` (`tools/src/pgtools/osm.py`).
 - The city's credit on the sources page (`web/src/sidebar/licences.tsx`) and in `docs/data.md`, "Sources and licences".
 
 ## Steps
@@ -29,6 +28,15 @@ Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere an
    If any conflicts remain, list them and ask the owner for more rules.
 
    Done when the rule runs in the sync for every city with open data, and no conflicts are left without a rule.
+
+   Done on 2026-12-17. The owner set the rules on 2026-12-16, from a dry run on the OSM data of 2026-12-10:
+   - The 200 m rule covers only pairs of a city record and an OSM playground. OSM–OSM pairs stay, as in the rest of Finland, where 2,036 pairs are within 200 m.
+   - Every OSM playground within 200 m of a city record goes, named or not. 31 named ones with a different name were in that range, such as Leikkipuisto Tyrsky, 88 m from Leikkipaikka Hyväntoivonpuisto.
+   - A city record of any status counts, also a tombstone. Nine OSM playgrounds were within 30 m of a city tombstone, such as Leikkipuisto Unikko (`hel:292`).
+   - Of new OSM elements within 30 m of each other, the first is added and the rest become tombstones, as doubles. Named ones go first, then nodes, ways and relations. This applies to new elements everywhere. In the seven cities, 125 were within 30 m of another new one, 122 of them with both unnamed.
+   - `MUNICIPAL_DATA_CITIES` is gone: the rule follows the cities' records, not municipal borders.
+
+   `pg osm-sync` on the OSM data of 2026-12-17 added 1,565 playgrounds, 1,558 of them in the seven cities, and recorded 124 doubles as tombstones. It skipped 2,902 new elements within 200 m of a city record. The 43 items to review are outside the seven cities, as before. The four OSM records the seven cities had before are all more than 700 m from a city record.
 
 2. **Keep the IDs of OSM records that a city's data matches.** An OSM record that the city's data matches keeps its ID, so users' visits stay on the map. The rest become tombstones. The sync has no step for that yet: today a new unit within 30 m of a playground only goes to review.
 
