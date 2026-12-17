@@ -22,17 +22,4 @@
 
    Done when nothing needs fixing, or each fix is a new step here.
 
-2. **Check more cities for open playground data.** Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu. Everywhere else the playgrounds come from OSM, where many are unnamed or missing.
-   - Stop discarding OSM data for cities with open data. Add a rule like no two playgrounds can be within 200m of each other. If there are, open data overrides OSM, named playground overrides unnamed. If any conflicts remain, ask user to provide more rules or something.
-   - Start with the largest cities, such as Jyväskylä, Kuopio, Lahti, Pori, Kouvola, Joensuu, Lappeenranta, Vaasa, Hämeenlinna, Seinäjoki and Rovaniemi.
-   - Add data from Kaarina which comes from same source as Turku.
-   - Look on avoindata.suomi.fi (search for "leikkipaikat" and "leikkipuistot"), in each city's map service (often a WFS layer) and on its open data page.
-   - A dataset is worth adding when:
-     - its licence allows it with credit, such as CC BY 4.0;
-     - it's a service or file that stays up to date, so `pg municipal-sync` can read it again, not a one-off copy;
-     - it has a point, a name and a stable ID for each playground;
-     - it lists the city's public playgrounds, and does better than OSM there. Compare its count and names with the city's OSM records, as 1.0 plan step 47 did for Helsinki.
-   - Adding a city means a reader in `DATASETS` (`tools/src/pgtools/municipal.py`), a prefix in `MUNICIPAL_DATASETS` (`tools/src/pgtools/schema.py`) and the city in `MUNICIPAL_DATA_CITIES` (`tools/src/pgtools/osm.py`). Then the city's credit goes on the sources page (`web/src/sidebar/licences.tsx`) and in `docs/data.md`, "Sources and licences".
-   - The city's OSM records need care. An OSM record that the city's data matches should keep its ID, so users' visits stay on the map. The rest become tombstones. The sync has no step for that yet: today a new unit within 30 m of a playground only goes to review.
-
-   Done when each city above is checked, with what was found written here, and each dataset worth adding is a new step.
+Finding more open playground data, which was step 2, moved to [open-data-plan.md](open-data-plan.md) on 2026-12-16.
