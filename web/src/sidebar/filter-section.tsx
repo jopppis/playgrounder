@@ -63,7 +63,7 @@ function VisitsFilter() {
 function UnnamedFilter() {
   const unnamed = filters.value.unnamed;
   return (
-    <div>
+    <div class="field-with-hint">
       <label class="field">
         {t('filter.unnamed')}
         <select

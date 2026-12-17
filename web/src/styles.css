@@ -1622,6 +1622,18 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   gap: 0.25rem;
 }
 
+/* A field and the hint below it, as wide as a field alone. */
+.field-with-hint {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 0.25rem;
+}
+
+.field-with-hint p {
+  margin: 0;
+}
+
 .check {
   display: flex;
   align-items: center;
