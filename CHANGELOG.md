@@ -8,6 +8,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- Playgrounds' names show on the map from zoom 13, one step further out than before.
+
 ## [2026.12.17.10] - 2026-12-17
 
 ### Added
@@ -16,10 +20,6 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 - The links to reviews can be changed in edit mode, like a playground's name: "Muokkaa tietoja" lists them, each with a button that removes it, and takes the address of a review on one of the four sites. The changes go to the maintainer in the changes file, as other edits do.
 - `pg reviews-sync` links the playgrounds in `data/reviews.parquet` to the reviews on these sites (RUNBOOK, "Sync review links"), and keeps the links people add or remove.
 - The changes file is version 2, with `reviews` in the patch: the review links an edit adds and removes. `pg apply-changes` reads both versions.
-
-### Changed
-
-- Playgrounds' names show on the map from zoom 13, one step further out than before.
 
 ### Changed
 
