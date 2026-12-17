@@ -87,10 +87,11 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
   }, [editing]);
   const { name, municipality, source, supervised } = playground.properties;
   const title = name ?? t('unnamed');
+  const unnamed = name === undefined;
   if (placing.value === 'move') {
     return (
       <>
-        <Head key="move" title={title} />
+        <Head key="move" title={title} unnamed={unnamed} />
         <MovePlayground playground={playground} />
       </>
     );
@@ -98,7 +99,7 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
   if (editing) {
     return (
       <>
-        <Head key="edit" title={title} />
+        <Head key="edit" title={title} unnamed={unnamed} />
         <EditPlayground playground={playground} onDone={() => setEditing(false)} />
       </>
     );
@@ -110,7 +111,7 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
     supervised === undefined ? [] : [t(supervised ? 'supervised.yes' : 'supervised.no')];
   return (
     <>
-      <Head key="view" title={title} />
+      <Head key="view" title={title} unnamed={unnamed} />
       {place && <p class="details-place">{place}</p>}
       {facts.length > 0 && (
         <ul class="details-facts">
@@ -167,12 +168,13 @@ function AddPlayground() {
  * The panel's heading and close button. The heading takes the focus when the panel opens or
  * shows another playground, so keyboard and screen reader users land on it.
  */
-function Head({ title }: { title: string }) {
+/** The panel's heading. An unnamed playground's placeholder title is muted, unlike a name. */
+function Head({ title, unnamed = false }: { title: string; unnamed?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <div class="panel-head">
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 ref={heading} tabIndex={-1} class={unnamed ? 'unnamed' : undefined}>
         {title}
       </h2>
       <CloseButton />

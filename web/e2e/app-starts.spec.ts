@@ -30,8 +30,9 @@ test('the about page links to the legend, which explains the symbols on the map'
   const link = about.getByRole('button', { name: 'Karttamerkit' });
   await link.click();
   const legend = sidebar(page).getByRole('region', { name: 'Karttamerkit' });
-  await expect(legend.getByRole('listitem')).toHaveCount(5);
+  await expect(legend.getByRole('listitem')).toHaveCount(6);
   await expect(legend.getByText('5 leikkipaikkaa, osa vierailtuja')).toBeVisible();
+  await expect(legend.getByText('Nimetön leikkipaikka')).toBeVisible();
 
   // Back returns to the about page, at the legend's row.
   await goHome(page);

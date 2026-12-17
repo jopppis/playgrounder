@@ -2,7 +2,7 @@ import type { LayerSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../e2e/fixtures/playgrounds.json';
 import { parsePlaygrounds } from '../data';
-import { playgroundBounds, playgroundLayers, toSourceData } from './playgrounds';
+import { labelFilter, playgroundBounds, playgroundLayers, toSourceData } from './playgrounds';
 
 const { features } = parsePlaygrounds(fixture, 'fixture');
 
@@ -28,7 +28,16 @@ describe('toSourceData', () => {
       type: 'Feature',
       id: 2,
       geometry: features[1]?.geometry,
-      properties: { visited: true },
+      properties: { visited: true, name: 'Leikkipuisto Soihtu' },
+    });
+  });
+
+  it('leaves the name out of an unnamed playground', () => {
+    const [first] = features;
+    if (!first) throw new Error('No playgrounds in the fixture');
+    const unnamed = { ...first, properties: { ...first.properties, name: undefined } };
+    expect(toSourceData([unnamed], new Set()).features[0]?.properties).toEqual({
+      visited: false,
     });
   });
 });
@@ -41,22 +50,50 @@ describe('playgroundLayers', () => {
       'playground-clusters',
       'playground-cluster-badges',
       'playground-cluster-counts',
+      'playground-labels',
+      'playground-points',
+      'playground-selected-label',
+      'playground-selected-halo',
+      'playground-selected',
+    ]);
+  });
+
+  it('leaves out the counts and names without glyphs to draw them', () => {
+    expect(ids(playgroundLayers('light', false))).toEqual([
+      'playground-clusters',
+      'playground-cluster-badges',
       'playground-points',
       'playground-selected-halo',
       'playground-selected',
     ]);
   });
 
-  it('leaves out the counts without glyphs to draw them', () => {
-    expect(ids(playgroundLayers('light', false))).not.toContain('playground-cluster-counts');
-  });
-
-  it('sets visited playgrounds apart by their marker, with unvisited ones on top', () => {
+  it('sets visited playgrounds apart by their marker, with unvisited and unnamed ones on top', () => {
     const points = playgroundLayers('light', true).find((l) => l.id === 'playground-points');
     // Unvisited: a yellow disc. Visited: a blue one with a green badge (src/map/markers.ts).
     expect(points?.layout).toMatchObject({
       'icon-image': ['case', expect.anything(), 'playground-visited', 'playground'],
-      'symbol-sort-key': ['case', expect.anything(), 0, 1],
+      'symbol-sort-key': ['+', ['case', expect.anything(), 0, 2], ['case', ['has', 'name'], 0, 1]],
+    });
+  });
+
+  it('names the named playgrounds from close in, except the open one, which has its own', () => {
+    const layer = (id: string) => playgroundLayers('dark', true).find((l) => l.id === id);
+    expect(layer('playground-labels')).toMatchObject({
+      minzoom: 14,
+      filter: labelFilter(undefined),
+      layout: { 'text-field': ['get', 'name'] },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#121212' },
+    });
+    expect(labelFilter(7)).toEqual([
+      'all',
+      ['!', ['has', 'point_count']],
+      ['has', 'name'],
+      ['!=', ['id'], 7],
+    ]);
+    expect(layer('playground-selected-label')).toMatchObject({
+      source: 'playgrounds-selected',
+      filter: ['has', 'name'],
     });
   });
 
@@ -70,25 +107,38 @@ describe('playgroundLayers', () => {
     });
   });
 
-  it('shrinks the open playground and its halo with the other markers as the map zooms out', () => {
+  it('shrinks unnamed playgrounds, and the markers as the map zooms out', () => {
     const layer = (id: string) => playgroundLayers('light', true).find((l) => l.id === id);
-    const byZoom = (at12: number, at15: number) => [
+    // An unnamed playground's marker is 0.75 times a named one's.
+    const size = (zoomed: number, scale: number) => [
+      'case',
+      ['has', 'name'],
+      zoomed * 1 * scale,
+      zoomed * 0.75 * scale,
+    ];
+    const byZoom = (scale: number) => [
       'interpolate',
       ['linear'],
       ['zoom'],
       12,
-      at12,
+      size(0.8, scale),
       15,
-      at15,
+      size(1, scale),
     ];
-    expect(layer('playground-points')?.layout).toMatchObject({ 'icon-size': byZoom(0.8, 1) });
-    // 1.35 times the others, and the halo 3 px around it.
-    expect(layer('playground-selected')?.layout).toMatchObject({
-      'icon-size': byZoom(0.8 * 1.35, 1.35),
-    });
-    expect(layer('playground-selected-halo')?.paint).toMatchObject({
-      'circle-radius': byZoom(20 * 0.8 * 1.35 + 3, 20 * 1.35 + 3),
-    });
+    expect(layer('playground-points')?.layout).toMatchObject({ 'icon-size': byZoom(1) });
+    // The open one is 1.35 times the others, and its halo 3 px around it.
+    expect(layer('playground-selected')?.layout).toMatchObject({ 'icon-size': byZoom(1.35) });
+    const halo = layer('playground-selected-halo')?.paint as Record<string, unknown>;
+    const radius = (zoomed: number, share: number) => 20 * zoomed * share * 1.35 + 3;
+    expect(halo['circle-radius']).toEqual([
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      12,
+      ['case', ['has', 'name'], radius(0.8, 1), radius(0.8, 0.75)],
+      15,
+      ['case', ['has', 'name'], radius(1, 1), radius(1, 0.75)],
+    ]);
   });
 
   it('matches the theme', () => {

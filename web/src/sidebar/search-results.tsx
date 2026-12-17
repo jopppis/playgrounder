@@ -120,7 +120,9 @@ export function PlaygroundResult({
         class="result"
         onClick={() => chooseResult({ playground: playground.id })}
       >
-        <span class="result-name">{name ?? t('unnamed')}</span>
+        <span class={name === undefined ? 'result-name unnamed' : 'result-name'}>
+          {name ?? t('unnamed')}
+        </span>
         <span class="result-meta">
           {meta.filter(Boolean).join(' · ')}
           {rating !== undefined && (

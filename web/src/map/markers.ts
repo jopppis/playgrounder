@@ -3,7 +3,8 @@
 // A playground is a marker: a disc with the app's spring rider (src/glyph.ts). An unvisited
 // playground is a yellow disc with an ink rider. A visited one is a blue disc with a white rider
 // and a green badge with a check at its top right, so the two differ by shape, not only by
-// colour. A thin edge sets the marker off from the map.
+// colour. A thin edge sets the marker off from the map. A playground without a name has a smaller
+// marker, and from close in a named one has its name beside its marker (src/map/playgrounds.ts).
 //
 // A cluster is a disc with its count, in the same colours: yellow with an ink count while none
 // of its playgrounds are visited, and blue with a white one once some are, with the badge once
@@ -21,6 +22,8 @@ export const VISITED_BADGE = 'playground-visited-badge';
 
 /** The disc's width in CSS pixels at icon-size 1, with its edge. */
 export const MARKER_SIZE = 40;
+/** An unnamed playground's marker, as a share of a named one's. */
+export const UNNAMED_SCALE = 0.75;
 /** The image's width: more than the disc's, for the visited badge at its top right. */
 export const MARKER_IMAGE_SIZE = 46;
 /** The edge's width. */
@@ -64,8 +67,10 @@ export interface MarkerColours {
   onBadge: string;
   /** Around a disc, between it and the map. */
   edge: string;
-  /** The map's ground, around the badge. */
+  /** The map's ground, around the badge and a playground's name. */
   ground: string;
+  /** A playground's name on the map. */
+  label: string;
 }
 
 /**
@@ -83,6 +88,7 @@ export function markerColours(theme: Theme): MarkerColours {
     onBadge: WHITE,
     edge: theme === 'dark' ? ground : INK,
     ground,
+    label: theme === 'dark' ? WHITE : INK,
   };
 }
 

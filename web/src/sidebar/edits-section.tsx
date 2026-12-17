@@ -48,11 +48,11 @@ export function EditsSection() {
         <ul class="edit-list">
           {list.map((edit) => {
             const id = edit.playgroundId;
-            const name =
-              (playgroundsById.value.get(id) ?? published.get(id))?.properties.name ?? t('unnamed');
+            const named = (playgroundsById.value.get(id) ?? published.get(id))?.properties.name;
+            const name = named ?? t('unnamed');
             const content = (
               <>
-                {name}
+                {named === undefined ? <span class="unnamed">{name}</span> : name}
                 <span class="result-meta">{describe(edit)}</span>
               </>
             );
