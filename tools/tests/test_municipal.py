@@ -376,8 +376,23 @@ def test_problems_stop_a_sync_that_loses_too_much_of_a_dataset():
     assert municipal.problems(outcome, MUNICIPALITIES, True) == []
 
 
+def test_sync_makes_osm_records_near_a_municipal_one_tombstones():
+    rows = [
+        record(1, "osm:node/1", source="osm", lat=60.21, supervised=None),
+        record(2, "osm:node/2", source="osm", lat=60.23, supervised=None),
+    ]
+    outcome = sync(rows, unit("hel:5", lat=60.21 + 150 * M))
+    assert [r.source_ref for r in outcome.added] == ["hel:5"]
+    assert [(r.id, r.status, kept.source_ref) for r, kept, _ in outcome.too_close] == [
+        (1, "deleted", "hel:5")
+    ]
+    assert by_id(outcome)[2].active
+    text = municipal.report(outcome, {"hel": []}, "2026-12-11T08:00:00+00:00", [])
+    assert "## OSM playgrounds too close (1)" in text
+
+
 def test_problems_stop_an_invalid_result():
-    rows = [record(1, "hel:1"), record(2, "osm:node/2", source="osm", lat=60.21)]
+    rows = [record(1, "hel:1"), record(2, None, source="manual", lat=60.21)]
     outcome = sync(rows, unit("hel:1"), unit("hel:5", lat=60.21 + 2 * M), add=["hel:5"])
     assert municipal.problems(outcome, MUNICIPALITIES, False)[0] == (
         "The result fails pg validate:"

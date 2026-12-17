@@ -16,6 +16,9 @@ reads each dataset whole, then, for that dataset's records:
   adds such a unit anyway, and --ignore records it as a tombstone, so that it isn't
   proposed again.
 
+Then, as OSM sync does, it makes an active OSM record a tombstone when it is within 200 m
+of a municipal record, or within 100 m of a playground that comes before it.
+
 It writes nothing if more than 5% of a dataset's active records would go, because a broken
 response looks like playgrounds vanishing. --allow-removals lifts that limit. Nor does it
 write anything if the result fails pg validate.
@@ -284,6 +287,8 @@ class Outcome:
     vanished: list[Playground] = field(default_factory=list)  # now tombstones
     review: list[osm.Review] = field(default_factory=list)
     ignored: list[Playground] = field(default_factory=list)
+    # OSM records now tombstones, as osm.space_out made them, with what keeps them out
+    too_close: list[tuple[Playground, Playground, float]] = field(default_factory=list)
     outside: Counter[str] = field(default_factory=Counter)  # new, outside the cities
     planned: int = 0  # new, not built yet
     no_point: int = 0  # new, without a point
@@ -355,9 +360,10 @@ def sync(
         outcome.vanished.append(row)
         outcome.removed[_dataset(row.source_ref)] += 1
         outcome.place[row.source_ref or ""] = m.name_fi
-    outcome.rows, outcome.added, outcome.review, outcome.ignored = osm.add_new(
+    rows, outcome.added, outcome.review, outcome.ignored = osm.add_new(
         [changed.get(r.id, r) for r in rows], new, now, add, ignore, "municipality"
     )
+    outcome.rows, outcome.too_close = osm.space_out(rows, now)
     return outcome
 
 
@@ -431,6 +437,8 @@ def summary(outcome: Outcome, units: Mapping[str, list[Unit]]) -> list[str]:
         f"Gone from the dataset, now tombstones: {len(o.vanished):,}",
         f"To review, within {NEAR_M:g} m of another playground: {len(o.review):,}",
         f"Ignored with --ignore: {len(o.ignored):,}",
+        f"OSM playgrounds within {osm.OPEN_DATA_M:g} m of a municipal one, or"
+        f" {osm.SPACING_M:g} m of one that comes first, now tombstones: {len(o.too_close):,}",
         f"New outside the dataset's cities, skipped: {sum(o.outside.values()):,}"
         + (f" ({outside})" if outside else ""),
         f"New but not built yet, skipped: {o.planned:,}",
@@ -467,8 +475,8 @@ def report(outcome: Outcome, units: Mapping[str, list[Unit]], fetched: str, prob
             f" {gap:.0f} m from {label(r)}, {link(r.source_ref)}"
             for u, r, gap in o.review
         ],
-        "Each is within 30 m of another playground, so it may be the same one. To add some"
-        " anyway, run `pg municipal-sync --add hel:123 tre:456`. To keep them out for good,"
+        f"Each is within {NEAR_M:g} m of another playground, so it may be the same one. To add"
+        " some anyway, run `pg municipal-sync --add hel:123 tre:456`. To keep them out for good,"
         " use `--ignore` instead, which records them as tombstones.",
     )
     lines += section("Added", [f"- {label(r)}, {where(r)}" for r in o.added])
@@ -501,6 +509,17 @@ def report(outcome: Outcome, units: Mapping[str, list[Unit]], fetched: str, prob
     )
     lines += section("Gone from the dataset", [f"- {label(r)}, {where(r)}" for r in o.vanished])
     lines += section("Ignored", [f"- {label(r)}, {where(r)}" for r in o.ignored])
+    lines += section(
+        "OSM playgrounds too close",
+        [
+            f"- {label(r)}, {link(r.source_ref)}: {gap:.0f} m from {label(kept)},"
+            f" {link(kept.source_ref)}"
+            for r, kept, gap in o.too_close
+        ],
+        f"Each was within {osm.OPEN_DATA_M:g} m of a municipal playground, or within"
+        f" {osm.SPACING_M:g} m of a playground that comes before it, as OSM sync's rules say."
+        " It is now a tombstone.",
+    )
     lines += section(
         "Not new units",
         [f"- {ref}" for ref in o.unknown],

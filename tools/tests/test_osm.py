@@ -271,8 +271,8 @@ def test_osm_records_within_100_m_of_one_that_comes_first_become_tombstones():
         record(1, name=None),
         record(2, lat=60.2 + 50 * M),  # named, so it comes before 1
         record(3, lat=60.2 + 135 * M, name=None),  # 95 m from 2, 150 m from 1
-        record(4, lat=60.2 + 300 * M, source="municipality", source_ref="hel:4"),
-        record(5, lat=60.2 + 330 * M, source="municipality", source_ref="hel:5"),
+        record(4, lat=60.2 + 300 * M, source="manual", source_ref=None),
+        record(5, lat=60.2 + 330 * M, source="manual", source_ref=None),
         record(6, lat=60.2 + 400 * M),  # 111 m from 4, 78 m from 5
         record(7, lat=60.2 + 520 * M, name=None),  # 132 m from 6, 210 m from 5
     ]
@@ -286,7 +286,36 @@ def test_osm_records_within_100_m_of_one_that_comes_first_become_tombstones():
         (6, "deleted", 5, 78),
     ]
     assert [r.id for r in outcome.rows if r.active] == [2, 4, 5, 7]
-    assert outcome.removed == 0
+    assert outcome.removed == 3, "they count toward the limit"
+
+
+def test_osm_records_within_200_m_of_a_municipal_record_become_tombstones():
+    rows = [
+        record(1, source="municipality", source_ref="hel:1", status="deleted"),
+        record(2, lat=60.2 + 170 * M),  # 189 m, named
+        record(3, lat=60.2 - 190 * M),  # 211 m
+    ]
+    elements = [element(r.source_ref, lat=r.lat, name=r.name) for r in rows[1:]]
+
+    outcome = sync(rows, *elements)
+
+    assert [(r.id, kept.id, round(gap)) for r, kept, gap in outcome.too_close] == [(2, 1, 189)]
+    assert [r.id for r in outcome.rows if r.active] == [3]
+
+
+def test_an_element_mapped_again_near_a_municipal_record_takes_over_the_record():
+    rows = [
+        record(1, source="municipality", source_ref="hel:1"),
+        record(2, lat=60.2 + 190 * M),  # 211 m
+    ]
+
+    outcome = sync(rows, element("osm:way/9", lat=60.2 + 166 * M, name="Leikkipuisto 2"))
+
+    two = by_id(outcome)[2]
+    assert (two.source_ref, two.status) == ("osm:way/9", "deleted")
+    assert [(r.id, kept.id, round(gap)) for r, kept, gap in outcome.too_close] == [(2, 1, 185)]
+    assert outcome.near_open_data == 0
+    assert outcome.vanished == outcome.remapped == []
 
 
 def test_an_added_element_stays_however_close():
@@ -301,6 +330,27 @@ def test_an_added_element_stays_however_close():
 
     assert [r.source_ref for r in outcome.added] == ["osm:node/2"]
     assert [(r.id, kept.id) for r, kept, _ in outcome.too_close] == [(1, 2)]
+
+
+def test_add_naming_a_record_doesnt_keep_it():
+    rows = [record(1), record(2, lat=60.2 + 50 * M, name=None)]
+    elements = [element(r.source_ref, lat=r.lat, name=r.name) for r in rows]
+
+    outcome = sync(rows, *elements, add=["osm:node/2"])
+
+    assert [(r.id, kept.id) for r, kept, _ in outcome.too_close] == [(2, 1)]
+    assert outcome.unknown == ["osm:node/2"]
+
+
+def test_a_record_too_close_isnt_also_listed_as_moved():
+    rows = [record(1), record(2, lat=60.21, name=None)]
+
+    outcome = sync(
+        rows, element("osm:node/1", name="Leikkipuisto 1"), element("osm:node/2", lat=60.2 + 40 * M)
+    )
+
+    assert [r.id for r, _, _ in outcome.too_close] == [2]
+    assert outcome.moved == []
 
 
 def test_problems_stop_the_write():

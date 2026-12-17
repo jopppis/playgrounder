@@ -12,12 +12,13 @@ It makes one Overpass request for every leisure=playground in Finland, then:
   and relations. One within 30 m of a record goes to the report for review. --add adds it
   anyway, and --ignore records it as a tombstone, so that it isn't proposed again. One
   within 30 m only of new elements added before it is a double, recorded as a tombstone;
-- makes an active OSM record a tombstone when it is within 100 m of a playground that comes
-  before it: a municipal or manual one, an element named in --add, then named records, then
-  older IDs. Municipal and manual records stay, however close.
+- makes an active OSM record a tombstone when it is within 200 m of a municipal record, or
+  within 100 m of a playground that comes before it: a municipal or manual one, an element
+  named in --add, then named records, then older IDs. Municipal and manual records stay,
+  however close.
 
-It writes nothing if more than 5% of the active OSM records would go, as tombstones or
-excluded, because a partial Overpass response looks like playgrounds vanishing.
+It writes nothing if more than 5% of the active OSM records would go, as tombstones, also
+for spacing, or excluded, because a partial Overpass response looks like playgrounds vanishing.
 --allow-removals lifts that limit. Nor does it write anything if Overpass reports a problem
 or the result fails pg validate.
 
@@ -208,6 +209,13 @@ def sync(
 
     known = {r.source_ref for r in rows if r.source_ref}
     fresh = sorted((e for e in elements if e.ref not in known), key=_new_order)
+    # A record whose element was mapped again keeps its ID, also near a municipal record.
+    gone = [r for r in osm if r.source_ref not in by_ref]
+    remapped = mapped_again(
+        gone, [e for e in fresh if not left_out(e.tags) and e.ref not in add | ignore]
+    )
+    taken = set(remapped.values())
+    fresh = [e for e in fresh if e.ref not in taken]
     covered = near_open_data(rows, fresh)
     new = []
     for e in fresh:
@@ -217,9 +225,6 @@ def sync(
             outcome.not_added[why] += 1
         else:
             new.append(e)
-    gone = [r for r in osm if r.source_ref not in by_ref]
-    remapped = mapped_again(gone, [e for e in new if e.ref not in add | ignore])
-    new = [e for e in new if e.ref not in set(remapped.values())]
     outcome.unknown = sorted((add | ignore) - {e.ref for e in new})
 
     matched = [(r, by_ref[ref]) for r in osm if (ref := remapped.get(r.id, r.source_ref)) in by_ref]
@@ -237,23 +242,44 @@ def sync(
     rows, outcome.added, outcome.review, outcome.ignored = add_new(
         rows, new, now, add, ignore, "osm", outcome.doubles
     )
-    outcome.rows, outcome.too_close = space_out(rows, now, add)
-    gone = {r.id for r, _, _ in outcome.too_close}
-    outcome.added = [r for r in outcome.added if r.id not in gone]
+    added = {r.source_ref for r in outcome.added}
+    outcome.rows, outcome.too_close = space_out(rows, now, add & added)
+    spaced = {r.id for r, _, _ in outcome.too_close}
+    was_active = {r.id for r in osm if r.active}
+    outcome.removed += len(spaced & was_active)
+    outcome.added = [r for r in outcome.added if r.id not in spaced]
+    outcome.remapped = [c for c in outcome.remapped if c[1].id not in spaced]
+    outcome.renamed = [c for c in outcome.renamed if c[1].id not in spaced]
+    outcome.moved = [c for c in outcome.moved if c[0].id not in spaced]
+    outcome.back = [r for r in outcome.back if r.id not in spaced]
     return outcome
 
 
 def space_out(
     rows: list[Playground], now: datetime, add: Iterable[str] = ()
 ) -> tuple[list[Playground], list[tuple[Playground, Playground, float]]]:
-    """The rows with each active OSM record within SPACING_M of an active playground that
-    comes before it made a tombstone, and those tombstones, each with the nearest playground
-    that stays and the metres to it. Municipal and manual records, and records of the
-    elements in `add`, come first and always stay. Then named records, then older IDs."""
+    """The rows with these active OSM records made tombstones: each within OPEN_DATA_M of a
+    municipal record of any status, and each within SPACING_M of an active playground that
+    comes before it. Municipal and manual records, and records of the elements in `add`,
+    come first and always stay. Then named records, then older IDs. Also returns the
+    tombstones, each with the nearest playground that keeps it out and the metres to it."""
     add = set(add)
     active = [r for r in rows if r.active]
     if not active:
         return rows, []
+    too_close: dict[int, tuple[Playground, float]] = {}
+    municipal = [r for r in rows if r.source == "municipality"]
+    osm = [r for r in active if r.source == "osm"]
+    if municipal and osm:
+        city = geo.to_tm35([r.lon for r in municipal], [r.lat for r in municipal])
+        points = geo.to_tm35([r.lon for r in osm], [r.lat for r in osm])
+        nearest, gaps = shapely.STRtree(city).query_nearest(
+            points, max_distance=OPEN_DATA_M, return_distance=True
+        )
+        for (i, j), gap in zip(nearest.T.tolist(), gaps.tolist(), strict=True):
+            if osm[i].id not in too_close:
+                too_close[osm[i].id] = (municipal[j], gap)
+    active = [r for r in active if r.id not in too_close]
 
     def fixed(row: Playground) -> bool:
         return row.source != "osm" or row.source_ref in add
@@ -268,7 +294,6 @@ def space_out(
             near.setdefault(i, []).append((gap, j))
             near.setdefault(j, []).append((gap, i))
     kept: set[int] = set()
-    too_close: dict[int, tuple[Playground, float]] = {}
     for i in sorted(range(len(active)), key=rank):
         stays = [(gap, active[j].id, j) for gap, j in near.get(i, []) if j in kept]
         if fixed(active[i]) or not stays:
@@ -474,8 +499,8 @@ def summary(outcome: Outcome) -> list[str]:
         f"Ignored with --ignore: {len(o.ignored):,}",
         f"Within {NEAR_M:g} m of a new playground added before them, now tombstones:"
         f" {len(o.doubles):,}",
-        f"Within {SPACING_M:g} m of a playground that comes first, now tombstones:"
-        f" {len(o.too_close):,}",
+        f"Within {OPEN_DATA_M:g} m of a municipal playground, or {SPACING_M:g} m of one that"
+        f" comes first, now tombstones: {len(o.too_close):,}",
         f"New but left out, not added: {sum(o.not_added.values()):,}"
         + (f" ({not_added})" if not_added else ""),
         f"New within {OPEN_DATA_M:g} m of a municipal playground, skipped: {o.near_open_data:,}",
@@ -524,7 +549,7 @@ def report(outcome: Outcome, timestamp: str, problem: list[str]) -> str:
             f" {gap:.0f} m from {label(r)}, {link(r.source_ref)}"
             for e, r, gap in o.review
         ],
-        "Each is within 30 m of another playground, so it may be the same one."
+        f"Each is within {NEAR_M:g} m of another playground, so it may be the same one."
         " To add some anyway, run `pg osm-sync --add osm:way/123 osm:node/456`. To keep them"
         " out for good, use `--ignore` instead, which records them as tombstones.",
     )
@@ -556,17 +581,21 @@ def report(outcome: Outcome, timestamp: str, problem: list[str]) -> str:
             f"- {label(r)}, {where(r)}: {gap:.0f} m from {label(kept)}, {link(kept.source_ref)}"
             for r, kept, gap in o.too_close
         ],
-        f"Each was within {SPACING_M:g} m of a playground that comes before it: a municipal"
-        " or manual one, then a named one, then an older one. It is now a tombstone.",
+        f"Each was within {OPEN_DATA_M:g} m of a municipal playground, or within"
+        f" {SPACING_M:g} m of a playground that comes before it: a municipal or manual one,"
+        " then a named one, then an older one. It is now a tombstone.",
     )
+    spaced = {r.id for r, _, _ in o.too_close}
     lines += section(
         "Doubles",
         [
             f"- {label(r)}, {where(r)}: {gap:.0f} m from {label(kept)}, {link(kept.source_ref)}"
+            + (", which is too close to another and also a tombstone" if kept.id in spaced else "")
             for r, kept, gap in o.doubles
         ],
-        "Each new element is within 30 m of one added before it, so it is likely the same"
-        " playground mapped twice. It is recorded as a tombstone, so it isn't proposed again.",
+        f"Each new element is within {NEAR_M:g} m of one added before it, so it is likely the"
+        " same playground mapped twice. It is recorded as a tombstone, so it isn't proposed"
+        " again.",
     )
     lines += section(
         "Not new elements",
