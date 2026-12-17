@@ -516,8 +516,10 @@ html:has(.sheet-root) body {
   box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
 }
 
-/* Level with the search field. */
+/* Level with the search field, and placed the same way: from the screen, not from main, which
+   the status bar's band moves down in a Home Screen app on iOS. */
 html:has(.sheet-root) .base-switcher {
+  position: fixed;
   top: calc(var(--safe-top) + var(--edge) + (var(--search-height) - var(--control-size)) / 2);
   right: calc(var(--edge) + env(safe-area-inset-right));
 }
