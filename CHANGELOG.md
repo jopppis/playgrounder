@@ -8,6 +8,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- `pg municipal-sync` gives a new unit in the city's data the OSM playground it matches, within 30 m or by the same name within 200 m. The playground keeps its ID, so visits to it stay on the map. Before, the unit went to review.
+
 ## [2026.12.17.7] - 2026-12-17
 
 ### Changed

@@ -1,6 +1,6 @@
 # Open data plan
 
-Status: started 2026-12-16. Step 1 is done. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-16. Steps 1–3 are done. Each step says when it's done, as in the 1.0 plan.
 
 This is a temporary plan for finding more open playground data, moved from [follow-ups.md](follow-ups.md), step 2. Once every step is done, this file is deleted.
 
@@ -43,11 +43,26 @@ Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere an
 
    Done when adding a city keeps the matched OSM IDs and turns the rest into tombstones.
 
+   Done on 2026-12-17. The owner chose the rule that day: a new unit takes over the one record within 30 m of it, when that is an active OSM record within 30 m of no other new unit. A unit with no record within 30 m takes over the one active OSM record within 200 m with the same name. The record becomes the city's, with the unit's reference, name and point, and keeps its own ID. The report lists these under "From OSM". The other OSM records within 200 m become tombstones, as step 1 set out.
+
+   A dry run with Kaarina added to the Turku dataset, on the cities' data of 2026-12-16, gives 30 of Kaarina's 50 active OSM playgrounds to its 42 units: 29 within 30 m, and Kirismäenpuisto, 53 m away, by name. 10 units are added, and 3 unnamed OSM playgrounds 73–165 m from them become tombstones. Two units go to review, each within 30 m of an OSM record that isn't on the map: Hovirinnan rantapuisto, 4 m from a tombstone (id 5063), and Pekolanpuisto, 7 m from an excluded one (id 6622). Step 4 decides them.
+
 3. **Check the largest cities for open data:** Jyväskylä, Kuopio, Lahti, Pori, Kouvola, Joensuu, Lappeenranta, Vaasa, Hämeenlinna, Seinäjoki and Rovaniemi.
    - Look on avoindata.suomi.fi (search for "leikkipaikat" and "leikkipuistot"), in each city's map service (often a WFS layer) and on its open data page.
    - Measure each dataset against "When a dataset is worth adding".
 
    Done when each city is checked, with what was found written here, and each dataset worth adding is a new step.
+
+   Done on 2026-12-17. None of the 11 cities has a dataset worth adding, so there is no new step. What was checked:
+   - **avoindata.suomi.fi:** "leikkipaikat", "leikkipuistot" and their singulars find only Turku's data, which has Kaarina's too. The national catalogue, paikkatietohakemisto.fi, adds only Tampere's.
+   - **The cities' map services:** most run Trimble's (Tekla's) server, as Turku and Oulu do. None has a public playground layer, in WFS, OGC API or WMS. Jyväskylä, Lahti, Pori and Hämeenlinna publish a green area register (`GIS:Viheralueet`), the kind of register Turku's playgrounds come from, but it needs a login. Hämeenlinna's (`Puistoleikkipaikat`) and Vaasa's web maps show playgrounds, through no open service. Lahti's old address, kartta.lahti.fi, no longer exists. Its services are at lahti.asiointi.fi, as Turku's moved to turku.asiointi.fi.
+   - **ArcGIS Online:** Lahti's account has layers from its playground network review (`Säilyvät leikkialueet`, `Poistettavaksi ehdotetut leikkialueet`, last changed 2026-05), and a Pori account has a 2023 survey of 98 playgrounds. They are snapshots for planning, with no licence.
+   - **LIPAS,** the national register of sports facilities (CC BY 4.0), has no playground type. Each city has at most a dozen entries with "leikki" in the name, under other types.
+   - **Lists in PDF only:** Kuopio, Seinäjoki, Lappeenranta (its playground programme for 2025–2035) and Hämeenlinna (its programme for 2025–2032, about 105 park playgrounds).
+   - **Nothing found:** Kouvola, Joensuu and Rovaniemi.
+   - **Also checked, on the owner's request:** Seinäjoki's public WFS (kartat.seinajoki.fi) has no playground layer. Ilmajoki's website lists its 25 playgrounds by name and street address, with 12 school playgrounds, on a page and a Google My Maps map, with no licence and no IDs. Only one of the 25 has a point on the map, and Google places the rest by address. OSM has 23 playgrounds in Ilmajoki, 9 of them named. Oulainen's map (kartat.sweco.fi/oulainen) shows only LIPAS's sports places, none of them a playground.
+
+   The closest are Hämeenlinna's and Vaasa's map layers and the four green area registers. Those cities could be asked to open them.
 
 4. **Add Kaarina,** whose data comes from the same source as Turku's. Follow "Adding a city".
 
