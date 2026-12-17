@@ -85,8 +85,11 @@ const POINTS = 'playground-points';
 const SELECTED_LABEL = 'playground-selected-label';
 const SELECTED_HALO = 'playground-selected-halo';
 const SELECTED = 'playground-selected';
-/** Layers that open a playground or a cluster when tapped. */
-const TAPPABLE = [SELECTED, POINTS, CLUSTERS];
+/**
+ * Layers that open a playground or a cluster when tapped, names included. The name layers exist
+ * only with glyphs, and MapLibre answers nothing to a query that names a missing layer.
+ */
+const TAPPABLE = [SELECTED, SELECTED_LABEL, POINTS, LABELS, CLUSTERS];
 
 /**
  * The features MapLibre gets: only what the map draws, with each playground's visited state and
@@ -306,6 +309,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
   for (const layer of playgroundLayers(theme, Boolean(map.getStyle().glyphs))) {
     map.addLayer(layer);
   }
+  const tappable = TAPPABLE.filter((id) => map.getLayer(id));
   const source = map.getSource<GeoJSONSource>(SOURCE);
   const selectedSource = map.getSource<GeoJSONSource>(SELECTED_SOURCE);
 
@@ -333,7 +337,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
         [x - TAP_TOLERANCE, y - TAP_TOLERANCE],
         [x + TAP_TOLERANCE, y + TAP_TOLERANCE],
       ],
-      { layers: TAPPABLE },
+      { layers: tappable },
     );
     // The nearest one, not the topmost.
     let nearest: (typeof hits)[number] | undefined;
@@ -361,10 +365,10 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
   };
   const subscriptions = [
     map.on('click', onClick),
-    map.on('mouseenter', TAPPABLE, () => {
+    map.on('mouseenter', tappable, () => {
       map.getCanvas().style.cursor = 'pointer';
     }),
-    map.on('mouseleave', TAPPABLE, () => {
+    map.on('mouseleave', tappable, () => {
       map.getCanvas().style.cursor = '';
     }),
   ];
