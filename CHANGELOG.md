@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.17.6] - 2026-12-17
+
 ### Fixed
 
 - On a phone, the layers button is level with the search field in the app added to an iPhone's Home Screen too. It sat a little lower.
