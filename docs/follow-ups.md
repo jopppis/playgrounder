@@ -22,4 +22,4 @@
 
    Done when nothing needs fixing, or each fix is a new step here.
 
-Finding more open playground data, which was step 2, moved to `docs/open-data-plan.md` on 2026-12-16. That plan was done on 2026-12-17 and deleted, as it said: OSM and the cities' data are merged by the rules in [data.md](data.md), Kaarina's playgrounds come from Turku's data, and none of the 11 largest cities after those had data worth adding. Its last version, with what was checked in each city, is in the git history: `git log -- docs/open-data-plan.md`. Hämeenlinna, Vaasa, Jyväskylä, Lahti and Pori keep playground data that isn't open. They could be asked to publish it under CC BY 4.0.
+Finding more open playground data, which was step 2, was done on 2026-12-17. [data.md](data.md) has the rules for merging OSM with the cities' data, and the cities it covers.
