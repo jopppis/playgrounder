@@ -27,11 +27,17 @@ export interface Patch {
   geometry?: Point;
   name?: string | null;
   supervised?: boolean | null;
-  /**
-   * The addresses of all the reviews on other sites the playground links to, sorted, as
-   * reviewLink stores them. An empty list removes them all.
-   */
-  reviews?: string[];
+  /** The links to reviews on other sites that the edit adds and removes. */
+  reviews?: ReviewChange;
+}
+
+/**
+ * Review addresses as reviewLink stores them, each list sorted, and not both empty. Only the
+ * difference is kept, so that a link pg reviews-sync adds meanwhile stays.
+ */
+export interface ReviewChange {
+  add: string[];
+  remove: string[];
 }
 
 export type Field = keyof Patch;
@@ -93,6 +99,15 @@ export function reviewUrls(texts: readonly string[]): string[] {
   return [...new Set(urls)].sort();
 }
 
+/** The links to add and remove to get from one list of review addresses to another. */
+function reviewChange(was: readonly string[], wanted: readonly string[]): ReviewChange | undefined {
+  const before = new Set(reviewUrls(was));
+  const after = new Set(reviewUrls(wanted));
+  const add = [...after].filter((url) => !before.has(url));
+  const remove = [...before].filter((url) => !after.has(url));
+  return add.length > 0 || remove.length > 0 ? { add, remove } : undefined;
+}
+
 /** A name as the app stores it: trimmed and cut to NAME_MAX_LENGTH. Blank means none. */
 export function cleanName(name: string): string | undefined {
   return name.trim().slice(0, NAME_MAX_LENGTH).trimEnd() || undefined;
@@ -125,8 +140,8 @@ export function updateEdit(
   }
   if (wanted.name !== was.name) patch.name = wanted.name ?? null;
   if (wanted.supervised !== was.supervised) patch.supervised = wanted.supervised ?? null;
-  const reviews = reviewUrls(wanted.reviews ?? []);
-  if (reviews.join(' ') !== (was.reviews ?? []).join(' ')) patch.reviews = reviews;
+  const reviews = reviewChange(was.reviews ?? [], wanted.reviews ?? []);
+  if (reviews) patch.reviews = reviews;
   if (Object.keys(patch).length === 0) return undefined;
   const baseRev = published.properties.rev;
   return { playgroundId: published.id, op: 'update', baseRev, patch, updatedAt };
@@ -135,7 +150,7 @@ export function updateEdit(
 /** The edit that adds a playground. */
 export function addEdit(playgroundId: number, wanted: Fields, updatedAt: string): Edit {
   const { name, supervised } = wanted;
-  const reviews = reviewUrls(wanted.reviews ?? []);
+  const reviews = reviewChange([], wanted.reviews ?? []);
   return {
     playgroundId,
     op: 'add',
@@ -144,7 +159,7 @@ export function addEdit(playgroundId: number, wanted: Fields, updatedAt: string)
       geometry: toPoint(wanted.coordinates),
       ...(name !== undefined && { name }),
       ...(supervised !== undefined && { supervised }),
-      ...(reviews.length > 0 && { reviews }),
+      ...(reviews && { reviews }),
     },
     updatedAt,
   };
@@ -214,7 +229,7 @@ function patched(playground: Playground, patch: Patch): Playground {
   const next = {
     name: patch.name === undefined ? name : (patch.name ?? undefined),
     supervised: patch.supervised === undefined ? supervised : (patch.supervised ?? undefined),
-    reviews: patch.reviews === undefined ? reviews : links(patch.reviews),
+    reviews: patch.reviews === undefined ? reviews : changed(reviews ?? [], patch.reviews),
   };
   return {
     ...playground,
@@ -228,6 +243,12 @@ function patched(playground: Playground, patch: Patch): Playground {
   };
 }
 
+/** The published links with a change applied. */
+function changed(published: readonly ReviewLink[], change: ReviewChange): ReviewLink[] | undefined {
+  const kept = published.map((link) => link.url).filter((url) => !change.remove.includes(url));
+  return links(reviewUrls([...kept, ...change.add]));
+}
+
 /** Review links as the published file has them, sorted by site, then address. */
 function links(urls: readonly string[]): ReviewLink[] | undefined {
   const found = urls.map(reviewLink).filter((link) => link !== undefined);
@@ -237,7 +258,7 @@ function links(urls: readonly string[]): ReviewLink[] | undefined {
 
 function added(edit: Edit, published: readonly Playground[]): Playground {
   const { geometry, name, supervised } = edit.patch;
-  const reviews = links(edit.patch.reviews ?? []);
+  const reviews = links(edit.patch.reviews?.add ?? []);
   // An add always has one: src/store/backup.ts checks it.
   const point = geometry as Point;
   return {

@@ -372,24 +372,38 @@ def test_reviews_are_stored_as_the_sites_addresses_once_each():
                 "update",
                 1,
                 {
-                    "reviews": [
-                        "https://sandis.co/location/1/a#top",
-                        "https://pientenhelsinki.fi/leikkipuisto-seppa",
-                        "https://www.sandis.co/location/1/a",
-                    ]
+                    "reviews": {
+                        "add": [
+                            "https://sandis.co/location/1/a#top",
+                            "https://www.sandis.co/location/1/a?fbclid=x",
+                        ],
+                        "remove": ["https://pientenhelsinki.fi/leikkipuisto-seppa"],
+                    }
                 },
             )
         )
     )
 
-    assert change.patch["reviews"] == [
-        ("https://www.pientenhelsinki.fi/leikkipuisto-seppa/", "pientenhelsinki"),
-        ("https://www.sandis.co/location/1/a", "sandis"),
-    ]
+    assert change.patch["reviews"] == (
+        {"https://www.sandis.co/location/1/a": "sandis"},
+        {"https://www.pientenhelsinki.fi/leikkipuisto-seppa/": "pientenhelsinki"},
+    )
 
 
-@pytest.mark.parametrize("value", [["https://example.com/a/"], ["javascript:x"], "https://x", [3]])
-def test_a_review_off_the_sites_is_refused(value):
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"add": ["https://example.com/a/"]},
+        {"remove": ["javascript:x"]},
+        {"add": "https://www.sandis.co/a"},
+        {"add": [3]},
+        {"add": [], "remove": []},
+        {"add": ["https://www.sandis.co/a"], "remove": ["https://sandis.co/a"]},
+        {"add": [], "keep": []},
+        ["https://www.sandis.co/a"],
+    ],
+)
+def test_a_bad_review_change_is_refused(value):
     with pytest.raises(changes.ChangesError):
         changes.read_changes(changes_file(feature(1, "update", 1, {"reviews": value})))
 
@@ -403,7 +417,7 @@ def test_review_changes_are_made_by_hand_and_described():
         rows,
         changes.read_changes(
             changes_file(
-                feature(1, "update", 2, {"reviews": [sandis]}),
+                feature(1, "update", 2, {"reviews": {"add": [sandis], "remove": [SEPPA.url]}}),
             )
         ),
         NOW,
@@ -422,10 +436,37 @@ def test_review_changes_are_made_by_hand_and_described():
     assert outcome.rows[0].manual_fields == []
 
 
+def test_links_the_edit_does_not_name_stay():
+    """A review the sync linked after the user saw the playground stays, and one the edit
+    removes that is on another playground by now stays there."""
+    rows = [playground(1, rev=2), playground(2, lat=60.18, rev=1)]
+    synced = Review("https://www.sandis.co/location/5/a", "sandis", 1, "A")
+    moved = Review(
+        "https://tampereenleikkipaikat.fi/leikkipaikat/b/", "tampereenleikkipaikat", 2, "B"
+    )
+    remove = [SEPPA.url, moved.url]
+
+    outcome = changes.apply(
+        rows,
+        changes.read_changes(
+            changes_file(feature(1, "update", 2, {"reviews": {"add": [], "remove": remove}}))
+        ),
+        NOW,
+        [SEPPA, synced, moved],
+    )
+
+    assert outcome.reviews == [
+        moved,
+        Review(SEPPA.url, "pientenhelsinki", None, "Seppä", manual=True),
+        synced,
+    ]
+    assert outcome.applied == [f'update 1 "Leikkipuisto 1": rev 2 -> 3\n    reviews: - {SEPPA.url}']
+
+
 def test_run_writes_the_review_links(data, capsys):
     sandis = "https://www.sandis.co/location/5/a"
 
-    status = run(data, feature(2, "update", 1, {"reviews": [sandis]}))
+    status = run(data, feature(2, "update", 1, {"reviews": {"add": [sandis], "remove": []}}))
 
     assert status == 0
     assert "Wrote" in capsys.readouterr().out

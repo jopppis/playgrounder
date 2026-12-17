@@ -69,7 +69,7 @@ describe('updateEdit', () => {
     });
   });
 
-  it('holds every review link when they change, as stored and sorted', () => {
+  it('holds the review links added and removed, as stored and sorted', () => {
     const seppa = playground(2, [24.93, 60.17], {
       rev: 1,
       reviews: [{ site: 'sandis', url: 'https://www.sandis.co/location/1/a' }],
@@ -79,16 +79,34 @@ describe('updateEdit', () => {
       ...fieldsOf(seppa),
       reviews: ['https://www.sandis.co/location/1/a', 'https://pientenhelsinki.fi/seppa'],
     };
-    expect(updateEdit(seppa, wanted, T1)?.patch).toEqual({
-      reviews: ['https://www.pientenhelsinki.fi/seppa/', 'https://www.sandis.co/location/1/a'],
+    const edit = updateEdit(seppa, wanted, T1) as Edit;
+    expect(edit.patch).toEqual({
+      reviews: { add: ['https://www.pientenhelsinki.fi/seppa/'], remove: [] },
     });
     expect(updateEdit(seppa, { ...fieldsOf(seppa), reviews: undefined }, T1)?.patch).toEqual({
-      reviews: [],
+      reviews: { add: [], remove: ['https://www.sandis.co/location/1/a'] },
     });
-    const shown = applyEdits(data(seppa), byId(updateEdit(seppa, wanted, T1) as Edit));
-    expect(shown[0]?.properties.reviews).toEqual([
+    expect(applyEdits(data(seppa), byId(edit))[0]?.properties.reviews).toEqual([
       { site: 'pientenhelsinki', url: 'https://www.pientenhelsinki.fi/seppa/' },
       { site: 'sandis', url: 'https://www.sandis.co/location/1/a' },
+    ]);
+  });
+
+  it('keeps a review link published after the edit', () => {
+    const seppa = playground(2, [24.93, 60.17], {
+      rev: 1,
+      reviews: [{ site: 'sandis', url: 'https://www.sandis.co/location/1/a' }],
+    });
+    const edit = updateEdit(seppa, { ...fieldsOf(seppa), reviews: [] }, T1) as Edit;
+    const synced = playground(2, [24.93, 60.17], {
+      rev: 1,
+      reviews: [
+        { site: 'sandis', url: 'https://www.sandis.co/location/1/a' },
+        { site: 'tampereenleikkipaikat', url: 'https://tampereenleikkipaikat.fi/b/' },
+      ],
+    });
+    expect(applyEdits(data(synced), byId(edit))[0]?.properties.reviews).toEqual([
+      { site: 'tampereenleikkipaikat', url: 'https://tampereenleikkipaikat.fi/b/' },
     ]);
   });
 

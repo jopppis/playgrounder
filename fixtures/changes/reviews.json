@@ -1,5 +1,5 @@
 {
-  "description": "Changes the links to reviews on other sites: adds one to a playground, removes one from another, moves one from a third to the first, and adds one to a new playground. Each link is the page's address as the app stores it.",
+  "description": "Changes the links to reviews on other sites: adds one to a playground, removes one from another, moves one from the second to the third, and adds one to a new playground. Each link is the page's address as the app stores it. The links an edit didn't add or remove stay: one the review sync linked after the user saw the playground, and one the edit removes that has since gone to another playground.",
   "master": {
     "type": "FeatureCollection",
     "features": [
@@ -27,7 +27,8 @@
           "source_ref": "hel:200",
           "rev": 1,
           "reviews": [
-            { "site": "sandis", "url": "https://www.sandis.co/location/10096/leikkipuisto-lampi" }
+            { "site": "sandis", "url": "https://www.sandis.co/location/10096/leikkipuisto-lampi" },
+            { "site": "tampereenleikkipaikat", "url": "https://tampereenleikkipaikat.fi/leikkipaikat/lampi/" }
           ]
         }
       },
@@ -61,10 +62,10 @@
           "op": "update",
           "baseRev": 2,
           "patch": {
-            "reviews": [
-              "https://www.pientenhelsinki.fi/leikkipuisto-seppa/",
-              "https://www.sandis.co/location/1810/leikkipuisto-seppa"
-            ]
+            "reviews": {
+              "add": ["https://www.sandis.co/location/1810/leikkipuisto-seppa"],
+              "remove": ["https://www.pientenhelsinki.fi/leikkipuisto-lampi/"]
+            }
           },
           "updatedAt": "2026-12-17T09:00:00.000Z"
         }
@@ -76,7 +77,12 @@
         "properties": {
           "op": "update",
           "baseRev": 1,
-          "patch": { "reviews": [] },
+          "patch": {
+            "reviews": {
+              "add": [],
+              "remove": ["https://www.sandis.co/location/10096/leikkipuisto-lampi"]
+            }
+          },
           "updatedAt": "2026-12-17T09:01:00.000Z"
         }
       },
@@ -88,10 +94,10 @@
           "op": "update",
           "baseRev": 4,
           "patch": {
-            "reviews": [
-              "https://www.pientenhelsinki.fi/leikkipuisto-lampi/",
-              "https://www.sandis.co/location/10096/leikkipuisto-lampi"
-            ]
+            "reviews": {
+              "add": ["https://www.sandis.co/location/10096/leikkipuisto-lampi"],
+              "remove": []
+            }
           },
           "updatedAt": "2026-12-17T09:02:00.000Z"
         }
@@ -106,7 +112,10 @@
           "patch": {
             "geometry": { "type": "Point", "coordinates": [23.76, 61.5] },
             "name": "Uusi puisto",
-            "reviews": ["https://tampereenleikkipaikat.fi/leikkipaikat/uusi-puisto/"]
+            "reviews": {
+              "add": ["https://tampereenleikkipaikat.fi/leikkipaikat/uusi-puisto/"],
+              "remove": []
+            }
           },
           "updatedAt": "2026-12-17T09:03:00.000Z"
         }
@@ -133,7 +142,13 @@
         "type": "Feature",
         "id": 2,
         "geometry": { "type": "Point", "coordinates": [24.94, 60.18] },
-        "properties": { "name": "Leikkipaikka Lampi", "source": "municipality" }
+        "properties": {
+          "name": "Leikkipaikka Lampi",
+          "source": "municipality",
+          "reviews": [
+            { "site": "tampereenleikkipaikat", "url": "https://tampereenleikkipaikat.fi/leikkipaikat/lampi/" }
+          ]
+        }
       },
       {
         "type": "Feature",

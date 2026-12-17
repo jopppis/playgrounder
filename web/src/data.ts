@@ -40,7 +40,9 @@ const SLASHED = new Set(['pientenhelsinki', 'tampereenleikkipaikat', 'turunseudu
 /**
  * A review's link as stored, or undefined when the text isn't an address on a review site, as
  * review_url in tools/src/pgtools/schema.py has it: https only, the host with or without www,
- * no fragment, and on the sites whose addresses end in one, a slash.
+ * no query or fragment, a trailing slash on the sites whose addresses have one and none on the
+ * others, and the path percent-encoded with upper-case hex. fixtures/review-urls.json holds the
+ * cases both run.
  */
 export function reviewLink(text: string): ReviewLink | undefined {
   let url: URL;
@@ -56,9 +58,9 @@ export function reviewLink(text: string): ReviewLink | undefined {
   if (url.protocol !== 'https:' || !site || url.port || url.username || url.password) {
     return undefined;
   }
-  let path = url.pathname || '/';
-  if (SLASHED.has(site) && !path.endsWith('/')) path += '/';
-  return { site, url: `https://${REVIEW_SITES[site]}${path}${url.search}` };
+  let path = url.pathname.replace(/%[0-9a-f]{2}/gi, (hex) => hex.toUpperCase()).replace(/\/+$/, '');
+  if (SLASHED.has(site) || !path) path += '/';
+  return { site, url: `https://${REVIEW_SITES[site]}${path}` };
 }
 
 export interface Point {

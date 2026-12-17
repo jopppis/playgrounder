@@ -370,8 +370,10 @@ def sync(
     add: Mapping[str, int] | None = None,
 ) -> Outcome:
     """The review links brought up to date with the sites in `entries`. Other sites' links
-    stay as they are."""
-    add = dict(add or {})
+    stay as they are. Addresses are compared as stored (schema.review_url), so a link a person
+    pasted matches the one the site lists."""
+    add = {_stored(url): id_ for url, id_ in (add or {}).items()}
+    entries = {s: [replace(e, url=_stored(e.url)) for e in es] for s, es in entries.items()}
     sites = {s.name: s for s in SITES}
     outcome = Outcome(reviews=[], before=Counter(r.site for r in reviews if r.site in entries))
     old = {r.url: r for r in reviews}
@@ -439,6 +441,12 @@ def sync(
             outcome.removed.append((review, why))
     outcome.reviews = sorted(links.values(), key=lambda r: r.url)
     return outcome
+
+
+def _stored(url: str) -> str:
+    """A review's address as stored, or as it is when it isn't on a review site."""
+    link = schema.review_url(url)
+    return link[0] if link else url
 
 
 def _exists(row: Playground | None) -> bool:

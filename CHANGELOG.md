@@ -13,7 +13,7 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 - A playground's details link to reviews of it on Pienten Helsinki, Sandis, Tampereen leikkipaikat and Turun seudun leikkipaikat, under "Arviot muilla sivustoilla". 392 playgrounds have at least one. Only the links are kept: the reviews and their ratings stay on the sites. A new filter, "Arvio toisella sivustolla", shows only these playgrounds, and the sources page names the four sites.
 - The links to reviews can be changed in edit mode, like a playground's name: "Muokkaa tietoja" lists them, each with a button that removes it, and takes the address of a review on one of the four sites. The changes go to the maintainer in the changes file, as other edits do.
 - `pg reviews-sync` links the playgrounds in `data/reviews.parquet` to the reviews on these sites (RUNBOOK, "Sync review links"), and keeps the links people add or remove.
-- The changes file is version 2, with `reviews` in the patch. `pg apply-changes` reads both versions.
+- The changes file is version 2, with `reviews` in the patch: the review links an edit adds and removes. `pg apply-changes` reads both versions.
 
 ## [2026.12.17.9] - 2026-12-17
 

@@ -306,8 +306,12 @@ describe('edits in a backup', () => {
     ],
     ['a place that is not a point', { ...move, patch: { geometry: { type: 'Polygon' } } }],
     ['a name that is not text', { ...move, patch: { name: 5 } }],
-    ['a review off the review sites', { ...move, patch: { reviews: ['https://example.com/a/'] } }],
-    ['reviews that are not a list', { ...move, patch: { reviews: 'https://www.sandis.co/a' } }],
+    [
+      'a review off the review sites',
+      { ...move, patch: { reviews: { add: ['https://example.com/a/'], remove: [] } } },
+    ],
+    ['reviews that are a list', { ...move, patch: { reviews: ['https://www.sandis.co/a'] } }],
+    ['a review change without links', { ...move, patch: { reviews: { add: [], remove: [] } } }],
     ['no time', { ...move, updatedAt: undefined }],
   ])('reject a file with %s', (_, edit) => {
     expect(readBackup(file([], { edits: [edit] }))).toBe('invalid');
@@ -316,9 +320,13 @@ describe('edits in a backup', () => {
   it('keep the links to reviews', () => {
     const relink: Edit = {
       ...move,
-      patch: { reviews: ['https://www.sandis.co/location/1/a'] },
+      patch: { reviews: { add: ['https://www.sandis.co/location/1/a'], remove: [] } },
     };
-    const unlink: Edit = { ...remove, op: 'update', patch: { reviews: [] } };
+    const unlink: Edit = {
+      ...remove,
+      op: 'update',
+      patch: { reviews: { add: [], remove: ['https://www.sandis.co/location/1/a'] } },
+    };
     const read = readBackup(JSON.stringify(makeBackup([], [relink, unlink], T3)));
     expect(read).toMatchObject({ edits: [unlink, relink] });
   });

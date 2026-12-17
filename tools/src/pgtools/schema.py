@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote as percent_encode
 from urllib.parse import urlsplit
 
 import pyarrow as pa
@@ -56,20 +57,36 @@ REVIEW_SITES = {
 REVIEW_SLASHED = frozenset({"pientenhelsinki", "tampereenleikkipaikat", "turunseudunleikkipaikat"})
 
 
+# What browsers leave as it is in a path: the characters they don't percent-encode.
+REVIEW_PATH_SAFE = "/!$%&'()*+,:;=@[]|"
+REVIEW_HEX = re.compile(r"%[0-9a-fA-F]{2}")
+REVIEW_DOTS = frozenset({".", "..", "%2E", "%2E%2E", ".%2E", "%2E."})
+
+
 def review_url(text: str) -> tuple[str, str] | None:
     """A review's address as stored, and its site, or None when it isn't on a review site.
-    Only https, and the host with or without www. The fragment goes, and on the sites whose
-    addresses end in a slash, one is added. normalReviewUrl in web/src/data.ts does the same."""
-    parts = urlsplit(text.strip())
+    Only https, and the host with or without www. The query and fragment go, the sites whose
+    addresses end in a slash get one and the others lose theirs, and the path is
+    percent-encoded as browsers do, with upper-case hex. reviewLink in web/src/data.ts does the
+    same, so that a link a person pastes matches the one the site lists."""
+    try:
+        parts = urlsplit(text.strip())
+        port = parts.port
+    except ValueError:
+        return None
     host = (parts.hostname or "").removeprefix("www.")
     site = next((s for s, h in REVIEW_SITES.items() if h.removeprefix("www.") == host), None)
-    if parts.scheme != "https" or site is None or parts.port or parts.username:
+    if parts.scheme != "https" or site is None or port or parts.username:
         return None
-    path = parts.path or "/"
-    if site in REVIEW_SLASHED and not path.endswith("/"):
+    path = percent_encode(parts.path.replace("\\", "/"), REVIEW_PATH_SAFE)
+    path = REVIEW_HEX.sub(lambda hex: hex[0].upper(), path)
+    # Browsers resolve . and .. segments, so only a file written by hand has them.
+    if any(segment.upper() in REVIEW_DOTS for segment in path.split("/")):
+        return None
+    path = path.rstrip("/")
+    if site in REVIEW_SLASHED or not path:
         path += "/"
-    query = f"?{parts.query}" if parts.query else ""
-    return f"https://{REVIEW_SITES[site]}{path}{query}", site
+    return f"https://{REVIEW_SITES[site]}{path}", site
 
 
 # Stored coordinates are rounded to 7 decimals, about 1 cm.

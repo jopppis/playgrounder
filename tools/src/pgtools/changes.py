@@ -13,10 +13,12 @@ docs/data.md describes the file. This applies each change to the master data:
   into manual_fields, so OSM sync leaves them alone.
 - A name is tidied as every stored name is (schema.tidy_name), so it can't hold escape codes
   that would change the lines the dry run prints.
-- `reviews` lists every review the playground should link to, on the review sites only. A
-  review it adds is paired with the playground by hand, and moves from another playground if it
-  was on one. A review it leaves out is unlinked by hand, so pg reviews-sync doesn't link it
-  again.
+- `reviews` lists the links to reviews on other sites that the edit adds and removes, on the
+  review sites only. A review it adds is paired with the playground by hand, and moves from
+  another playground if it was on one. A review it removes is unlinked by hand, so pg
+  reviews-sync doesn't link it again, unless it is on another playground by now. Links the edit
+  doesn't name stay, as review links don't raise the playground's rev: pg reviews-sync may have
+  added one after the user saw the playground.
 
 Nothing is written unless the result passes `pg validate`. --dry-run only prints the changes.
 The command exits with status 1 when it refused any change.
@@ -143,18 +145,31 @@ def _patch_value(key: str, value: Any, point: tuple[float, float], where: str) -
         return schema.tidy_name(value)
     if key == "supervised" and (value is None or isinstance(value, bool)):
         return value
-    if key == "reviews" and isinstance(value, list) and all(isinstance(v, str) for v in value):
-        links = {}
-        for text in value:
-            link = schema.review_url(text)
-            if link is None:
-                sites = ", ".join(schema.REVIEW_SITES.values())
-                raise ChangesError(f"{where}: {text!r} is not a page on {sites}")
-            links[link[0]] = link
-        return sorted(links.values())
+    if key == "reviews" and isinstance(value, dict) and set(value) <= {"add", "remove"}:
+        add = _review_links(value.get("add", []), where)
+        remove = _review_links(value.get("remove", []), where)
+        if not add and not remove:
+            raise ChangesError(f"{where}: reviews adds and removes no links")
+        if both := add.keys() & remove.keys():
+            raise ChangesError(f"{where}: reviews adds and removes {min(both)}")
+        return add, remove
     if key not in (*schema.MANUAL_FIELDS, "reviews"):
         raise ChangesError(f"{where}: unknown field {key!r} in the patch")
     raise ChangesError(f"{where}: {key} can't be {value!r}")
+
+
+def _review_links(value: Any, where: str) -> dict[str, str]:
+    """The review links in a list of addresses, as stored, by url to site."""
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise ChangesError(f"{where}: reviews adds and removes lists of addresses")
+    links = {}
+    for text in value:
+        link = schema.review_url(text)
+        if link is None:
+            sites = ", ".join(schema.REVIEW_SITES.values())
+            raise ChangesError(f"{where}: {text!r} is not a page on {sites}")
+        links[link[0]] = link[1]
+    return links
 
 
 def _point(geometry: Any, where: str) -> tuple[float, float]:
@@ -216,13 +231,13 @@ def apply(
 
 
 def _relink(links: dict[str, Review], id_: int, patch: dict[str, Any]) -> str:
-    """Makes the playground's review links the ones the patch lists, and describes the change
-    as lines for the dry run, or "" when the patch has no reviews."""
+    """Adds and removes the playground's review links as the patch says, and describes the
+    change as lines for the dry run, or "" when the patch has no reviews."""
     if "reviews" not in patch:
         return ""
-    wanted = dict(patch["reviews"])
+    add, remove = patch["reviews"]
     lines = []
-    for url, site in sorted(wanted.items()):
+    for url, site in sorted(add.items()):
         old = links.get(url)
         if old is not None and old.playground_id == id_:
             # Paired by hand from now on, so that pg reviews-sync keeps it.
@@ -231,8 +246,9 @@ def _relink(links: dict[str, Review], id_: int, patch: dict[str, Any]) -> str:
         moved = f" (from playground {old.playground_id})" if old and old.playground_id else ""
         links[url] = Review(url, site, id_, old.title if old else None, manual=True)
         lines.append(f"    reviews: + {url}{moved}")
-    for url, old in sorted(links.items()):
-        if old.playground_id == id_ and url not in wanted:
+    for url in sorted(remove):
+        old = links.get(url)
+        if old is not None and old.playground_id == id_:
             links[url] = replace(old, playground_id=None, manual=True)
             lines.append(f"    reviews: - {url}")
     return "".join(f"\n{line}" for line in lines)

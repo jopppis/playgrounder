@@ -59,7 +59,12 @@ test('the review links can be changed in edit mode', async ({ page }) => {
     .toMatchObject({
       op: 'update',
       baseRev: 1,
-      patch: { reviews: ['https://www.sandis.co/location/1/siltalanpuisto'] },
+      patch: {
+        reviews: {
+          add: ['https://www.sandis.co/location/1/siltalanpuisto'],
+          remove: ['https://www.pientenhelsinki.fi/siltalanpuiston-leikkipaikka/'],
+        },
+      },
     });
 
   // A typed address that isn't added yet is saved too.

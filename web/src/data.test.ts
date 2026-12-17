@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import reviewUrls from '../../fixtures/review-urls.json';
 import fixture from '../e2e/fixtures/playgrounds.json';
 import { parsePlaygrounds, reviewLink } from './data';
 
@@ -18,35 +19,9 @@ describe('parsePlaygrounds', () => {
   });
 });
 
-// The same cases as test_review_url in tools/tests/test_schema.py.
 describe('reviewLink', () => {
-  it.each([
-    [
-      ' https://pientenhelsinki.fi/leikkipuisto-seppa#x ',
-      { site: 'pientenhelsinki', url: 'https://www.pientenhelsinki.fi/leikkipuisto-seppa/' },
-    ],
-    [
-      'https://www.tampereenleikkipaikat.fi/leikkipaikat/a/?b=1',
-      {
-        site: 'tampereenleikkipaikat',
-        url: 'https://tampereenleikkipaikat.fi/leikkipaikat/a/?b=1',
-      },
-    ],
-    [
-      'https://sandis.co/location/1/a',
-      { site: 'sandis', url: 'https://www.sandis.co/location/1/a' },
-    ],
-    [
-      'https://TURUNSEUDUNLEIKKIPAIKAT.fi',
-      { site: 'turunseudunleikkipaikat', url: 'https://turunseudunleikkipaikat.fi/' },
-    ],
-    ['http://www.sandis.co/location/1/a', undefined],
-    ['https://example.com/a/', undefined],
-    ['https://sandis.co.example.com/a', undefined],
-    ['https://www.sandis.co:8443/a', undefined],
-    ['javascript:alert(1)', undefined],
-    ['', undefined],
-  ])('%s', (text, link) => {
-    expect(reviewLink(text)).toEqual(link);
+  // The cases test_review_url in tools/tests/test_schema.py runs too.
+  it.each(reviewUrls.cases)('$text', ({ text, link }) => {
+    expect(reviewLink(text)).toEqual(link ?? undefined);
   });
 });

@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import pyarrow as pa
@@ -126,29 +127,17 @@ def test_reviews_round_trip_sorted_by_url(tmp_path):
     ]
 
 
-@pytest.mark.parametrize(
-    ("text", "stored"),
-    [
-        (
-            " https://pientenhelsinki.fi/leikkipuisto-seppa#x ",
-            ("https://www.pientenhelsinki.fi/leikkipuisto-seppa/", "pientenhelsinki"),
-        ),
-        (
-            "https://www.tampereenleikkipaikat.fi/leikkipaikat/a/?b=1",
-            ("https://tampereenleikkipaikat.fi/leikkipaikat/a/?b=1", "tampereenleikkipaikat"),
-        ),
-        ("https://sandis.co/location/1/a", ("https://www.sandis.co/location/1/a", "sandis")),
-        (
-            "https://TURUNSEUDUNLEIKKIPAIKAT.fi",
-            ("https://turunseudunleikkipaikat.fi/", "turunseudunleikkipaikat"),
-        ),
-        ("http://www.sandis.co/location/1/a", None),
-        ("https://example.com/a/", None),
-        ("https://sandis.co.example.com/a", None),
-        ("https://www.sandis.co:8443/a", None),
-        ("javascript:alert(1)", None),
-        ("", None),
-    ],
-)
-def test_review_url(text, stored):
-    assert schema.review_url(text) == stored
+REVIEW_URLS = json.loads((schema.REPO / "fixtures" / "review-urls.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", REVIEW_URLS, ids=lambda case: case["text"])
+def test_review_url(case):
+    """The cases reviewLink in web/src/data.test.ts runs too."""
+    link = case["link"]
+    assert schema.review_url(case["text"]) == (link and (link["url"], link["site"]))
+
+
+@pytest.mark.parametrize("text", ["https://www.sandis.co/a/../b", "https://www.sandis.co/a/%2e/b"])
+def test_review_url_refuses_dot_segments(text):
+    # Browsers resolve them, so the app never sends them.
+    assert schema.review_url(text) is None

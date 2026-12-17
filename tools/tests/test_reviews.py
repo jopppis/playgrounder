@@ -1,4 +1,5 @@
 import argparse
+from dataclasses import replace
 
 import pytest
 import shapely
@@ -245,6 +246,17 @@ def test_add_pairs_a_review_by_hand_and_the_pair_stays():
     assert added.reviews == [Review(url("a"), TRE, 2, "Puisto a", manual=True)]
     assert again.reviews == added.reviews
     assert again.added == again.moved == again.removed == []
+
+
+def test_addresses_are_compared_as_stored():
+    """A pair typed without www or the slash, and a site's link with a query, match."""
+    rows = [playground(1, lon=23.8, lat=61.5), playground(2, lon=23.9, lat=61.5)]
+    listed = replace(entry("a"), url=f"{url('a')}?ref=list")
+
+    outcome = sync(rows, listed, add={"https://www.tampereenleikkipaikat.fi/a": 2})
+
+    assert outcome.reviews == [Review(url("a"), TRE, 2, "Puisto a", manual=True)]
+    assert outcome.unknown == []
 
 
 def test_a_pair_made_by_hand_takes_the_playground_first():

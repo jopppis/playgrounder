@@ -1,0 +1,55 @@
+{
+  "description": "Review addresses as people type or paste them, and the link each is stored as: schema.review_url in tools/ and reviewLink in web/ both run every case. null: not an address on a review site.",
+  "cases": [
+    {
+      "text": " https://pientenhelsinki.fi/leikkipuisto-seppa#x ",
+      "link": { "site": "pientenhelsinki", "url": "https://www.pientenhelsinki.fi/leikkipuisto-seppa/" }
+    },
+    {
+      "text": "https://www.tampereenleikkipaikat.fi/leikkipaikat/a/?b=1",
+      "link": { "site": "tampereenleikkipaikat", "url": "https://tampereenleikkipaikat.fi/leikkipaikat/a/" }
+    },
+    {
+      "text": "https://sandis.co/location/1/a",
+      "link": { "site": "sandis", "url": "https://www.sandis.co/location/1/a" }
+    },
+    {
+      "text": "https://www.sandis.co/location/1/a/?fbclid=xyz",
+      "link": { "site": "sandis", "url": "https://www.sandis.co/location/1/a" }
+    },
+    {
+      "text": "https://www.sandis.co",
+      "link": { "site": "sandis", "url": "https://www.sandis.co/" }
+    },
+    {
+      "text": "https://TURUNSEUDUNLEIKKIPAIKAT.fi",
+      "link": { "site": "turunseudunleikkipaikat", "url": "https://turunseudunleikkipaikat.fi/" }
+    },
+    {
+      "text": "https://tampereenleikkipaikat.fi/leikkipaikat/hämeenpuisto/",
+      "link": {
+        "site": "tampereenleikkipaikat",
+        "url": "https://tampereenleikkipaikat.fi/leikkipaikat/h%C3%A4meenpuisto/"
+      }
+    },
+    {
+      "text": "https://tampereenleikkipaikat.fi/leikkipaikat/h%c3%a4meen puisto",
+      "link": {
+        "site": "tampereenleikkipaikat",
+        "url": "https://tampereenleikkipaikat.fi/leikkipaikat/h%C3%A4meen%20puisto/"
+      }
+    },
+    {
+      "text": "https://www.sandis.co/a/{b}^`|[c]'!\"<>",
+      "link": { "site": "sandis", "url": "https://www.sandis.co/a/%7Bb%7D%5E%60|[c]'!%22%3C%3E" }
+    },
+    { "text": "http://www.sandis.co/location/1/a", "link": null },
+    { "text": "https://example.com/a/", "link": null },
+    { "text": "https://sandis.co.example.com/a", "link": null },
+    { "text": "https://www.sandis.co:8443/a", "link": null },
+    { "text": "https://www.sandis.co:abc/a", "link": null },
+    { "text": "https://[sandis.co/a", "link": null },
+    { "text": "javascript:alert(1)", "link": null },
+    { "text": "", "link": null }
+  ]
+}

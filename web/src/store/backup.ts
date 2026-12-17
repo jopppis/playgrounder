@@ -9,6 +9,7 @@ import {
   FIRST_ADDED_ID,
   type Op,
   type Patch,
+  type ReviewChange,
   reviewUrls,
   toPoint,
 } from './edits';
@@ -161,7 +162,7 @@ function readEdit(value: unknown): Edit | undefined {
       geometry: read.geometry,
       ...(typeof name === 'string' && { name }),
       ...(typeof supervised === 'boolean' && { supervised }),
-      ...(reviews && reviews.length > 0 && { reviews }),
+      ...(reviews && reviews.add.length > 0 && { reviews: { add: reviews.add, remove: [] } }),
     },
   };
 }
@@ -180,14 +181,24 @@ function readPatch(value: unknown): Patch {
     check(supervised === null || typeof supervised === 'boolean');
     patch.supervised = supervised;
   }
-  if (reviews !== undefined) {
-    // Only addresses on the review sites, as the app stores them.
-    check(Array.isArray(reviews) && reviews.every((url) => typeof url === 'string'));
-    const urls = reviewUrls(reviews as string[]);
-    check(urls.length === (reviews as string[]).length);
-    patch.reviews = urls;
-  }
+  if (reviews !== undefined) patch.reviews = readReviewChange(reviews);
   return patch;
+}
+
+/** Links to add and remove, only on the review sites and stored as the app stores them. */
+function readReviewChange(value: unknown): ReviewChange {
+  check(typeof value === 'object' && value !== null);
+  const { add, remove } = value as Record<string, unknown>;
+  const change = { add: readReviewUrls(add), remove: readReviewUrls(remove) };
+  check(change.add.length > 0 || change.remove.length > 0);
+  return change;
+}
+
+function readReviewUrls(value: unknown): string[] {
+  check(Array.isArray(value) && value.every((url) => typeof url === 'string'));
+  const urls = reviewUrls(value as string[]);
+  check(urls.length === (value as string[]).length);
+  return urls;
 }
 
 function readPoint(value: unknown): Point {
