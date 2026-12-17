@@ -1,6 +1,7 @@
 // The user's own data: where it is kept, exporting a backup and importing one.
-// The data lives only in this browser, so a reminder shows at the top of the sidebar once
-// enough has changed since the last backup.
+// The data lives only in this browser, so once enough has changed since the last backup, a
+// badge shows on Omat tiedot and on its export button, and a reminder at the top of the
+// sidebar until the user closes it. Closed, it stays away until the next backup is due.
 
 import { computed, signal } from '@preact/signals';
 import type { TargetedEvent } from 'preact';
@@ -8,7 +9,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { downloadJson } from '../download';
 import { t } from '../i18n';
 import { Icon } from '../icon';
-import { DownloadSimple, Trash, UploadSimple } from '../icons';
+import { DownloadSimple, Trash, UploadSimple, X } from '../icons';
 import { edits, lastBackupAt, master, masterById, visits } from '../state';
 import {
   backupName,
@@ -18,16 +19,26 @@ import {
   type ImportSummary,
   makeBackup,
   readBackupFile,
+  reminderClosed,
   summarizeImport,
 } from '../store/backup';
 import { isSettled } from '../store/edits';
-import { clearLocal, importBackup, setLastBackup, storage } from '../store/local';
+import { clearLocal, importBackup, saveSetting, setLastBackup, storage } from '../store/local';
 import { isVisited, today } from '../store/visits';
 import { InstallNote } from './install-hint';
 
 const backup = computed(() =>
   backupState(visits.value.values(), edits.value.values(), lastBackupAt.value, new Date()),
 );
+
+/** Whether a backup is due, which a badge on Omat tiedot and its export button shows. */
+export const backupDue = computed(() => backup.value.due && storage.value !== 'loading');
+
+/**
+ * The time of the last backup when the user closed the reminder, '' before the first one. The
+ * reminder stays closed until another backup is made. The app loads it from the settings.
+ */
+export const backupReminderClosedAt = signal<string | undefined>(undefined);
 
 /** The outcome of the last import, as its string. */
 const NOTICES = {
@@ -38,19 +49,37 @@ const NOTICES = {
 } as const;
 const notice = signal<keyof typeof NOTICES | undefined>(undefined);
 
-/** At the top of the sidebar, when a backup is due. */
+/** At the top of the sidebar, when a backup is due, until the user closes it. */
 export function BackupReminder() {
-  const { unsaved, due } = backup.value;
-  if (!due || storage.value === 'loading') return null;
+  if (!backupDue.value || reminderClosed(backupReminderClosedAt.value, lastBackupAt.value)) {
+    return null;
+  }
   return (
     <section class="reminder">
-      <p>{t('unsaved')(unsaved)}</p>
+      <div class="reminder-head">
+        <p>{t('unsaved')(backup.value.unsaved)}</p>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={t('closeReminder')}
+          title={t('closeReminder')}
+          onClick={closeReminder}
+        >
+          <Icon icon={X} size={20} />
+        </button>
+      </div>
       <button type="button" class="button" onClick={exportBackup}>
         <Icon icon={UploadSimple} size={18} />
         {t('exportBackup')}
       </button>
     </section>
   );
+}
+
+function closeReminder() {
+  const at = lastBackupAt.peek() ?? '';
+  backupReminderClosedAt.value = at;
+  void saveSetting('backupReminderClosedAt', at);
 }
 
 export function MyDataSection() {
@@ -86,6 +115,8 @@ export function MyDataSection() {
             >
               <Icon icon={UploadSimple} size={18} />
               {t('export')}
+              {/* The text above says how much isn't in a backup. */}
+              {backupDue.value && <span class="badge dot" aria-hidden="true" />}
             </button>
           )}
           <ImportButton disabled={loading} />

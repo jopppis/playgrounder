@@ -262,6 +262,17 @@ export function backupState(
   return { unsaved, due };
 }
 
+/**
+ * Whether the user closed the reminder to make a backup since the last one. Closing it records
+ * the time of the last backup, '' before the first, so it shows again after the next backup.
+ */
+export function reminderClosed(
+  closedAt: string | undefined,
+  lastBackupAt: string | undefined,
+): boolean {
+  return closedAt !== undefined && closedAt === (lastBackupAt ?? '');
+}
+
 /** Whole days in Finnish time from a moment to now: 0 for today, 1 for yesterday. */
 export function daysSince(moment: string, now: Date): number {
   const then = today(new Date(moment));

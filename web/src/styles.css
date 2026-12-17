@@ -1327,7 +1327,7 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   box-shadow: var(--focus-ring);
 }
 
-/* How many filters are on, on Suodattimet's circle. */
+/* How many filters are on, on Suodattimet's circle, or a dot that a backup is due. */
 .badge {
   position: absolute;
   top: -0.25rem;
@@ -1347,6 +1347,26 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   font-variant-numeric: tabular-nums;
 }
 
+.badge.dot {
+  background: var(--danger);
+  top: -0.1875rem;
+  right: -0.1875rem;
+  min-width: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+}
+
+/* On the export button in Omat tiedot, at its corner. */
+.button:has(> .badge) {
+  position: relative;
+}
+
+.button > .badge.dot {
+  top: -0.5rem;
+  right: -0.5rem;
+}
+
 @media (forced-colors: active) {
   .shortcut-disc {
     border: 1px solid CanvasText;
@@ -1354,6 +1374,12 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
 
   .badge {
     border-color: CanvasText;
+  }
+
+  /* Without a number, the dot needs a fill of its own. */
+  .badge.dot {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }
 
@@ -1719,6 +1745,20 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
 
 .panel :is(.my-data > section, .reminder) > :not(h2) + * {
   margin-top: 0.75rem;
+}
+
+.reminder-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* The cross at the corner, level with the text's first line. */
+.reminder-head .icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -0.5rem -0.5rem -0.5rem 0;
 }
 
 .reminder p:first-child {
