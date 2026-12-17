@@ -1,6 +1,6 @@
 # Open data plan
 
-Status: started 2026-12-16. Steps 1 and 2 are done. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-16. Steps 1–3 are done. Each step says when it's done, as in the 1.0 plan.
 
 This is a temporary plan for finding more open playground data, moved from [follow-ups.md](follow-ups.md), step 2. Once every step is done, this file is deleted.
 
@@ -52,6 +52,16 @@ Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere an
    - Measure each dataset against "When a dataset is worth adding".
 
    Done when each city is checked, with what was found written here, and each dataset worth adding is a new step.
+
+   Done on 2026-12-17. None of the 11 cities has a dataset worth adding, so there is no new step. What was checked:
+   - **avoindata.suomi.fi:** "leikkipaikat", "leikkipuistot" and their singulars find only Turku's data, which has Kaarina's too. The national catalogue, paikkatietohakemisto.fi, adds only Tampere's.
+   - **The cities' map services:** most run Trimble's (Tekla's) server, as Turku and Oulu do. None has a public playground layer, in WFS, OGC API or WMS. Jyväskylä, Lahti, Pori and Hämeenlinna publish a green area register (`GIS:Viheralueet`), the kind of register Turku's playgrounds come from, but it needs a login. Hämeenlinna's (`Puistoleikkipaikat`) and Vaasa's web maps show playgrounds, through no open service. Lahti's old address, kartta.lahti.fi, no longer exists. Its services are at lahti.asiointi.fi, as Turku's moved to turku.asiointi.fi.
+   - **ArcGIS Online:** Lahti's account has layers from its playground network review (`Säilyvät leikkialueet`, `Poistettavaksi ehdotetut leikkialueet`, last changed 2026-05), and a Pori account has a 2023 survey of 98 playgrounds. They are snapshots for planning, with no licence.
+   - **LIPAS,** the national register of sports facilities (CC BY 4.0), has no playground type. Each city has at most a dozen entries with "leikki" in the name, under other types.
+   - **Lists in PDF only:** Kuopio, Seinäjoki, Lappeenranta (its playground programme for 2025–2035) and Hämeenlinna (its programme for 2025–2032, about 105 park playgrounds).
+   - **Nothing found:** Kouvola, Joensuu and Rovaniemi.
+
+   The closest are Hämeenlinna's and Vaasa's map layers and the four green area registers. Those cities could be asked to open them.
 
 4. **Add Kaarina,** whose data comes from the same source as Turku's. Follow "Adding a city".
 
