@@ -8,11 +8,14 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- Kaarina's playgrounds come from the open data that the City of Turku publishes for Turku and Kaarina. 30 OpenStreetMap playgrounds take the city's names and keep their IDs, so visits to them stay, 12 playgrounds are new, and 4 unnamed ones close to them are gone. The sources page credits the data as "Turku ja Kaarina: Turun kaupunki".
+
 ## [2026.12.17.8] - 2026-12-17
 
 ### Changed
 
-- Kaarina's playgrounds come from the open data that the City of Turku publishes for Turku and Kaarina. 30 OpenStreetMap playgrounds take the city's names and keep their IDs, so visits to them stay, 12 playgrounds are new, and 4 unnamed ones close to them are gone. The sources page credits the data as "Turku ja Kaarina: Turun kaupunki".
 - `pg municipal-sync` gives a new unit in the city's data the OSM playground it matches, within 30 m or by the same name within 200 m. The playground keeps its ID, so visits to it stay on the map. Before, the unit went to review.
 
 ## [2026.12.17.7] - 2026-12-17
