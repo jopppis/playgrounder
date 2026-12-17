@@ -33,6 +33,12 @@ export interface Settings {
   language?: Lang;
   /** Whether the user hid the hint to add the app to the Home Screen of an iPhone or iPad. */
   installHintHidden?: boolean;
+  /**
+   * The time of the last backup when the user closed the reminder to make one, '' before the
+   * first. Once another backup is made, the reminder shows again when the next one is due. A
+   * badge on Omat tiedot shows either way.
+   */
+  backupReminderClosedAt?: string;
   /** Whether the user left the panel or the sheet open. False once closed: it then starts closed. */
   sidebarOpen?: boolean;
   /** The map app the user chose. Another device may not list it. */
