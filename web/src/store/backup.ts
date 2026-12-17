@@ -3,7 +3,15 @@
 // copies, so a merge never loses the latest change.
 
 import type { Point } from '../data';
-import { cleanName, type Edit, FIRST_ADDED_ID, type Op, type Patch, toPoint } from './edits';
+import {
+  cleanName,
+  type Edit,
+  FIRST_ADDED_ID,
+  type Op,
+  type Patch,
+  reviewUrls,
+  toPoint,
+} from './edits';
 import { cleanNote, isVisited, newer, sameVisit, today, tombstone, type Visit } from './visits';
 
 export const FORMAT = 'playgrounder-backup';
@@ -146,13 +154,14 @@ function readEdit(value: unknown): Edit | undefined {
   if (op === 'update') return Object.keys(read).length > 0 ? { ...edit, patch: read } : undefined;
   // An add sets fields rather than removing them, and its id is one the browser chose.
   check(id >= FIRST_ADDED_ID && read.geometry !== undefined);
-  const { name, supervised } = read;
+  const { name, supervised, reviews } = read;
   return {
     ...edit,
     patch: {
       geometry: read.geometry,
       ...(typeof name === 'string' && { name }),
       ...(typeof supervised === 'boolean' && { supervised }),
+      ...(reviews && reviews.length > 0 && { reviews }),
     },
   };
 }
@@ -160,7 +169,7 @@ function readEdit(value: unknown): Edit | undefined {
 /** The fields of a patch, in the order the app writes them. Fields it doesn't know are left out. */
 function readPatch(value: unknown): Patch {
   check(typeof value === 'object' && value !== null);
-  const { geometry, name, supervised } = value as Record<string, unknown>;
+  const { geometry, name, supervised, reviews } = value as Record<string, unknown>;
   const patch: Patch = {};
   if (geometry !== undefined) patch.geometry = readPoint(geometry);
   if (name !== undefined) {
@@ -170,6 +179,13 @@ function readPatch(value: unknown): Patch {
   if (supervised !== undefined) {
     check(supervised === null || typeof supervised === 'boolean');
     patch.supervised = supervised;
+  }
+  if (reviews !== undefined) {
+    // Only addresses on the review sites, as the app stores them.
+    check(Array.isArray(reviews) && reviews.every((url) => typeof url === 'string'));
+    const urls = reviewUrls(reviews as string[]);
+    check(urls.length === (reviews as string[]).length);
+    patch.reviews = urls;
   }
   return patch;
 }

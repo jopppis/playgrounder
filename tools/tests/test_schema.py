@@ -124,3 +124,31 @@ def test_reviews_round_trip_sorted_by_url(tmp_path):
         "https://a/\tpientenhelsinki\t1\tno\tA",
         "https://b/\ttampereenleikkipaikat\t2\tyes\tB",
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "stored"),
+    [
+        (
+            " https://pientenhelsinki.fi/leikkipuisto-seppa#x ",
+            ("https://www.pientenhelsinki.fi/leikkipuisto-seppa/", "pientenhelsinki"),
+        ),
+        (
+            "https://www.tampereenleikkipaikat.fi/leikkipaikat/a/?b=1",
+            ("https://tampereenleikkipaikat.fi/leikkipaikat/a/?b=1", "tampereenleikkipaikat"),
+        ),
+        ("https://sandis.co/location/1/a", ("https://www.sandis.co/location/1/a", "sandis")),
+        (
+            "https://TURUNSEUDUNLEIKKIPAIKAT.fi",
+            ("https://turunseudunleikkipaikat.fi/", "turunseudunleikkipaikat"),
+        ),
+        ("http://www.sandis.co/location/1/a", None),
+        ("https://example.com/a/", None),
+        ("https://sandis.co.example.com/a", None),
+        ("https://www.sandis.co:8443/a", None),
+        ("javascript:alert(1)", None),
+        ("", None),
+    ],
+)
+def test_review_url(text, stored):
+    assert schema.review_url(text) == stored

@@ -179,8 +179,25 @@ def test_check_reviews_finds_each_problem():
         "review links are not sorted by url",
         "review https://tampereenleikkipaikat.fi/e/ is listed 2 times",
         "review https://tampereenleikkipaikat.fi/a/: no playground has id 9",
-        "review https://example.com/c/: not on tampereenleikkipaikat,"
+        "review https://example.com/c/: not an address on tampereenleikkipaikat,"
         " https://tampereenleikkipaikat.fi/",
         "review https://www.pientenhelsinki.fi/d/: unknown site 'other'",
         "review https://tampereenleikkipaikat.fi/e/: the title is empty",
+    ]
+
+
+def test_check_reviews_lets_only_a_person_unlink_a_review_or_leave_out_its_title():
+    tre = "https://tampereenleikkipaikat.fi/"
+    reviews = [
+        Review(f"{tre}a/", "tampereenleikkipaikat", None, "A", manual=True),
+        Review(f"{tre}b/", "tampereenleikkipaikat", 1, None, manual=True),
+        Review(f"{tre}c/", "tampereenleikkipaikat", None, "C"),
+        Review(f"{tre}d/", "tampereenleikkipaikat", 1, None),
+        Review(f"{tre}e", "tampereenleikkipaikat", 1, "E"),
+    ]
+
+    assert validate.check_reviews(reviews, [playground(1)]) == [
+        f"review {tre}c/: only a person unlinks a review",
+        f"review {tre}d/: no title",
+        f"review {tre}e: not an address on tampereenleikkipaikat, {tre}",
     ]

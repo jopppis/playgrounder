@@ -258,6 +258,15 @@ const fi = {
   'field.geometry': 'sijainti',
   'field.name': 'nimi',
   'field.supervised': 'ohjattu toiminta',
+  'field.reviews': 'linkit arvioihin',
+  // The edit form's links to reviews on other sites, below t('reviews').
+  reviewUrl: 'Arvion osoite',
+  reviewUrlHint:
+    'Arvion osoite Pienten Helsingissä, Sandiksessa, Tampereen leikkipaikoissa tai Turun seudun leikkipaikoissa.',
+  reviewUrlInvalid:
+    'Osoite ei ole arvio näillä sivustoilla: Pienten Helsinki, Sandis, Tampereen leikkipaikat tai Turun seudun leikkipaikat.',
+  addReview: 'Lisää linkki',
+  removeReview: (site: string) => `Poista linkki: ${site}`,
   discardEdit: (name: string) => `Hylkää muutos: ${name}`,
 
   myData: 'Omat tiedot',
@@ -511,6 +520,14 @@ const en: Strings = {
   'field.geometry': 'location',
   'field.name': 'name',
   'field.supervised': 'supervised activities',
+  'field.reviews': 'links to reviews',
+  reviewUrl: 'Review address',
+  reviewUrlHint:
+    'The review’s address on Pienten Helsinki, Sandis, Tampereen leikkipaikat or Turun seudun leikkipaikat.',
+  reviewUrlInvalid:
+    'That address isn’t on Pienten Helsinki, Sandis, Tampereen leikkipaikat or Turun seudun leikkipaikat.',
+  addReview: 'Add link',
+  removeReview: (site) => `Remove the link: ${site}`,
   discardEdit: (name) => `Discard change: ${name}`,
 
   myData: 'Your data',

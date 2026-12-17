@@ -69,6 +69,29 @@ describe('updateEdit', () => {
     });
   });
 
+  it('holds every review link when they change, as stored and sorted', () => {
+    const seppa = playground(2, [24.93, 60.17], {
+      rev: 1,
+      reviews: [{ site: 'sandis', url: 'https://www.sandis.co/location/1/a' }],
+    });
+    expect(fieldsOf(seppa).reviews).toEqual(['https://www.sandis.co/location/1/a']);
+    const wanted = {
+      ...fieldsOf(seppa),
+      reviews: ['https://www.sandis.co/location/1/a', 'https://pientenhelsinki.fi/seppa'],
+    };
+    expect(updateEdit(seppa, wanted, T1)?.patch).toEqual({
+      reviews: ['https://www.pientenhelsinki.fi/seppa/', 'https://www.sandis.co/location/1/a'],
+    });
+    expect(updateEdit(seppa, { ...fieldsOf(seppa), reviews: undefined }, T1)?.patch).toEqual({
+      reviews: [],
+    });
+    const shown = applyEdits(data(seppa), byId(updateEdit(seppa, wanted, T1) as Edit));
+    expect(shown[0]?.properties.reviews).toEqual([
+      { site: 'pientenhelsinki', url: 'https://www.pientenhelsinki.fi/seppa/' },
+      { site: 'sandis', url: 'https://www.sandis.co/location/1/a' },
+    ]);
+  });
+
   it('rounds a move to 6 decimals', () => {
     const wanted = {
       ...fieldsOf(tahti),
@@ -202,7 +225,7 @@ describe('pendingEdits and makeChanges', () => {
     expect(makeChanges([add, move, settled, remove], published, T3)).toEqual({
       type: 'FeatureCollection',
       format: 'playgrounder-changes',
-      version: 1,
+      version: 2,
       exportedAt: T3,
       features: [
         feature(remove, [24.9, 60.1]),
@@ -292,7 +315,7 @@ describe('the cases shared with pg apply-changes', () => {
     it('gives the expected playgrounds', () => {
       const shown = applyEdits(data(...published), edits)
         .sort((a, b) => a.id - b.id)
-        .map(({ id, geometry, properties: { name, source, supervised } }) => ({
+        .map(({ id, geometry, properties: { name, source, supervised, reviews } }) => ({
           type: 'Feature',
           id,
           geometry,
@@ -300,6 +323,7 @@ describe('the cases shared with pg apply-changes', () => {
             ...(name !== undefined && { name }),
             source,
             ...(supervised !== undefined && { supervised }),
+            ...(reviews !== undefined && { reviews }),
           },
         }));
       expect(shown).toEqual(expected.features);

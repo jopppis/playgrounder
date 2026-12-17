@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -352,6 +352,8 @@ class Outcome:
     removed: list[tuple[Review, str]] = field(default_factory=list)  # with why
     unmatched: list[Unmatched] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)  # --add urls no site lists
+    # Links people added or unlinked that the sites' lists don't have, kept
+    unlisted: list[Review] = field(default_factory=list)
     invalid: list[str] = field(default_factory=list)  # --add ids of no playground
 
 
@@ -388,6 +390,10 @@ def sync(
         candidates: list[Entry] = []
         for e in found:
             kept = old.get(e.url)
+            if kept and kept.manual and kept.playground_id is None and e.url not in add:
+                # A person unlinked it.
+                links[e.url] = replace(kept, title=e.title)
+                continue
             paired = add.get(e.url, kept.playground_id if kept and kept.manual else None)
             if paired is not None and _exists(by_id.get(paired)):
                 links[e.url] = Review(e.url, site, paired, e.title, manual=True)
@@ -414,6 +420,14 @@ def sync(
     for review in reviews:
         if review.site not in entries:
             links[review.url] = review
+        elif review.url not in links and review.manual and review.url not in listed:
+            # A person added it or unlinked it, and the site's lists don't have it: perhaps it's
+            # a page they don't list. It stays, unless its playground is gone.
+            if review.playground_id is None or _exists(by_id.get(review.playground_id)):
+                links[review.url] = review
+                outcome.unlisted.append(review)
+            else:
+                outcome.removed.append((review, "the playground is gone"))
         elif review.url not in links:
             why = (
                 "no longer on the site"
@@ -523,7 +537,8 @@ def problems(outcome: Outcome, rows: list[Playground], allow_removals: bool) -> 
 
 def summary(outcome: Outcome) -> list[str]:
     o = outcome
-    linked = Counter(r.site for r in o.reviews)
+    linked = Counter(r.site for r in o.reviews if r.playground_id is not None)
+    unlinked = sum(r.playground_id is None for r in o.reviews)
     skipped = Counter[str]()
     for (site, _), n in o.skipped.items():
         skipped[site] += n
@@ -537,6 +552,8 @@ def summary(outcome: Outcome) -> list[str]:
         f"New links: {len(o.added):,}",
         f"Links to another playground: {len(o.moved):,}",
         f"Links removed: {len(o.removed):,}",
+        f"Reviews unlinked by hand: {unlinked:,}",
+        f"Kept by hand, though no site lists them: {len(o.unlisted):,}",
     ]
 
 
@@ -560,9 +577,11 @@ def report(outcome: Outcome, rows: list[Playground], fetched: str, problem: list
     section = osm.section
 
     def name(review: Review) -> str:
-        return f"[{review.title}]({review.url})"
+        return f"[{review.title or review.url}]({review.url})"
 
     def target(review: Review) -> str:
+        if review.playground_id is None:
+            return "unlinked by hand"
         return _playground(by_id.get(review.playground_id))
 
     lines = ["# Review links sync", "", f"The sites as read at {fetched}."]
@@ -590,6 +609,12 @@ def report(outcome: Outcome, rows: list[Playground], fetched: str, problem: list
         [f"- {name(new)}: {target(old)} → {target(new)}" for old, new in o.moved],
     )
     lines += section("Links removed", [f"- {name(r)} → {target(r)}: {why}" for r, why in o.removed])
+    lines += section(
+        "Kept by hand",
+        [f"- {name(r)} → {target(r)}" for r in o.unlisted],
+        "People added or unlinked these, in the app or with --add, and no site's list has them."
+        " Check that the pages are still there.",
+    )
     lines += section(
         "Not playgrounds",
         [f"- {site}: {kind}, {n:,}" for (site, kind), n in sorted(o.skipped.items())],

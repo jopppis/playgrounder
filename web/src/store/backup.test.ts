@@ -306,9 +306,21 @@ describe('edits in a backup', () => {
     ],
     ['a place that is not a point', { ...move, patch: { geometry: { type: 'Polygon' } } }],
     ['a name that is not text', { ...move, patch: { name: 5 } }],
+    ['a review off the review sites', { ...move, patch: { reviews: ['https://example.com/a/'] } }],
+    ['reviews that are not a list', { ...move, patch: { reviews: 'https://www.sandis.co/a' } }],
     ['no time', { ...move, updatedAt: undefined }],
   ])('reject a file with %s', (_, edit) => {
     expect(readBackup(file([], { edits: [edit] }))).toBe('invalid');
+  });
+
+  it('keep the links to reviews', () => {
+    const relink: Edit = {
+      ...move,
+      patch: { reviews: ['https://www.sandis.co/location/1/a'] },
+    };
+    const unlink: Edit = { ...remove, op: 'update', patch: { reviews: [] } };
+    const read = readBackup(JSON.stringify(makeBackup([], [relink, unlink], T3)));
+    expect(read).toMatchObject({ edits: [unlink, relink] });
   });
 
   it('must be in the file', () => {

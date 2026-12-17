@@ -432,3 +432,27 @@ def test_fetch_sandis_refuses_a_changed_page(monkeypatch):
 
     with pytest.raises(reviews.SyncError, match="has it changed"):
         reviews.fetch_sandis()
+
+
+def test_a_review_a_person_unlinked_stays_unlinked():
+    rows = [playground(1, lon=23.8, lat=61.5)]
+    unlinked = Review(url("a"), TRE, None, "Old title", manual=True)
+
+    outcome = sync(rows, entry("a"), links=[unlinked])
+
+    assert outcome.reviews == [Review(url("a"), TRE, None, "Puisto a", manual=True)]
+    assert outcome.added == outcome.removed == []
+    # --add links it again.
+    assert linked(sync(rows, entry("a"), links=[unlinked], add={url("a"): 1})) == {url("a"): 1}
+
+
+def test_a_link_a_person_added_stays_while_its_playground_does():
+    rows = [playground(1, lon=23.8, lat=61.5), playground(2, status="deleted")]
+    added = Review(url("by-hand"), TRE, 1, None, manual=True)
+    gone = Review(url("gone"), TRE, 2, None, manual=True)
+
+    outcome = sync(rows, entry("a", lat=61.6), links=[added, gone])
+
+    assert linked(outcome) == {url("by-hand"): 1}
+    assert outcome.unlisted == [added]
+    assert outcome.removed == [(gone, "the playground is gone")]

@@ -73,7 +73,7 @@ test('a moved and an added playground are in the exported changes', async ({ pag
   expect(file).toMatchObject({
     type: 'FeatureCollection',
     format: 'playgrounder-changes',
-    version: 1,
+    version: 2,
     features: [
       {
         type: 'Feature',

@@ -141,6 +141,7 @@ git diff data/
 ```
 
 - The dry run lists each change field by field. Check them before applying: a new name against the issue, a move or an added playground on the aerial view, and a deletion with whatever the issue says. Anyone can send a file.
+- **Review links:** the dry run lists each link added (`+`) or removed (`-`). Open an added one and check that it reviews that playground. A removed one stays unlinked: the review sync won't link it again.
 - **Not applied:** an update or a delete whose playground changed after the user's edit is a conflict. Nothing is written for it, and the command exits with status 1. If the change still makes sense, set its `baseRev` in the file to the playground's current `rev` and run the command again. Running a file twice refuses everything the first run applied, because the revs went up.
 - **Invalid result:** if the result wouldn't pass `pg validate`, for example a playground within 5 m of another, nothing is written. Remove the features that cause it from the file and run it again.
 - To leave a change out, delete its feature from the file.

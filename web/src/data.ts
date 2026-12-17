@@ -16,11 +16,49 @@ export interface PlaygroundProperties {
   reviews?: ReviewLink[];
 }
 
-/** A review of a playground on another site, which pg reviews-sync linked. */
+/** A review of a playground on another site, which pg reviews-sync or a person linked. */
 export interface ReviewLink {
   /** The site, such as tampereenleikkipaikat. src/i18n.ts names each one it knows. */
   site: string;
   url: string;
+}
+
+/**
+ * The sites with reviews of playgrounds, and their hosts: REVIEW_SITES in
+ * tools/src/pgtools/schema.py.
+ */
+export const REVIEW_SITES: Readonly<Record<string, string>> = {
+  pientenhelsinki: 'www.pientenhelsinki.fi',
+  sandis: 'www.sandis.co',
+  tampereenleikkipaikat: 'tampereenleikkipaikat.fi',
+  turunseudunleikkipaikat: 'turunseudunleikkipaikat.fi',
+};
+
+/** The sites whose addresses end in a slash. Sandis's don't. */
+const SLASHED = new Set(['pientenhelsinki', 'tampereenleikkipaikat', 'turunseudunleikkipaikat']);
+
+/**
+ * A review's link as stored, or undefined when the text isn't an address on a review site, as
+ * review_url in tools/src/pgtools/schema.py has it: https only, the host with or without www,
+ * no fragment, and on the sites whose addresses end in one, a slash.
+ */
+export function reviewLink(text: string): ReviewLink | undefined {
+  let url: URL;
+  try {
+    url = new URL(text.trim());
+  } catch {
+    return undefined;
+  }
+  const host = url.hostname.replace(/^www\./, '');
+  const site = Object.keys(REVIEW_SITES).find(
+    (key) => REVIEW_SITES[key]?.replace(/^www\./, '') === host,
+  );
+  if (url.protocol !== 'https:' || !site || url.port || url.username || url.password) {
+    return undefined;
+  }
+  let path = url.pathname || '/';
+  if (SLASHED.has(site) && !path.endsWith('/')) path += '/';
+  return { site, url: `https://${REVIEW_SITES[site]}${path}${url.search}` };
 }
 
 export interface Point {

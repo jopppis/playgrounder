@@ -15,6 +15,7 @@ import argparse
 import gzip
 import hashlib
 import json
+from collections.abc import Sequence
 from datetime import UTC
 from pathlib import Path
 from typing import Any
@@ -48,7 +49,7 @@ def assign_municipalities(
 
 
 def feature(
-    row: Playground, municipality: Municipality, reviews: list[Review] = ()
+    row: Playground, municipality: Municipality, reviews: Sequence[Review] = ()
 ) -> dict[str, Any]:
     properties: dict[str, Any] = {}
     if row.name is not None:
@@ -85,13 +86,14 @@ def municipality_index(municipalities: list[Municipality]) -> dict[str, Any]:
 
 
 def playground_file(
-    rows: list[Playground], municipalities: list[Municipality], reviews: list[Review] = ()
+    rows: list[Playground], municipalities: list[Municipality], reviews: Sequence[Review] = ()
 ) -> bytes:
     active = [r for r in rows if r.active]
     where = assign_municipalities(active, municipalities)
     links: dict[int, list[Review]] = {}
     for review in reviews:
-        links.setdefault(review.playground_id, []).append(review)
+        if review.playground_id is not None:
+            links.setdefault(review.playground_id, []).append(review)
     collection = {
         "type": "FeatureCollection",
         # A foreign member, which GeoJSON allows: municipality code to names and bounds.

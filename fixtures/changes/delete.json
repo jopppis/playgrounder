@@ -31,7 +31,7 @@
   "changes": {
     "type": "FeatureCollection",
     "format": "playgrounder-changes",
-    "version": 1,
+    "version": 2,
     "exportedAt": "2026-12-09T10:00:00.000Z",
     "features": [
       {

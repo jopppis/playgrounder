@@ -1,4 +1,5 @@
-"""`pg apply-changes FILE`: merge a changes file from the app into data/playgrounds.parquet.
+"""`pg apply-changes FILE`: merge a changes file from the app into data/playgrounds.parquet,
+and its changes to review links into data/reviews.parquet.
 
 Users export their edits from the app as a changes file and attach it to a GitHub issue.
 docs/data.md describes the file. This applies each change to the master data:
@@ -12,6 +13,10 @@ docs/data.md describes the file. This applies each change to the master data:
   into manual_fields, so OSM sync leaves them alone.
 - A name is tidied as every stored name is (schema.tidy_name), so it can't hold escape codes
   that would change the lines the dry run prints.
+- `reviews` lists every review the playground should link to, on the review sites only. A
+  review it adds is paired with the playground by hand, and moves from another playground if it
+  was on one. A review it leaves out is unlinked by hand, so pg reviews-sync doesn't link it
+  again.
 
 Nothing is written unless the result passes `pg validate`. --dry-run only prints the changes.
 The command exits with status 1 when it refused any change.
@@ -26,10 +31,11 @@ from pathlib import Path
 from typing import Any
 
 from pgtools import schema, validate
-from pgtools.schema import Playground
+from pgtools.schema import Playground, Review
 
 FORMAT = "playgrounder-changes"
-VERSION = 1
+# Version 2 added reviews to the patch.
+VERSION = 2
 OPS = ("add", "update", "delete")
 
 
@@ -51,6 +57,8 @@ class Change:
 class Outcome:
     # All rows after the changes, sorted by id.
     rows: list[Playground] = field(default_factory=list)
+    # All review links after the changes, sorted by url.
+    reviews: list[Review] = field(default_factory=list)
     # One text per applied change: a heading line, then a line per field.
     applied: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
@@ -135,7 +143,16 @@ def _patch_value(key: str, value: Any, point: tuple[float, float], where: str) -
         return schema.tidy_name(value)
     if key == "supervised" and (value is None or isinstance(value, bool)):
         return value
-    if key not in schema.MANUAL_FIELDS:
+    if key == "reviews" and isinstance(value, list) and all(isinstance(v, str) for v in value):
+        links = {}
+        for text in value:
+            link = schema.review_url(text)
+            if link is None:
+                sites = ", ".join(schema.REVIEW_SITES.values())
+                raise ChangesError(f"{where}: {text!r} is not a page on {sites}")
+            links[link[0]] = link
+        return sorted(links.values())
+    if key not in (*schema.MANUAL_FIELDS, "reviews"):
         raise ChangesError(f"{where}: unknown field {key!r} in the patch")
     raise ChangesError(f"{where}: {key} can't be {value!r}")
 
@@ -157,9 +174,13 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def apply(rows: list[Playground], changes: list[Change], now: datetime) -> Outcome:
-    """The rows with the changes applied, and what was applied and refused. Rows are copied."""
+def apply(
+    rows: list[Playground], changes: list[Change], now: datetime, reviews: list[Review] = ()
+) -> Outcome:
+    """The rows and review links with the changes applied, and what was applied and refused.
+    Rows and links are copied."""
     by_id = {r.id: r for r in rows}
+    links = {r.url: r for r in reviews}
     next_id = max((r.id for r in rows if r.id < schema.BROWSER_ID_START), default=0) + 1
     outcome = Outcome()
     for change in changes:
@@ -173,7 +194,9 @@ def apply(rows: list[Playground], changes: list[Change], now: datetime) -> Outco
                 )
                 continue
             new = _added(id_, change.patch, now)
-            outcome.applied.append(_describe(change.op, None, new))
+            outcome.applied.append(
+                _describe(change.op, None, new) + _relink(links, id_, change.patch)
+            )
         else:
             # read_changes gives every update and delete an id.
             old = by_id.get(change.id) if change.id is not None else None
@@ -182,11 +205,37 @@ def apply(rows: list[Playground], changes: list[Change], now: datetime) -> Outco
                 outcome.refused.append(f"{change.op} {change.id}: {problem}")
                 continue
             new = _changed(old, change, now)
-            outcome.applied.append(_describe(change.op, old, new))
+            outcome.applied.append(
+                _describe(change.op, old, new) + _relink(links, new.id, change.patch)
+            )
         by_id[new.id] = new
         outcome.counts[change.op] += 1
     outcome.rows = sorted(by_id.values(), key=lambda r: r.id)
+    outcome.reviews = sorted(links.values(), key=lambda r: r.url)
     return outcome
+
+
+def _relink(links: dict[str, Review], id_: int, patch: dict[str, Any]) -> str:
+    """Makes the playground's review links the ones the patch lists, and describes the change
+    as lines for the dry run, or "" when the patch has no reviews."""
+    if "reviews" not in patch:
+        return ""
+    wanted = dict(patch["reviews"])
+    lines = []
+    for url, site in sorted(wanted.items()):
+        old = links.get(url)
+        if old is not None and old.playground_id == id_:
+            # Paired by hand from now on, so that pg reviews-sync keeps it.
+            links[url] = replace(old, manual=True)
+            continue
+        moved = f" (from playground {old.playground_id})" if old and old.playground_id else ""
+        links[url] = Review(url, site, id_, old.title if old else None, manual=True)
+        lines.append(f"    reviews: + {url}{moved}")
+    for url, old in sorted(links.items()):
+        if old.playground_id == id_ and url not in wanted:
+            links[url] = replace(old, playground_id=None, manual=True)
+            lines.append(f"    reviews: - {url}")
+    return "".join(f"\n{line}" for line in lines)
 
 
 def _conflict(change: Change, old: Playground | None) -> str:
@@ -213,7 +262,7 @@ def _added(id_: int, patch: dict[str, Any], now: datetime) -> Playground:
         source_ref=None,
         updated_at=now,
         supervised=patch.get("supervised"),
-        manual_fields=sorted(patch),
+        manual_fields=sorted(set(patch) & set(schema.MANUAL_FIELDS)),
     )
 
 
@@ -227,7 +276,7 @@ def _changed(old: Playground, change: Change, now: datetime) -> Playground:
     return replace(
         old,
         **fields,
-        manual_fields=sorted(set(old.manual_fields) | set(patch)),
+        manual_fields=sorted(set(old.manual_fields) | (set(patch) & set(schema.MANUAL_FIELDS))),
         rev=old.rev + 1,
         updated_at=now,
     )
@@ -267,11 +316,12 @@ def run(args: argparse.Namespace) -> int:
         changes = read_changes(Path(args.file).read_text(encoding="utf-8"))
         municipalities = schema.read_municipalities(data / schema.MUNICIPALITIES)
         rows = schema.read_playgrounds(data / schema.PLAYGROUNDS)
+        reviews = schema.read_reviews(data / schema.REVIEWS)
     except (ChangesError, schema.DataError, OSError, UnicodeDecodeError) as error:
         print(f"pg apply-changes: {error}")
         return 1
 
-    outcome = apply(rows, changes, datetime.now(UTC))
+    outcome = apply(rows, changes, datetime.now(UTC), reviews)
     for text in outcome.applied:
         print(text)
     if outcome.refused:
@@ -285,6 +335,7 @@ def run(args: argparse.Namespace) -> int:
     )
 
     problems = validate.check_playgrounds(outcome.rows, municipalities)
+    problems += validate.check_reviews(outcome.reviews, outcome.rows)
     if problems:
         print("\nThe result would not pass pg validate, so nothing was written:")
         for problem in problems:
@@ -296,6 +347,9 @@ def run(args: argparse.Namespace) -> int:
     elif outcome.applied:
         schema.write_playgrounds(outcome.rows, data / schema.PLAYGROUNDS)
         print(f"Wrote {data / schema.PLAYGROUNDS}.")
+        if outcome.reviews != reviews:
+            schema.write_reviews(outcome.reviews, data / schema.REVIEWS)
+            print(f"Wrote {data / schema.REVIEWS}.")
     return 1 if outcome.refused else 0
 
 

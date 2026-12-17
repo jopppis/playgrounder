@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -42,14 +43,34 @@ MUNICIPAL_DATASETS = {
 MUNICIPAL_REF = re.compile(rf"({'|'.join(MUNICIPAL_DATASETS)}):\S.*")
 
 # Sites with reviews of playgrounds, and their hosts. pg reviews-sync links their reviews to
-# the playgrounds they are about. Only the links are kept: the reviews and ratings are the
-# sites' own.
+# the playgrounds they are about, and people add and remove links in the app. Only the links
+# are kept: the reviews and ratings are the sites' own. REVIEW_SITES in web/src/data.ts is the
+# same list.
 REVIEW_SITES = {
     "pientenhelsinki": "www.pientenhelsinki.fi",
     "sandis": "www.sandis.co",
     "tampereenleikkipaikat": "tampereenleikkipaikat.fi",
     "turunseudunleikkipaikat": "turunseudunleikkipaikat.fi",
 }
+# The sites whose addresses end in a slash. Sandis's don't.
+REVIEW_SLASHED = frozenset({"pientenhelsinki", "tampereenleikkipaikat", "turunseudunleikkipaikat"})
+
+
+def review_url(text: str) -> tuple[str, str] | None:
+    """A review's address as stored, and its site, or None when it isn't on a review site.
+    Only https, and the host with or without www. The fragment goes, and on the sites whose
+    addresses end in a slash, one is added. normalReviewUrl in web/src/data.ts does the same."""
+    parts = urlsplit(text.strip())
+    host = (parts.hostname or "").removeprefix("www.")
+    site = next((s for s, h in REVIEW_SITES.items() if h.removeprefix("www.") == host), None)
+    if parts.scheme != "https" or site is None or parts.port or parts.username:
+        return None
+    path = parts.path or "/"
+    if site in REVIEW_SLASHED and not path.endswith("/"):
+        path += "/"
+    query = f"?{parts.query}" if parts.query else ""
+    return f"https://{REVIEW_SITES[site]}{path}{query}", site
+
 
 # Stored coordinates are rounded to 7 decimals, about 1 cm.
 COORDINATE_DECIMALS = 7
@@ -121,9 +142,11 @@ class Review:
 
     url: str
     site: str
-    playground_id: int
-    title: str  # the review's title on the site
-    manual: bool = False  # a person paired it; pg reviews-sync keeps the pair
+    # None: a person unlinked the review, and pg reviews-sync leaves it so.
+    playground_id: int | None
+    # The review's title on the site, or None for one a person added that no sync has read.
+    title: str | None
+    manual: bool = False  # a person paired or unlinked it; pg reviews-sync keeps that
 
 
 def _geo_metadata(geometry_types: list[str]) -> bytes:
@@ -167,8 +190,8 @@ REVIEW_SCHEMA = pa.schema(
     [
         pa.field("url", pa.string(), nullable=False),
         pa.field("site", pa.string(), nullable=False),
-        pa.field("playground_id", pa.int64(), nullable=False),
-        pa.field("title", pa.string(), nullable=False),
+        pa.field("playground_id", pa.int64()),
+        pa.field("title", pa.string()),
         pa.field("manual", pa.bool_(), nullable=False),
     ]
 )

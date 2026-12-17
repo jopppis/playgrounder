@@ -108,9 +108,10 @@ def _far_from_municipalities(
 
 
 def check_reviews(reviews: list[Review], playgrounds: list[Playground]) -> list[str]:
-    """Review links: each URL once, on its site, and about a playground in the data. A link to
-    a playground that isn't active stays until pg reviews-sync runs, so that the other syncs
-    needn't touch the links, and pg build leaves it out."""
+    """Review links: each URL once, on its site as stored, and about a playground in the data.
+    A link to a playground that isn't active stays until pg reviews-sync runs, so that the other
+    syncs needn't touch the links, and pg build leaves it out. Only a person unlinks a review or
+    adds one without a title."""
     problems = []
     urls = [r.url for r in reviews]
     if urls != sorted(urls):
@@ -123,11 +124,15 @@ def check_reviews(reviews: list[Review], playgrounds: list[Playground]) -> list[
         host = schema.REVIEW_SITES.get(r.site)
         if host is None:
             problems.append(f"review {r.url}: unknown site {r.site!r}")
-        elif not r.url.startswith(f"https://{host}/"):
-            problems.append(f"review {r.url}: not on {r.site}, https://{host}/")
-        if r.playground_id not in ids:
+        elif schema.review_url(r.url) != (r.url, r.site):
+            problems.append(f"review {r.url}: not an address on {r.site}, https://{host}/")
+        if r.playground_id is None and not r.manual:
+            problems.append(f"review {r.url}: only a person unlinks a review")
+        elif r.playground_id is not None and r.playground_id not in ids:
             problems.append(f"review {r.url}: no playground has id {r.playground_id}")
-        if not r.title.strip():
+        if r.title is None and not r.manual:
+            problems.append(f"review {r.url}: no title")
+        elif r.title is not None and not r.title.strip():
             problems.append(f"review {r.url}: the title is empty")
     return problems
 
