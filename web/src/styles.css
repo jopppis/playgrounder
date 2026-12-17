@@ -431,6 +431,9 @@ summary,
 }
 
 .panel-search {
+  /* Above the panel below it, whose background would hide the bottom of the field's focus ring. */
+  position: relative;
+  z-index: 2;
   flex: none;
   padding: 0.75rem 0.75rem 0;
 }
