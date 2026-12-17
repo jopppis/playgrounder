@@ -46,6 +46,7 @@ MUNICIPAL_REF = re.compile(rf"({'|'.join(MUNICIPAL_DATASETS)}):\S.*")
 # sites' own.
 REVIEW_SITES = {
     "pientenhelsinki": "www.pientenhelsinki.fi",
+    "sandis": "www.sandis.co",
     "tampereenleikkipaikat": "tampereenleikkipaikat.fi",
     "turunseudunleikkipaikat": "turunseudunleikkipaikat.fi",
 }

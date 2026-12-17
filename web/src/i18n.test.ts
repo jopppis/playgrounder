@@ -58,6 +58,7 @@ describe('siteName', () => {
     expect(siteName('pientenhelsinki', 'https://www.pientenhelsinki.fi/a/')).toBe(
       'Pienten Helsinki',
     );
+    expect(siteName('sandis', 'https://www.sandis.co/location/1/a')).toBe('Sandis');
     expect(siteName('uusi', 'https://uusi.example.fi/a/')).toBe('uusi.example.fi');
     expect(siteName('uusi', 'not a url')).toBe('uusi');
     expect(siteName('toString', 'https://x.fi/')).toBe('x.fi');

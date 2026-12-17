@@ -139,7 +139,7 @@ Links to reviews of playgrounds on other sites, one row per review. Only the lin
 | column          | type    | notes |
 | --------------- | ------- | ----- |
 | `url`           | string  | The review's page. Unique. |
-| `site`          | string  | `pientenhelsinki`, `tampereenleikkipaikat` or `turunseudunleikkipaikat`. |
+| `site`          | string  | `pientenhelsinki`, `sandis`, `tampereenleikkipaikat` or `turunseudunleikkipaikat`. |
 | `playground_id` | int64   | The playground it reviews. |
 | `title`         | string  | The review's title on the site, for reports and diffs. |
 | `manual`        | bool    | A person paired the review with the playground. `pg reviews-sync` keeps such a pair. |
@@ -153,6 +153,7 @@ Links to reviews of playgrounds on other sites, one row per review. Only the lin
 | `tampereenleikkipaikat` | tampereenleikkipaikat.fi's front page, which lists every reviewed place with a point | Tampere and the municipalities around it. Only the places of type *Yleinen leikkipuisto* are linked, not schools or daycare centres. |
 | `turunseudunleikkipaikat` | The JSON-LD on turunseudunleikkipaikat.fi/leikkipaikat/, which lists every place with a point. Only reviewed places have a page. | Turku and the municipalities around it. Only playgrounds and traffic parks are linked. |
 | `pientenhelsinki` | The category *Leikkipuistot ja leikkipaikat* on pientenhelsinki.fi, a page at a time | Posts without a point, some of them about playgrounds in general. |
+| `sandis` | sandis.co's sitemap of places, the points from its map's Astro action `browse.getPois` (answered in the devalue format), and each candidate's page | All of Finland. Sandis lists places of every kind, and has no category for playgrounds, so only the places whose address has *leikki*, *puisto*, *kentta* or *park* are read, but not zoos, amusement parks or water parks. Only those with at least one family's review are linked: most say *Ei vielä arvioita*. The pages are read half a second apart, about 400 of them. |
 
 - **Pairs made by hand** stay while the review is on the site and the playground isn't a tombstone. `--add URL=ID` makes one.
 - **A review with a point** links the nearest active playground within 60 m, or, with none there, the one active playground within 200 m with the same name, ignoring case, spaces and punctuation.
@@ -192,7 +193,7 @@ The file's metadata records the boundaries' year and source.
 | Base map fonts | Noto Sans, from protomaps/basemaps-assets | SIL Open Font License 1.1 (`fonts/OFL.txt` in `/basemap/<commit>/`) |
 | Base map icons | protomaps/basemaps-assets, derived from tangrams/icons | MIT |
 
-The review links in `data/reviews.parquet` point to pages of Pienten Helsinki, Tampereen leikkipaikat and Turun seudun leikkipaikat. Their content is theirs, and none of it is copied: the app links to the pages, and the sources page names the sites.
+The review links in `data/reviews.parquet` point to pages of Pienten Helsinki, Sandis, Tampereen leikkipaikat and Turun seudun leikkipaikat. Their content is theirs, and none of it is copied: the app links to the pages, and the sources page names the sites.
 
 CC BY 4.0 requires credit, and none of the datasets asks for particular wording. The sidebar's about page credits all of these (`web/src/sidebar/about.tsx`). Oulu has no dataset page of its own for playgrounds. Its other datasets from the same WFS service, such as "Oulun kaupungin kalastusalueet", which 0.x's notes pointed to, are CC BY 4.0.
 

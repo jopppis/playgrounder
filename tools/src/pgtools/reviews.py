@@ -1,9 +1,10 @@
 """`pg reviews-sync`: link the playgrounds in data/ to reviews of them on other sites.
 
-Three sites review playgrounds: tampereenleikkipaikat.fi around Tampere,
-turunseudunleikkipaikat.fi around Turku, and pientenhelsinki.fi in Helsinki. Their reviews
-and ratings are their own, so only the links are kept: the app shows them on a playground's
-details. The command reads each site's list of reviews, then:
+Four sites review playgrounds: tampereenleikkipaikat.fi around Tampere,
+turunseudunleikkipaikat.fi around Turku, pientenhelsinki.fi in Helsinki, and sandis.co,
+where parents review places for families all over Finland. Their reviews and ratings are
+their own, so only the links are kept: the app shows them on a playground's details. The
+command reads each site's list of reviews, then:
 
 - keeps a link a person paired with --add, while the review is still on the site and the
   playground isn't a tombstone;
@@ -28,6 +29,7 @@ import argparse
 import html
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -71,8 +73,12 @@ class Entry:
     lat: float | None = None
 
 
-def _read(url: str) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def _read(url: str, body: bytes | None = None) -> str:
+    """A page, or with a body, the answer to a JSON POST."""
+    headers = {"User-Agent": USER_AGENT}
+    if body is not None:
+        headers |= {"Content-Type": "application/json", "Accept": "application/json"}
+    request = urllib.request.Request(url, data=body, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
             return response.read().decode("utf-8")
@@ -191,6 +197,86 @@ def fetch_helsinki() -> list[Entry]:
     raise SyncError(f"{HELSINKI}: more than {MAX_PAGES} pages")
 
 
+# Sandis, all over Finland. Its places are of every kind, and most have no review yet. The
+# sitemap lists every place, and the map's Astro action browse.getPois gives their points.
+# A place's page has its name, and says "Ei vielä arvioita" until a family reviews it. Only
+# pages whose address looks like a playground's are read, and only the reviewed places kept.
+SANDIS = "https://www.sandis.co"
+SANDIS_SITEMAP = SANDIS + "/sitemap/places.xml"
+SANDIS_POINTS = SANDIS + "/_actions/browse.getPois"
+SANDIS_PLACE = re.compile(r"<loc>\s*(https://www\.sandis\.co/location/(\d+)/([^<\s]+))\s*</loc>")
+# In the address: leikkipuisto, leikkipaikka, liikennepuisto, leikkikenttä, skatepark...
+SANDIS_PLAYGROUND = re.compile(r"leikki|puisto|kentta|park")
+# ...but not zoos, amusement parks or water parks, which can be next to a playground.
+SANDIS_NOT_PLAYGROUND = re.compile(r"elainpuisto|huvipuisto|vesipuisto")
+SANDIS_TITLE = re.compile(r'<h1 class="[^"]*\bpoi-header__title\b[^"]*"[^>]*>(.*?)</h1>', re.S)
+SANDIS_RATING = re.compile(r'<span class="poi-header__rating-text"([^>]*)>')
+FINLAND = {"minX": 19.0, "minY": 59.3, "maxX": 31.6, "maxY": 70.1}
+# Between two pages, so as not to burden the site.
+SANDIS_PAUSE_S = 0.5
+
+
+def devalue(values: list) -> object:
+    """A value in the devalue format, which Astro actions answer in: a flat list, whose first
+    item is the value, and in which each number in a list or object is the index of the item
+    it stands for. Only plain lists, objects and values are read."""
+    special = {-1: None, -2: None, -3: float("nan"), -4: float("inf"), -5: float("-inf")}
+
+    def item(i: int) -> object:
+        if i in special:
+            return special[i]
+        value = values[i]
+        if isinstance(value, list):
+            if value and isinstance(value[0], str):
+                raise SyncError(f"devalue: {value[0]} values aren't read")
+            return [item(j) for j in value]
+        if isinstance(value, dict):
+            return {key: item(j) for key, j in value.items()}
+        return value
+
+    return item(0)
+
+
+def sandis_points(answer: str) -> dict[str, tuple[float, float]]:
+    """The places' points, by ID, from browse.getPois."""
+    try:
+        pois = devalue(json.loads(answer))
+        return {
+            p["id"]: (float(p["location"]["lng"]), float(p["location"]["lat"]))
+            for p in pois
+            if p.get("type") == "location" and p.get("location")
+        }
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError) as error:
+        raise SyncError(f"{SANDIS_POINTS}: the answer isn't a list of places: {error}") from None
+
+
+def parse_sandis_place(page: str) -> tuple[str, bool] | None:
+    """A place's name, and whether a family has reviewed it, or None for another page."""
+    title, rating = SANDIS_TITLE.search(page), SANDIS_RATING.search(page)
+    if title is None or rating is None:
+        return None
+    return _text(title[1]), "data-empty" not in rating[1]
+
+
+def fetch_sandis() -> list[Entry]:
+    places = SANDIS_PLACE.findall(_read(SANDIS_SITEMAP))
+    query = json.dumps({"bounds": FINLAND, "filters": {}}).encode()
+    points = sandis_points(_read(SANDIS_POINTS, query))
+    entries = []
+    for url, id_, slug in places:
+        playground = SANDIS_PLAYGROUND.search(slug) and not SANDIS_NOT_PLAYGROUND.search(slug)
+        if not playground or id_ not in points:
+            continue
+        time.sleep(SANDIS_PAUSE_S)
+        place = parse_sandis_place(_read(url))
+        if place is None:
+            raise SyncError(f"{url}: no name or rating on the page; has it changed?")
+        title, reviewed = place
+        if reviewed:
+            entries.append(Entry("sandis", url, title, None, *points[id_]))
+    return entries
+
+
 @dataclass(frozen=True)
 class Site:
     name: str
@@ -203,6 +289,7 @@ class Site:
 
 SITES = (
     Site("pientenhelsinki", fetch_helsinki, cities=frozenset({"091", "049", "092", "235"})),
+    Site("sandis", fetch_sandis),
     Site("tampereenleikkipaikat", fetch_tampere, kinds=frozenset({"Yleinen leikkipuisto"})),
     Site(
         "turunseudunleikkipaikat",

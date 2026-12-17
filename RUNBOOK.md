@@ -267,7 +267,7 @@ The command then exits with status 1 and says why.
 
 ## Sync review links
 
-`pg reviews-sync` links the playgrounds to reviews of them on Pienten Helsinki, Tampereen leikkipaikat and Turun seudun leikkipaikat. Run it by hand every few months, or after a municipal or OSM sync that removed playgrounds. It reads five pages, in a few seconds. `docs/data.md`, "Review sync", has the rules it follows.
+`pg reviews-sync` links the playgrounds to reviews of them on Pienten Helsinki, Sandis, Tampereen leikkipaikat and Turun seudun leikkipaikat. Run it by hand every few months, or after a municipal or OSM sync that removed playgrounds. It takes about five minutes, most of it reading Sandis's places one at a time. `docs/data.md`, "Review sync", has the rules it follows.
 
 ### Steps
 
@@ -280,7 +280,7 @@ The command then exits with status 1 and says why.
    ```
 
 3. Read `build/reviews/report.md`.
-   - **Not linked:** each review it couldn't link, with the nearest playground and a link to the review's point on the map. To link one, find its playground on the map, note the `p=` number in the address, and add it with `--add URL=ID`. Pienten Helsinki's posts have no point, so they are paired by name, and a name in another word order needs `--add`. Its posts about playgrounds in general stay unlinked.
+   - **Not linked:** each review it couldn't link, with the nearest playground and a link to the review's point on the map. To link one, find its playground on the map, note the `p=` number in the address, and add it with `--add URL=ID`. Pienten Helsinki's posts have no point, so they are paired by name, and a name in another word order needs `--add`. Its posts about playgrounds in general stay unlinked. Sandis lists many activity parks, such as SuperPark or PuuhaPark, which aren't playgrounds and stay unlinked.
    - **Links to another playground** and **Links removed:** check the far ones on the map.
 
 4. Write the result. `--from` reuses what the dry run read. A pair made with `--add` stays in `data/reviews.parquet`, so it's needed only once.
@@ -302,7 +302,7 @@ The command then exits with status 1 and says why.
 
 The command then exits with status 1 and says why.
 
-- **A site lists no reviews, or can't be read:** the site has changed its pages. The parsers are `parse_tampere`, `parse_turku` and `parse_helsinki` in `tools/src/pgtools/reviews.py`.
+- **A site lists no reviews, or can't be read:** the site has changed its pages. The parsers are `parse_tampere`, `parse_turku`, `parse_helsinki` and `fetch_sandis` with its helpers in `tools/src/pgtools/reviews.py`. Sandis's points come from the Astro action its map calls, which can change without notice.
 - **Too many removals:** more than 20% of a site's links would go. Check "Links removed". If the changes are real, run again with `--allow-removals`.
 - **Invalid result:** an `--add` names a playground that doesn't exist or is a tombstone.
 

@@ -147,7 +147,8 @@ const fi = {
   'credit.turku': 'Turku ja Kaarina: Turun kaupunki',
   'credit.oulu': 'Oulu: Oulun kaupunki',
   'credit.reviews': 'Linkit arvioihin',
-  'credit.reviewSites': 'Pienten Helsinki, Tampereen leikkipaikat ja Turun seudun leikkipaikat',
+  'credit.reviewSites':
+    'Pienten Helsinki, Sandis, Tampereen leikkipaikat ja Turun seudun leikkipaikat',
   'credit.boundaries': 'Kuntarajat',
   'credit.statFi': 'Tilastokeskus',
   'credit.baseMap': 'Taustakartta',
@@ -404,7 +405,8 @@ const en: Strings = {
   'credit.turku': 'Turku and Kaarina: City of Turku',
   'credit.oulu': 'Oulu: City of Oulu',
   'credit.reviews': 'Links to reviews',
-  'credit.reviewSites': 'Pienten Helsinki, Tampereen leikkipaikat and Turun seudun leikkipaikat',
+  'credit.reviewSites':
+    'Pienten Helsinki, Sandis, Tampereen leikkipaikat and Turun seudun leikkipaikat',
   'credit.boundaries': 'Municipal boundaries',
   'credit.statFi': 'Statistics Finland',
   'credit.baseMap': 'Base map',
@@ -582,6 +584,7 @@ export function t<K extends keyof Strings>(key: K): Strings[K] {
  */
 const SITE_NAMES: Record<string, string> = {
   pientenhelsinki: 'Pienten Helsinki',
+  sandis: 'Sandis',
   tampereenleikkipaikat: 'Tampereen leikkipaikat',
   turunseudunleikkipaikat: 'Turun seudun leikkipaikat',
 };

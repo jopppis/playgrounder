@@ -329,3 +329,106 @@ def test_pair_reads_url_and_id():
     assert reviews._pair("https://x.fi/a=b/=12") == ("https://x.fi/a=b/", 12)
     with pytest.raises(argparse.ArgumentTypeError):
         reviews._pair("https://x.fi/a/")
+
+
+# Sandis
+
+
+def test_devalue_reads_lists_objects_and_values():
+    # -1 stands for undefined.
+    flat = [[1, -1], {"id": 2, "location": 3}, "1825", {"lat": 4, "lng": 5}, 60.2, 25.0]
+
+    assert reviews.devalue(flat) == [
+        {"id": "1825", "location": {"lat": 60.2, "lng": 25.0}},
+        None,
+    ]
+    with pytest.raises(reviews.SyncError):
+        reviews.devalue([["Date", "2026-12-17"]])
+
+
+def test_sandis_points_reads_the_places():
+    answer = (
+        '[[1,5],{"location":2,"id":3,"type":4},{"lat":6,"lng":7},"1825","location",'
+        '{"location":2,"id":8,"type":9},60.2,25.0,"9","event"]'
+    )
+
+    assert reviews.sandis_points(answer) == {"1825": (25.0, 60.2)}
+    with pytest.raises(reviews.SyncError, match="isn't a list of places"):
+        reviews.sandis_points('{"error": "x"}')
+
+
+REVIEWED = """
+<h1 class="t-display poi-header__title" data-astro-cid-x>Kivisillan taideleikkipuisto</h1>
+<div class="poi-header__rating"><span class="poi-header__rating-text" data-astro-cid-x>
+ 4,5 · 2 perheen arviota </span></div>
+"""
+UNREVIEWED = """
+<h1 class="t-display poi-header__title" data-astro-cid-x>Leikkipaikka Heinäpellonpuisto</h1>
+<span class="poi-header__rating-text" data-empty data-astro-cid-x>Ei vielä arvioita</span>
+"""
+
+
+def test_parse_sandis_place_reads_the_name_and_whether_it_has_reviews():
+    assert reviews.parse_sandis_place(REVIEWED) == ("Kivisillan taideleikkipuisto", True)
+    assert reviews.parse_sandis_place(UNREVIEWED) == ("Leikkipaikka Heinäpellonpuisto", False)
+    assert reviews.parse_sandis_place("<h1>Other</h1>") is None
+
+
+def test_fetch_sandis_reads_the_playgrounds_and_keeps_the_reviewed_ones(monkeypatch):
+    base = "https://www.sandis.co/location/"
+    sitemap = "".join(
+        f"<url><loc>{base}{place}</loc></url>"
+        for place in [
+            "1/kivisilta-leikkipuisto",
+            "2/heinapellon-leikkipaikka",
+            "3/kahvila",
+            "4/kuopion-elainpuisto",
+            "5/no-point-leikkipuisto",
+        ]
+    )
+    points = (
+        '[[1,4,6,8],{"id":2,"location":3,"type":10},"1",{"lat":11,"lng":12},'
+        '{"id":5,"location":3,"type":10},"2",{"id":7,"location":3,"type":10},"3",'
+        '{"id":9,"location":3,"type":10},"4","location",60.2,25.0]'
+    )
+    pages = {
+        reviews.SANDIS_SITEMAP: sitemap,
+        reviews.SANDIS_POINTS: points,
+        f"{base}1/kivisilta-leikkipuisto": REVIEWED,
+        f"{base}2/heinapellon-leikkipaikka": UNREVIEWED,
+    }
+    asked = []
+
+    def read(url, body=None):
+        asked.append(url)
+        return pages[url]
+
+    monkeypatch.setattr(reviews, "_read", read)
+    monkeypatch.setattr(reviews.time, "sleep", lambda s: None)
+
+    assert reviews.fetch_sandis() == [
+        Entry(
+            "sandis",
+            f"{base}1/kivisilta-leikkipuisto",
+            "Kivisillan taideleikkipuisto",
+            None,
+            25.0,
+            60.2,
+        )
+    ]
+    # Not the café, the zoo, or the place without a point.
+    assert len(asked) == 4
+
+
+def test_fetch_sandis_refuses_a_changed_page(monkeypatch):
+    pages = {
+        reviews.SANDIS_SITEMAP: "<loc>https://www.sandis.co/location/1/leikkipuisto</loc>",
+        reviews.SANDIS_POINTS: '[[1],{"id":2,"location":3,"type":4},"1",{"lat":5,"lng":6},'
+        '"location",60.2,25.0]',
+        "https://www.sandis.co/location/1/leikkipuisto": "<html></html>",
+    }
+    monkeypatch.setattr(reviews, "_read", lambda url, body=None: pages[url])
+    monkeypatch.setattr(reviews.time, "sleep", lambda s: None)
+
+    with pytest.raises(reviews.SyncError, match="has it changed"):
+        reviews.fetch_sandis()
