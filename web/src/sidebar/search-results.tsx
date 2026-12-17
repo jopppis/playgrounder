@@ -1,10 +1,9 @@
 import { computed, signal } from '@preact/signals';
-import { useMemo } from 'preact/hooks';
 import type { Playground, PlaygroundData } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { Star } from '../icons';
-import { filters, goTo, type MapTarget, mapCentre, playgrounds, visits } from '../state';
+import { counted, filters, goTo, type MapTarget, mapCentre, playgrounds, visits } from '../state';
 import { isVisited } from '../store/visits';
 import { setFilters } from './filter-section';
 import { withSearchedMunicipality } from './filters';
@@ -19,6 +18,19 @@ export const query = signal('');
 const index = computed(() => {
   const data = playgrounds.value;
   return data && buildIndex(data);
+});
+
+/**
+ * How many playgrounds each municipality has, by code, as the counts count them: without the
+ * unnamed ones that the filters leave out by default. The search still finds those.
+ */
+const municipalityCounts = computed(() => {
+  const counts = new Map<string, number>();
+  for (const p of counted.value) {
+    const code = p.properties.municipality;
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return counts;
 });
 
 /** Nearest to the map's centre first, as it was when the query changed. */
@@ -51,14 +63,7 @@ export function firstResult(): MapTarget | undefined {
 
 export function SearchResults({ data }: { data: PlaygroundData }) {
   const found = results.value;
-  const counts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const p of data.features) {
-      const code = p.properties.municipality;
-      counts.set(code, (counts.get(code) ?? 0) + 1);
-    }
-    return counts;
-  }, [data]);
+  const counts = municipalityCounts.value;
   if (!found) return null;
 
   const more = found.total > found.playgrounds.length;

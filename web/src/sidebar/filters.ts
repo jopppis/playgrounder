@@ -15,8 +15,12 @@ export interface Filters {
   /** Only those in this municipality, by code. */
   municipality?: string;
   source?: Source;
-  /** Leaves out playgrounds without a name. */
-  hideUnnamed?: true;
+  /**
+   * Which playgrounds without a name show: all of them, or none. Left out, the unnamed
+   * OpenStreetMap playgrounds in municipalities with open data don't show, unless the user
+   * visited them. There the municipality's data lists its playgrounds.
+   */
+  unnamed?: 'all' | 'none';
 }
 
 export const SOURCES: readonly Source[] = ['municipality', 'osm', 'manual'];
@@ -27,9 +31,30 @@ export function matchesPlace(playground: Playground, filters: Filters): boolean 
   return (
     (!filters.supervised || p.supervised === true) &&
     (filters.municipality === undefined || p.municipality === filters.municipality) &&
-    (filters.source === undefined || p.source === filters.source) &&
-    (!filters.hideUnnamed || p.name !== undefined)
+    (filters.source === undefined || p.source === filters.source)
   );
+}
+
+/** The municipalities with open data: those where some playground comes from the municipality. */
+export function openDataMunicipalities(playgrounds: readonly Playground[]): Set<string> {
+  const codes = new Set<string>();
+  for (const p of playgrounds) {
+    if (p.properties.source === 'municipality') codes.add(p.properties.municipality);
+  }
+  return codes;
+}
+
+/** Whether a playground passes the filter on unnamed playgrounds. */
+export function matchesUnnamed(
+  playground: Playground,
+  visit: Visit | undefined,
+  filters: Filters,
+  openData: ReadonlySet<string>,
+): boolean {
+  const p = playground.properties;
+  if (p.name !== undefined || filters.unnamed === 'all') return true;
+  if (filters.unnamed === 'none') return false;
+  return p.source !== 'osm' || !openData.has(p.municipality) || isVisited(visit);
 }
 
 /** Whether the user's visit to a playground passes the filters on visits and ratings. */
@@ -47,10 +72,23 @@ export function filterPlaygrounds(
   filters: Filters,
   visits: ReadonlyMap<number, Visit>,
 ): readonly Playground[] {
-  if (!isFiltered(filters)) return playgrounds;
-  return playgrounds.filter(
-    (p) => matchesPlace(p, filters) && matchesOwn(visits.get(p.id), filters),
-  );
+  const openData = openDataMunicipalities(playgrounds);
+  return playgrounds.filter((p) => {
+    const visit = visits.get(p.id);
+    return (
+      matchesPlace(p, filters) &&
+      matchesOwn(visit, filters) &&
+      matchesUnnamed(p, visit, filters, openData)
+    );
+  });
+}
+
+/**
+ * The filters that set which playgrounds there are to filter: the choice to show all unnamed
+ * playgrounds. Without it, the unnamed ones that the default leaves out don't count.
+ */
+export function baseFilters(filters: Filters): Filters {
+  return filters.unnamed === 'all' ? { unnamed: 'all' } : {};
 }
 
 /**
@@ -80,8 +118,17 @@ export function withSearchedMunicipality(filters: Filters, municipality: string)
   return current === undefined || current === municipality ? filters : { ...filters, municipality };
 }
 
+/**
+ * How many filters are on: those that leave out some of the playgrounds that the counts count.
+ * Showing every unnamed playground isn't one, since it only adds some.
+ */
+export function filterCount(filters: Filters): number {
+  return Object.keys(filters).filter((key) => key !== 'unnamed' || filters.unnamed === 'none')
+    .length;
+}
+
 export function isFiltered(filters: Filters): boolean {
-  return Object.keys(filters).length > 0;
+  return filterCount(filters) > 0;
 }
 
 /**
@@ -101,6 +148,8 @@ export function readFilters(value: unknown): Filters {
     filters.municipality = v.municipality;
   }
   if (SOURCES.includes(v.source as Source)) filters.source = v.source as Source;
-  if (v.hideUnnamed === true) filters.hideUnnamed = true;
+  if (v.unnamed === 'all' || v.unnamed === 'none') filters.unnamed = v.unnamed;
+  // Saved before the choice had three options.
+  else if (v.hideUnnamed === true) filters.unnamed = 'none';
   return filters;
 }

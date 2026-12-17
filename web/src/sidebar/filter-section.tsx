@@ -1,12 +1,12 @@
 import type { TargetedEvent } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useId, useMemo } from 'preact/hooks';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { FunnelX } from '../icons';
-import { filters, mapTarget, shown } from '../state';
+import { counted, filters, mapTarget, shown } from '../state';
 import { saveSetting } from '../store/local';
-import { type Filters, isFiltered, readFilters, SOURCES } from './filters';
+import { baseFilters, type Filters, isFiltered, readFilters, SOURCES } from './filters';
 
 const RATINGS = [5, 4, 3, 2, 1];
 const VISITED = [undefined, false, true] as const;
@@ -24,14 +24,17 @@ function setSome(patch: Partial<Filters>): void {
 
 const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
 
-/** Always there, disabled while no filter is on, so that what is around it doesn't move. */
+/**
+ * Always there, disabled while no filter is on, so that what is around it doesn't move. It keeps
+ * the choice to show every unnamed playground, which isn't a filter.
+ */
 function ClearFiltersButton() {
   return (
     <button
       type="button"
       class="button"
       disabled={!isFiltered(filters.value)}
-      onClick={() => setFilters({})}
+      onClick={() => setFilters(baseFilters(filters.peek()))}
     >
       <Icon icon={FunnelX} size={18} />
       {t('clearFilters')}
@@ -60,16 +63,32 @@ function VisitsFilter() {
   );
 }
 
-function HideUnnamedFilter() {
+function UnnamedFilter() {
+  const unnamed = filters.value.unnamed;
+  const hintId = useId();
   return (
-    <label class="check">
-      <input
-        type="checkbox"
-        checked={filters.value.hideUnnamed === true}
-        onChange={(event) => setSome({ hideUnnamed: checked(event) || undefined })}
-      />
-      {t('filter.hideUnnamed')}
-    </label>
+    <div class="field-with-hint">
+      <label class="field">
+        {t('filter.unnamed')}
+        <select
+          value={unnamed ?? ''}
+          aria-describedby={unnamed === undefined ? hintId : undefined}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setSome({ unnamed: value === 'all' || value === 'none' ? value : undefined });
+          }}
+        >
+          <option value="all">{t('filter.unnamed.all')}</option>
+          <option value="">{t('filter.unnamed.default')}</option>
+          <option value="none">{t('filter.unnamed.none')}</option>
+        </select>
+      </label>
+      {unnamed === undefined && (
+        <p id={hintId} class="hint">
+          {t('filter.unnamed.hint')}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -94,7 +113,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
   return (
     <div class="filters">
       <div class="filter-count">
-        <p>{t('onMap')(shown.value.length, data.features.length)}</p>
+        <p>{t('onMap')(shown.value.length, counted.value.length)}</p>
         <ClearFiltersButton />
       </div>
 
@@ -173,7 +192,7 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         </fieldset>
       )}
 
-      <HideUnnamedFilter />
+      <UnnamedFilter />
     </div>
   );
 }

@@ -49,11 +49,13 @@ test('Suodattimet is filled while filters are on, and its page clears them', asy
 
   // None of the three is visited.
   await filters.getByText('Vieraillut', { exact: true }).click();
-  await filters.getByRole('checkbox', { name: 'Piilota nimettömät' }).check();
+  await filters
+    .getByRole('combobox', { name: 'Nimettömät leikkipaikat' })
+    .selectOption('Piilota aina');
   await expect(filters.getByText('Kartalla 0 / 3 leikkipaikkaa')).toBeVisible();
   await expect
     .poll(() => storedSetting(page, 'filters'))
-    .toEqual({ visited: true, hideUnnamed: true });
+    .toEqual({ visited: true, unnamed: 'none' });
   await goHome(page);
   const shortcut = sidebar(page).getByRole('button', { name: /^Suodattimet/ });
   await expect(shortcut).toHaveAccessibleName('Suodattimet, 2 käytössä');
@@ -63,6 +65,18 @@ test('Suodattimet is filled while filters are on, and its page clears them', asy
   await expect(clear).toBeDisabled();
   await expect(filters.getByRole('radio', { name: 'Kaikki' })).toBeChecked();
   await expect.poll(() => storedSetting(page, 'filters')).toEqual({});
+  await goHome(page);
+  await expect(shortcut).toHaveAccessibleName('Suodattimet');
+
+  // Showing every unnamed playground isn't a filter, and clearing the filters keeps it.
+  await openPage(page, 'Suodattimet');
+  const unnamed = filters.getByRole('combobox', { name: 'Nimettömät leikkipaikat' });
+  await unnamed.selectOption('Näytä aina');
+  await expect(clear).toBeDisabled();
+  await filters.getByText('Vieraillut', { exact: true }).click();
+  await clear.click();
+  await expect(unnamed).toHaveValue('all');
+  await expect.poll(() => storedSetting(page, 'filters')).toEqual({ unnamed: 'all' });
   await goHome(page);
   await expect(shortcut).toHaveAccessibleName('Suodattimet');
 });
