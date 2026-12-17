@@ -8,6 +8,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Added
+
+- When a backup is due, a dot shows on Omat tiedot and on its export button, and the reminder at the top of the sidebar can be hidden for good.
+
 ### Changed
 
 - Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu also show OSM playgrounds that are more than 200 m from one in the city's own data.

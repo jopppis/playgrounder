@@ -6,6 +6,7 @@ import {
   markVisited,
   openPage,
   sidebar,
+  storedSetting,
   storedVisit,
   test,
   today,
@@ -86,4 +87,45 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await expect(sidebar(page).getByText('0 / 2')).toBeVisible();
   await openPage(page, 'Omat tiedot');
   await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeHidden();
+});
+
+test('a due backup shows a reminder until hidden, and a badge on Omat tiedot', async ({ page }) => {
+  // A visit made 15 days ago, with no backup since.
+  const now = Date.now();
+  await page.clock.setFixedTime(now - 15 * 24 * 60 * 60 * 1000);
+  await page.goto('/#p=3');
+  const panel = details(page);
+  await markVisited(panel);
+  await expect.poll(() => storedVisit(page, 3)).not.toBeNull();
+  await panel.getByRole('button', { name: 'Sulje' }).click();
+  await expect(page).not.toHaveURL(/p=3/);
+  await page.clock.setFixedTime(now);
+  await page.reload();
+
+  const reminder = sidebar(page).getByText('1 muutos ei ole varmuuskopiossa.');
+  const shortcut = sidebar(page).getByRole('button', {
+    name: 'Omat tiedot, varmuuskopio kannattaa tehdä',
+  });
+  await expect(reminder).toBeVisible();
+  await expect(shortcut).toBeVisible();
+  await sidebar(page).getByRole('button', { name: 'Piilota' }).click();
+  await expect(reminder).toBeHidden();
+  await expect.poll(() => storedSetting(page, 'backupReminderHidden')).toBe(true);
+  await page.reload();
+  await expect(shortcut).toBeVisible();
+  await expect(reminder).toBeHidden();
+
+  // The badge is on the export button too, and a backup takes both away.
+  await shortcut.click();
+  const myData = sidebar(page).getByRole('region', { name: 'Omat tiedot' });
+  const exportButton = myData.getByRole('button', { name: 'Vie varmuuskopio' });
+  await expect(exportButton.locator('.badge')).toBeVisible();
+  const downloading = page.waitForEvent('download');
+  await exportButton.click();
+  await downloading;
+  await expect(exportButton.locator('.badge')).toBeHidden();
+  await goHome(page);
+  await expect(
+    sidebar(page).getByRole('button', { name: 'Omat tiedot', exact: true }),
+  ).toBeVisible();
 });

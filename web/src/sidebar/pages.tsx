@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
 } from '../icons';
 import { filters, menuOpen, type SidebarPage } from '../state';
+import { backupDue } from './my-data';
 import { openMenu, openPage } from './navigation';
 
 /** The pages besides home: their icons and titles. */
@@ -57,7 +58,8 @@ export function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; va
 /**
  * The home page's shortcuts, each an icon in a circle over its label: Lähimmät, Suodattimet,
  * Tilastot, Omat tiedot and Valikko, which lists the other pages and leaves the row while the
- * list is open. A badge on Suodattimet counts the filters that are on. Only Omat tiedot and
+ * list is open. A badge on Suodattimet counts the filters that are on, and one on Omat tiedot
+ * shows that a backup is due. Only Omat tiedot and
  * Valikko show when the playgrounds failed to load.
  */
 export function Shortcuts({ loaded }: { loaded: boolean }) {
@@ -67,7 +69,7 @@ export function Shortcuts({ loaded }: { loaded: boolean }) {
         {loaded && <Shortcut page="nearest" label={t('nearestShort')} />}
         {loaded && <Shortcut page="filters" count={Object.keys(filters.value).length} />}
         {loaded && <Shortcut page="stats" />}
-        <Shortcut page="data" />
+        <Shortcut page="data" due={backupDue.value} />
         {!menuOpen.value && (
           <li>
             <button
@@ -93,23 +95,31 @@ function Shortcut({
   page,
   label,
   count = 0,
+  due = false,
 }: {
   page: 'nearest' | 'filters' | 'stats' | 'data';
   /** A shorter label than the page's title, which is then the button's name. */
   label?: string;
   /** How many filters are on, which a badge shows. */
   count?: number;
+  /** Whether a backup is due, which a badge without a number shows. */
+  due?: boolean;
 }) {
   const { icon, title } = PAGES[page];
-  const name = count > 0 ? `${title()}, ${t('filtersOn')(count)}` : label && title();
+  const name =
+    count > 0
+      ? `${title()}, ${t('filtersOn')(count)}`
+      : due
+        ? `${title()}, ${t('backupDue')}`
+        : label && title();
   return (
     <li>
       <button
         type="button"
         class="shortcut"
         data-page={page}
-        // The badge shows how many filters are on, and the name says so. It starts with the
-        // label.
+        // The badge shows how many filters are on, or that a backup is due, and the name says
+        // so. It starts with the label.
         aria-label={name || undefined}
         onClick={() => openPage(page)}
       >
@@ -120,6 +130,7 @@ function Shortcut({
               {formatNumber(count)}
             </span>
           )}
+          {due && <span class="badge dot" aria-hidden="true" />}
         </span>
         {label ?? title()}
       </button>

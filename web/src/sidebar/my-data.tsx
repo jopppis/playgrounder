@@ -1,6 +1,7 @@
 // The user's own data: where it is kept, exporting a backup and importing one.
-// The data lives only in this browser, so a reminder shows at the top of the sidebar once
-// enough has changed since the last backup.
+// The data lives only in this browser, so once enough has changed since the last backup, a
+// badge shows on Omat tiedot and on its export button, and a reminder at the top of the
+// sidebar until the user hides it.
 
 import { computed, signal } from '@preact/signals';
 import type { TargetedEvent } from 'preact';
@@ -21,13 +22,19 @@ import {
   summarizeImport,
 } from '../store/backup';
 import { isSettled } from '../store/edits';
-import { clearLocal, importBackup, setLastBackup, storage } from '../store/local';
+import { clearLocal, importBackup, saveSetting, setLastBackup, storage } from '../store/local';
 import { isVisited, today } from '../store/visits';
 import { InstallNote } from './install-hint';
 
 const backup = computed(() =>
   backupState(visits.value.values(), edits.value.values(), lastBackupAt.value, new Date()),
 );
+
+/** Whether a backup is due, which a badge on Omat tiedot and its export button shows. */
+export const backupDue = computed(() => backup.value.due && storage.value !== 'loading');
+
+/** Whether the user hid the reminder at the top of the sidebar. The app loads it from the settings. */
+export const backupReminderHidden = signal(false);
 
 /** The outcome of the last import, as its string. */
 const NOTICES = {
@@ -38,19 +45,28 @@ const NOTICES = {
 } as const;
 const notice = signal<keyof typeof NOTICES | undefined>(undefined);
 
-/** At the top of the sidebar, when a backup is due. */
+/** At the top of the sidebar, when a backup is due, until the user hides it. */
 export function BackupReminder() {
-  const { unsaved, due } = backup.value;
-  if (!due || storage.value === 'loading') return null;
+  if (!backupDue.value || backupReminderHidden.value) return null;
   return (
     <section class="reminder">
-      <p>{t('unsaved')(unsaved)}</p>
-      <button type="button" class="button" onClick={exportBackup}>
-        <Icon icon={UploadSimple} size={18} />
-        {t('exportBackup')}
-      </button>
+      <p>{t('unsaved')(backup.value.unsaved)}</p>
+      <div class="actions">
+        <button type="button" class="button" onClick={exportBackup}>
+          <Icon icon={UploadSimple} size={18} />
+          {t('exportBackup')}
+        </button>
+        <button type="button" class="button" onClick={hideReminder}>
+          {t('hide')}
+        </button>
+      </div>
     </section>
   );
+}
+
+function hideReminder() {
+  backupReminderHidden.value = true;
+  void saveSetting('backupReminderHidden', true);
 }
 
 export function MyDataSection() {
@@ -86,6 +102,8 @@ export function MyDataSection() {
             >
               <Icon icon={UploadSimple} size={18} />
               {t('export')}
+              {/* The text above says how much isn't in a backup. */}
+              {backupDue.value && <span class="badge dot" aria-hidden="true" />}
             </button>
           )}
           <ImportButton disabled={loading} />

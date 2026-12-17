@@ -13,6 +13,7 @@ import { PhoneSearch, PhoneSheet } from './sheet/phone';
 import { setFilters } from './sidebar/filter-section';
 import { dropEmptyMunicipality, readFilters } from './sidebar/filters';
 import { installHintHidden } from './sidebar/install-hint';
+import { backupReminderHidden } from './sidebar/my-data';
 import { restoreSidebar, trackSidebar } from './sidebar/navigation';
 import { WidePanel } from './sidebar/panel';
 import { base, edits, filters, mapApp, master, placing, sidebarOpen, wide } from './state';
@@ -41,6 +42,7 @@ export function App() {
     ]).then((saved) => {
       if (isLang(saved.language)) lang.value = saved.language;
       if (saved.installHintHidden === true) installHintHidden.value = true;
+      if (saved.backupReminderHidden === true) backupReminderHidden.value = true;
       mapApp.value = saved.mapApp;
       // A reload keeps the panel as it was. A fresh start opens it, unless the user closed it.
       if (!restoreSidebar() && saved.sidebarOpen !== false) sidebarOpen.value = true;
