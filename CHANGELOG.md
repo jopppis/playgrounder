@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.17] - 2026-12-17
+
 ### Changed
 
 - Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu also show OSM playgrounds that are more than 200 m from one in the city's own data.
