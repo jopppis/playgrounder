@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.17.4] - 2026-12-17
+
 ### Changed
 
 - Playgrounds without a name have smaller markers on the map, and the legend shows one.
