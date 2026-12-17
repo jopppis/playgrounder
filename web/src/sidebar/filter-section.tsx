@@ -74,7 +74,7 @@ function UnnamedFilter() {
           }}
         >
           <option value="all">{t('filter.all')}</option>
-          <option value="">{t('filter.unnamed.someMunicipalities')}</option>
+          <option value="">{t('filter.unnamed.default')}</option>
           <option value="none">{t('filter.unnamed.none')}</option>
         </select>
       </label>
