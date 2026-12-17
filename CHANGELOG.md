@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.17.2] - 2026-12-17
+
 ### Added
 
 - When a backup is due, a red dot shows on Omat tiedot and on its export button, and the reminder at the top of the sidebar can be closed until the next backup is due.
