@@ -59,8 +59,8 @@ export function NavRow({ page, value }: { page: Exclude<SidebarPage, 'home'>; va
  * The home page's shortcuts, each an icon in a circle over its label: Lähimmät, Suodattimet,
  * Tilastot, Omat tiedot and Valikko, which lists the other pages and leaves the row while the
  * list is open. A badge on Suodattimet counts the filters that are on, and one on Omat tiedot
- * shows that a backup is due. Only Omat tiedot and
- * Valikko show when the playgrounds failed to load.
+ * shows that a backup is due. Only Omat tiedot and Valikko show when the playgrounds failed to
+ * load.
  */
 export function Shortcuts({ loaded }: { loaded: boolean }) {
   return (

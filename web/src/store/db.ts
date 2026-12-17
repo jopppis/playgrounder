@@ -35,7 +35,8 @@ export interface Settings {
   installHintHidden?: boolean;
   /**
    * The time of the last backup when the user closed the reminder to make one, '' before the
-   * first. The reminder shows again once another backup is due. A badge on Omat tiedot still shows.
+   * first. Once another backup is made, the reminder shows again when the next one is due. A
+   * badge on Omat tiedot shows either way.
    */
   backupReminderClosedAt?: string;
   /** Whether the user left the panel or the sheet open. False once closed: it then starts closed. */
