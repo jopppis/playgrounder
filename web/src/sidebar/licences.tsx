@@ -25,6 +25,7 @@ const DATA: { title: () => string; credits: [text: () => string, licence?: Licen
       [() => t('credit.oulu'), 'ccby'],
     ],
   },
+  { title: () => t('credit.reviews'), credits: [[() => t('credit.reviewSites')]] },
   { title: () => t('credit.boundaries'), credits: [[() => t('credit.statFi'), 'ccby']] },
   {
     title: () => t('credit.baseMap'),

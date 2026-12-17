@@ -39,6 +39,14 @@ describe('matchesPlace', () => {
     expect(matchesPlace(playground(3), filters)).toBe(false);
   });
 
+  it('keeps playgrounds with a review on another site', () => {
+    const filters = { reviewed: true } as const;
+    const reviews = [{ site: 'tampereenleikkipaikat', url: 'https://tampereenleikkipaikat.fi/a/' }];
+    expect(matchesPlace(playground(1, { reviews }), filters)).toBe(true);
+    expect(matchesPlace(playground(2, { reviews: [] }), filters)).toBe(false);
+    expect(matchesPlace(playground(3), filters)).toBe(false);
+  });
+
   it('filters by municipality, source and name', () => {
     expect(matchesPlace(playground(1), { municipality: '049' })).toBe(false);
     expect(matchesPlace(playground(1), { municipality: '091' })).toBe(true);
@@ -184,6 +192,7 @@ describe('readFilters', () => {
       visited: false,
       rating: 'none',
       supervised: true,
+      reviewed: true,
       municipality: '091',
       source: 'manual',
       unnamed: 'all',
@@ -227,6 +236,7 @@ describe('readFilters', () => {
         visited: 'yes',
         rating: 7,
         supervised: 'true',
+        reviewed: 1,
         features: ['slide', 'trampoline', 3],
         municipality: 'Helsinki',
         source: 'community',

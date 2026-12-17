@@ -1,10 +1,10 @@
 # Data
 
-The master data lives in `data/` as GeoParquet 1.1: WKB geometry in longitude/latitude (OGC:CRS84), zstd compression. `tools/src/pgtools/schema.py` defines the schema and is the only code that reads or writes the files.
+The master data lives in `data/`. The playgrounds and municipalities are GeoParquet 1.1: WKB geometry in longitude/latitude (OGC:CRS84), zstd compression. The review links are plain Parquet, also with zstd. `tools/src/pgtools/schema.py` defines the schema and is the only code that reads or writes the files.
 
 - Writes are deterministic. The same rows always give the same bytes, so git only records real changes.
 - Rows are sorted by their key.
-- `uv run pg validate` checks both files. CI runs it whenever `data/` or `tools/` changes.
+- `uv run pg validate` checks all three files. CI runs it whenever `data/` or `tools/` changes.
 - `uv run pg dump FILE` prints a file as text, one line per row. Set it up as git's diff driver once per clone, from the repo root, and `git diff` then shows changes row by row:
 
   ```sh
@@ -132,6 +132,39 @@ It writes `build/municipal/report.md`, which lists the changes, and keeps what i
 - Every active playground is in a Finnish municipality, or within 2 km of one. The boundaries are coarse along the coast, so piers and shore parks can fall just outside.
 - No two active playgrounds are within 5 m of each other.
 
+## `data/reviews.parquet`
+
+Links to reviews of playgrounds on other sites, one row per review. Only the links are kept: the reviews and their ratings belong to the sites, which publish them without an open licence. Plain Parquet, without geometry, sorted by `url`.
+
+| column          | type    | notes |
+| --------------- | ------- | ----- |
+| `url`           | string  | The review's page. Unique. |
+| `site`          | string  | `pientenhelsinki`, `tampereenleikkipaikat` or `turunseudunleikkipaikat`. |
+| `playground_id` | int64   | The playground it reviews. |
+| `title`         | string  | The review's title on the site, for reports and diffs. |
+| `manual`        | bool    | A person paired the review with the playground. `pg reviews-sync` keeps such a pair. |
+
+### Review sync
+
+`uv run pg reviews-sync` brings the links up to date with the sites. It reads each site's list of reviews:
+
+| site | where | notes |
+| ---- | ----- | ----- |
+| `tampereenleikkipaikat` | tampereenleikkipaikat.fi's front page, which lists every reviewed place with a point | Tampere and the municipalities around it. Only the places of type *Yleinen leikkipuisto* are linked, not schools or daycare centres. |
+| `turunseudunleikkipaikat` | The JSON-LD on turunseudunleikkipaikat.fi/leikkipaikat/, which lists every place with a point. Only reviewed places have a page. | Turku and the municipalities around it. Only playgrounds and traffic parks are linked. |
+| `pientenhelsinki` | The category *Leikkipuistot ja leikkipaikat* on pientenhelsinki.fi, a page at a time | Posts without a point, some of them about playgrounds in general. |
+
+- **Pairs made by hand** stay while the review is on the site and the playground isn't a tombstone. `--add URL=ID` makes one.
+- **A review with a point** links the nearest active playground within 60 m, or, with none there, the one active playground within 200 m with the same name, ignoring case, spaces and punctuation.
+- **A review without a point** links the one active playground in Helsinki, Espoo, Vantaa or Kauniainen with the same name. Names that differ, such as *Loviisanpuiston leikkipaikka* and *Leikkipaikka Loviisanpuisto*, are paired by hand.
+- **A playground gets at most one link from each site.** A pair made by hand comes first, then the nearer review. The others are listed in the report.
+- **A link goes** when its review is gone from the site, or when its playground is no longer active and no other playground matches.
+- **Nothing is written** if a site lists no reviews, or if more than 20% of a site's links would go, because a changed page looks like that. `--allow-removals` lifts the limit.
+
+It writes `build/reviews/report.md`, which lists the reviews it couldn't link with the playground nearest to each, and keeps what it read as `build/reviews/entries.json`. `--from FILE` reads that file instead of asking the sites again.
+
+`pg validate` checks that each URL is listed once and is on its site, and that each `playground_id` is in `playgrounds.parquet`. A link to a playground that is no longer active is allowed, so that OSM and municipal sync needn't change this file. `pg build` leaves such a link out, and the next review sync removes it.
+
 ## `data/municipalities.parquet`
 
 Finland's municipalities, one row each.
@@ -158,6 +191,8 @@ The file's metadata records the boundaries' year and source.
 | Base map | © OpenStreetMap contributors, through Protomaps' daily builds. Natural Earth at low zoom levels. | ODbL 1.0. Natural Earth is public domain. |
 | Base map fonts | Noto Sans, from protomaps/basemaps-assets | SIL Open Font License 1.1 (`fonts/OFL.txt` in `/basemap/<commit>/`) |
 | Base map icons | protomaps/basemaps-assets, derived from tangrams/icons | MIT |
+
+The review links in `data/reviews.parquet` point to pages of Pienten Helsinki, Tampereen leikkipaikat and Turun seudun leikkipaikat. Their content is theirs, and none of it is copied: the app links to the pages, and the sources page names the sites.
 
 CC BY 4.0 requires credit, and none of the datasets asks for particular wording. The sidebar's about page credits all of these (`web/src/sidebar/about.tsx`). Oulu has no dataset page of its own for playgrounds. Its other datasets from the same WFS service, such as "Oulun kaupungin kalastusalueet", which 0.x's notes pointed to, are CC BY 4.0.
 
@@ -222,6 +257,7 @@ Each feature has the master `id` at its top level, a Point with 6-decimal coordi
 | `source`       | `osm`, `municipality` or `manual`. |
 | `supervised`   | Left out when unknown. |
 | `rev`          | The master `rev`. Local edits compare it with their `baseRev`. |
+| `reviews`      | Links to reviews on other sites, as `[{ "site", "url" }]`, sorted by site. Left out when there are none. |
 
 The collection also has a `municipalities` member, which GeoJSON allows. It maps every municipality's code to `{ "fi", "sv", "bbox" }`, where `bbox` is `[west, south, east, north]` with 4 decimals.
 

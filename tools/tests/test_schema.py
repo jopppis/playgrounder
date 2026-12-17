@@ -6,6 +6,7 @@ import pytest
 from conftest import ESPOO, HELSINKI, playground
 
 from pgtools import dump, schema
+from pgtools.schema import Review
 
 
 @pytest.mark.parametrize(
@@ -104,4 +105,22 @@ def test_dump_prints_one_line_per_row(tmp_path):
         "",
         "1",
         "2026-12-08T10:30:15.123+00:00",
+    ]
+
+
+def test_reviews_round_trip_sorted_by_url(tmp_path):
+    path = tmp_path / schema.REVIEWS
+    rows = [
+        Review("https://b/", "tampereenleikkipaikat", 2, "B", manual=True),
+        Review("https://a/", "pientenhelsinki", 1, "A"),
+    ]
+
+    schema.write_reviews(rows, path)
+
+    assert schema.read_reviews(path) == sorted(rows, key=lambda r: r.url)
+    assert schema.file_kind(path) == "reviews"
+    assert list(dump.lines(path)) == [
+        "url\tsite\tplayground_id\tmanual\ttitle",
+        "https://a/\tpientenhelsinki\t1\tno\tA",
+        "https://b/\ttampereenleikkipaikat\t2\tyes\tB",
     ]

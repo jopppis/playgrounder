@@ -12,6 +12,8 @@ export interface Filters {
   rating?: number | 'none';
   /** Only those with supervised activities. */
   supervised?: true;
+  /** Only those with a review on another site. */
+  reviewed?: true;
   /** Only those in this municipality, by code. */
   municipality?: string;
   source?: Source;
@@ -30,6 +32,7 @@ export function matchesPlace(playground: Playground, filters: Filters): boolean 
   const p = playground.properties;
   return (
     (!filters.supervised || p.supervised === true) &&
+    (!filters.reviewed || (p.reviews?.length ?? 0) > 0) &&
     (filters.municipality === undefined || p.municipality === filters.municipality) &&
     (filters.source === undefined || p.source === filters.source)
   );
@@ -144,6 +147,7 @@ export function readFilters(value: unknown): Filters {
     filters.rating = v.rating as number | 'none';
   }
   if (v.supervised === true) filters.supervised = true;
+  if (v.reviewed === true) filters.reviewed = true;
   if (typeof v.municipality === 'string' && /^\d{3}$/.test(v.municipality)) {
     filters.municipality = v.municipality;
   }

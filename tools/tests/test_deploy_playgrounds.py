@@ -12,8 +12,9 @@ def data(tmp_path):
     folder = tmp_path / "data"
     schema.write_municipalities([HELSINKI, ESPOO], 2026, "test", folder / schema.MUNICIPALITIES)
 
-    def write(rows):
+    def write(rows, reviews=()):
         schema.write_playgrounds(rows, folder / schema.PLAYGROUNDS)
+        schema.write_reviews(list(reviews), folder / schema.REVIEWS)
         return folder
 
     return write

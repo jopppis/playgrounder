@@ -265,6 +265,47 @@ The command then exits with status 1 and says why.
 - **Too many removals:** more than 5% of a dataset's active playgrounds would go. Check the "Gone from the dataset" list. If the changes are real, run again with `--allow-removals`.
 - **Invalid result:** as for the OSM sync.
 
+## Sync review links
+
+`pg reviews-sync` links the playgrounds to reviews of them on Pienten Helsinki, Tampereen leikkipaikat and Turun seudun leikkipaikat. Run it by hand every few months, or after a municipal or OSM sync that removed playgrounds. It reads five pages, in a few seconds. `docs/data.md`, "Review sync", has the rules it follows.
+
+### Steps
+
+1. Start a branch from `main`.
+
+2. Do a dry run. It writes `build/reviews/report.md` and keeps what it read as `build/reviews/entries.json`. `data/` stays as it is.
+
+   ```sh
+   uv run pg reviews-sync --dry-run
+   ```
+
+3. Read `build/reviews/report.md`.
+   - **Not linked:** each review it couldn't link, with the nearest playground and a link to the review's point on the map. To link one, find its playground on the map, note the `p=` number in the address, and add it with `--add URL=ID`. Pienten Helsinki's posts have no point, so they are paired by name, and a name in another word order needs `--add`. Its posts about playgrounds in general stay unlinked.
+   - **Links to another playground** and **Links removed:** check the far ones on the map.
+
+4. Write the result. `--from` reuses what the dry run read. A pair made with `--add` stays in `data/reviews.parquet`, so it's needed only once.
+
+   ```sh
+   uv run pg reviews-sync --from build/reviews/entries.json --add https://www.pientenhelsinki.fi/loviisanpuiston-leikkipaikka/=465
+   ```
+
+5. Check the data, commit it, and open a PR with the report as its description.
+
+   ```sh
+   uv run pg validate
+   git diff data/
+   git commit -m "Review links sync 2027-03-15" data/
+   gh pr create --base main --title "Review links sync 2027-03-15" --body-file build/reviews/report.md
+   ```
+
+### When nothing is written
+
+The command then exits with status 1 and says why.
+
+- **A site lists no reviews, or can't be read:** the site has changed its pages. The parsers are `parse_tampere`, `parse_turku` and `parse_helsinki` in `tools/src/pgtools/reviews.py`.
+- **Too many removals:** more than 20% of a site's links would go. Check "Links removed". If the changes are real, run again with `--allow-removals`.
+- **Invalid result:** an `--add` names a playground that doesn't exist or is a tombstone.
+
 ## CDN settings
 
 The pull zones' hostnames, settings and edge rules are code in `tools/src/pgtools/cdn.py`, and the hostnames are listed in `tools/src/pgtools/bunny.py`. Change them there, not in the Bunny dashboard:

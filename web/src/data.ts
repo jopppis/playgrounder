@@ -12,6 +12,15 @@ export interface PlaygroundProperties {
   supervised?: boolean;
   /** The master rev. Local edits compare it with their baseRev. */
   rev: number;
+  /** Links to reviews of the playground on other sites. Left out when there are none. */
+  reviews?: ReviewLink[];
+}
+
+/** A review of a playground on another site, which pg reviews-sync linked. */
+export interface ReviewLink {
+  /** The site, such as tampereenleikkipaikat. src/i18n.ts names each one it knows. */
+  site: string;
+  url: string;
 }
 
 export interface Point {

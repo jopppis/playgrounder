@@ -2,7 +2,7 @@ import shapely
 from conftest import playground
 
 from pgtools import schema, validate
-from pgtools.schema import Municipality
+from pgtools.schema import Municipality, Review
 
 
 def problems(rows, municipalities):
@@ -141,10 +141,46 @@ def test_run_reports_a_valid_folder(tmp_path, municipalities, capsys):
         [playground(1), playground(2, status="excluded"), playground(3, status="deleted")],
         tmp_path / schema.PLAYGROUNDS,
     )
+    schema.write_reviews(
+        [review("https://tampereenleikkipaikat.fi/a/", 1)], tmp_path / schema.REVIEWS
+    )
 
     status = validate.run(type("Args", (), {"data": tmp_path}))
 
     assert status == 0
     assert capsys.readouterr().out == (
-        "3 playgrounds (1 active, 1 excluded, 1 deleted) in 2 municipalities: valid\n"
+        "3 playgrounds (1 active, 1 excluded, 1 deleted) in 2 municipalities,"
+        " 1 review links: valid\n"
     )
+
+
+def review(url: str, playground_id: int, site: str = "tampereenleikkipaikat") -> Review:
+    return Review(url, site, playground_id, "Leikkipuisto")
+
+
+def test_check_reviews_accepts_links_to_any_playground_in_the_data():
+    rows = [playground(1), playground(2, status="excluded"), playground(3, status="deleted")]
+    reviews = [review(f"https://tampereenleikkipaikat.fi/{i}/", i) for i in (1, 2, 3)]
+
+    assert validate.check_reviews(reviews, rows) == []
+
+
+def test_check_reviews_finds_each_problem():
+    reviews = [
+        review("https://tampereenleikkipaikat.fi/b/", 1),
+        review("https://tampereenleikkipaikat.fi/a/", 9),
+        review("https://example.com/c/", 1),
+        review("https://www.pientenhelsinki.fi/d/", 1, site="other"),
+        Review("https://tampereenleikkipaikat.fi/e/", "tampereenleikkipaikat", 1, " "),
+        review("https://tampereenleikkipaikat.fi/e/", 1),
+    ]
+
+    assert validate.check_reviews(reviews, [playground(1)]) == [
+        "review links are not sorted by url",
+        "review https://tampereenleikkipaikat.fi/e/ is listed 2 times",
+        "review https://tampereenleikkipaikat.fi/a/: no playground has id 9",
+        "review https://example.com/c/: not on tampereenleikkipaikat,"
+        " https://tampereenleikkipaikat.fi/",
+        "review https://www.pientenhelsinki.fi/d/: unknown site 'other'",
+        "review https://tampereenleikkipaikat.fi/e/: the title is empty",
+    ]

@@ -110,6 +110,7 @@ const fi = {
   'filter.atLeast': (n: number) => (n === 5 ? starsFi(5) : `Vähintään ${starsFi(n)}`),
   'filter.noRating': 'Ei arviota',
   'filter.has': 'Leikkipaikalla on',
+  'filter.reviewed': 'Arvio toisella sivustolla',
   'filter.allMunicipalities': 'Kaikki kunnat',
   'filter.source': 'Lähde',
   'filter.allSources': 'Kaikki lähteet',
@@ -145,6 +146,8 @@ const fi = {
   'credit.tampere': 'Tampere: Tampereen kaupunki',
   'credit.turku': 'Turku ja Kaarina: Turun kaupunki',
   'credit.oulu': 'Oulu: Oulun kaupunki',
+  'credit.reviews': 'Linkit arvioihin',
+  'credit.reviewSites': 'Pienten Helsinki, Tampereen leikkipaikat ja Turun seudun leikkipaikat',
   'credit.boundaries': 'Kuntarajat',
   'credit.statFi': 'Tilastokeskus',
   'credit.baseMap': 'Taustakartta',
@@ -173,6 +176,8 @@ const fi = {
   'source.osm': 'Lähde: OpenStreetMap',
   'source.municipality': 'Lähde: kunnan avoin data',
   'source.manual': 'Lähde: käyttäjän lisäämä',
+  // Above the links to reviews of the playground on other sites, each named after its site.
+  reviews: 'Arviot muilla sivustoilla',
 
   visited: 'Vierailtu',
   // Opens a visited playground's days, note, source and edit mode.
@@ -368,6 +373,7 @@ const en: Strings = {
   'filter.atLeast': (n) => (n === 5 ? starsEn(5) : `At least ${starsEn(n)}`),
   'filter.noRating': 'No rating',
   'filter.has': 'The playground has',
+  'filter.reviewed': 'A review on another site',
   'filter.allMunicipalities': 'All municipalities',
   'filter.source': 'Source',
   'filter.allSources': 'All sources',
@@ -397,6 +403,8 @@ const en: Strings = {
   'credit.tampere': 'Tampere: City of Tampere',
   'credit.turku': 'Turku and Kaarina: City of Turku',
   'credit.oulu': 'Oulu: City of Oulu',
+  'credit.reviews': 'Links to reviews',
+  'credit.reviewSites': 'Pienten Helsinki, Tampereen leikkipaikat and Turun seudun leikkipaikat',
   'credit.boundaries': 'Municipal boundaries',
   'credit.statFi': 'Statistics Finland',
   'credit.baseMap': 'Base map',
@@ -425,6 +433,7 @@ const en: Strings = {
   'source.osm': 'Source: OpenStreetMap',
   'source.municipality': 'Source: municipal open data',
   'source.manual': 'Source: added by a user',
+  reviews: 'Reviews on other sites',
 
   visited: 'Visited',
   allDetails: 'All details',
@@ -565,6 +574,26 @@ const MAPLIBRE: Record<Lang, Record<string, string>> = { fi: maplibreFi, en: {} 
 
 export function t<K extends keyof Strings>(key: K): Strings[K] {
   return STRINGS[lang.value][key];
+}
+
+/**
+ * The sites with reviews of playgrounds (tools/src/pgtools/schema.py, REVIEW_SITES), by their
+ * names in the data. Their names are the same in both languages.
+ */
+const SITE_NAMES: Record<string, string> = {
+  pientenhelsinki: 'Pienten Helsinki',
+  tampereenleikkipaikat: 'Tampereen leikkipaikat',
+  turunseudunleikkipaikat: 'Turun seudun leikkipaikat',
+};
+
+/** A review site's name, or for a site this version doesn't know, the link's host. */
+export function siteName(site: string, url: string): string {
+  if (Object.hasOwn(SITE_NAMES, site)) return SITE_NAMES[site] as string;
+  try {
+    return new URL(url).host;
+  } catch {
+    return site;
+  }
 }
 
 /** The `locale` option for MapLibre. */

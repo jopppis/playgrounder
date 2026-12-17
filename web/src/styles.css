@@ -749,6 +749,17 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   color: var(--brand);
 }
 
+/* Links to reviews on other sites, below the visit. */
+.details .details-reviews {
+  margin-top: 1.25rem;
+}
+
+.details-reviews ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Kaikki tiedot: a visited playground's days, note, source and edit mode, closed at first. */
 .details .more {
   margin-top: 1.25rem;

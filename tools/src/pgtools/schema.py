@@ -1,8 +1,9 @@
 """The master data files in data/, their schema, and reading and writing them.
 
-docs/data.md describes the files. Both are GeoParquet 1.1 with WKB geometry in
-longitude/latitude, compressed with zstd. Writing is deterministic: the same rows
-always give the same bytes, so git only sees real changes.
+docs/data.md describes the files. The playgrounds and municipalities are GeoParquet 1.1 with
+WKB geometry in longitude/latitude, and the review links plain Parquet, all compressed with
+zstd. Writing is deterministic: the same rows always give the same bytes, so git only sees
+real changes.
 """
 
 import json
@@ -23,6 +24,7 @@ REPO = Path(__file__).resolve().parents[3]
 DATA = REPO / "data"
 PLAYGROUNDS = "playgrounds.parquet"
 MUNICIPALITIES = "municipalities.parquet"
+REVIEWS = "reviews.parquet"
 
 SOURCES = ("osm", "municipality", "manual")
 STATUSES = ("active", "excluded", "deleted")
@@ -38,6 +40,15 @@ MUNICIPAL_DATASETS = {
     "oulu": "Oulu playgrounds",
 }
 MUNICIPAL_REF = re.compile(rf"({'|'.join(MUNICIPAL_DATASETS)}):\S.*")
+
+# Sites with reviews of playgrounds, and their hosts. pg reviews-sync links their reviews to
+# the playgrounds they are about. Only the links are kept: the reviews and ratings are the
+# sites' own.
+REVIEW_SITES = {
+    "pientenhelsinki": "www.pientenhelsinki.fi",
+    "tampereenleikkipaikat": "tampereenleikkipaikat.fi",
+    "turunseudunleikkipaikat": "turunseudunleikkipaikat.fi",
+}
 
 # Stored coordinates are rounded to 7 decimals, about 1 cm.
 COORDINATE_DECIMALS = 7
@@ -103,6 +114,17 @@ class Municipality:
     geometry: shapely.Geometry
 
 
+@dataclass
+class Review:
+    """A link to a review of a playground on another site."""
+
+    url: str
+    site: str
+    playground_id: int
+    title: str  # the review's title on the site
+    manual: bool = False  # a person paired it; pg reviews-sync keeps the pair
+
+
 def _geo_metadata(geometry_types: list[str]) -> bytes:
     # No "crs" key: GeoParquet then means OGC:CRS84, longitude/latitude.
     geo = {
@@ -137,6 +159,17 @@ MUNICIPALITY_SCHEMA = pa.schema(
         pa.field("geometry", pa.binary(), nullable=False),
     ],
     metadata={"geo": _geo_metadata(["Polygon", "MultiPolygon"])},
+)
+
+
+REVIEW_SCHEMA = pa.schema(
+    [
+        pa.field("url", pa.string(), nullable=False),
+        pa.field("site", pa.string(), nullable=False),
+        pa.field("playground_id", pa.int64(), nullable=False),
+        pa.field("title", pa.string(), nullable=False),
+        pa.field("manual", pa.bool_(), nullable=False),
+    ]
 )
 
 
@@ -250,16 +283,40 @@ def read_municipalities(path: Path | None = None) -> list[Municipality]:
     ]
 
 
+def write_reviews(rows: list[Review], path: Path | None = None) -> None:
+    rows = sorted(rows, key=lambda r: r.url)
+    columns = {
+        "url": [r.url for r in rows],
+        "site": [r.site for r in rows],
+        "playground_id": [r.playground_id for r in rows],
+        "title": [r.title for r in rows],
+        "manual": [r.manual for r in rows],
+    }
+    _write(pa.table(columns, schema=REVIEW_SCHEMA), path or DATA / REVIEWS)
+
+
+def read_reviews(path: Path | None = None) -> list[Review]:
+    c = _read(path or DATA / REVIEWS, REVIEW_SCHEMA).to_pydict()
+    return [
+        Review(c["url"][i], c["site"][i], c["playground_id"][i], c["title"][i], c["manual"][i])
+        for i in range(len(c["url"]))
+    ]
+
+
 def file_kind(path: Path) -> str:
-    """Whether a parquet file holds "playgrounds" or "municipalities", by its columns."""
+    """Whether a parquet file holds "playgrounds", "municipalities" or "reviews", by its
+    columns."""
     if not path.is_file():
         raise DataError(f"{path} does not exist")
     names = set(pq.read_schema(path).names)
-    if names == set(PLAYGROUND_SCHEMA.names):
-        return "playgrounds"
-    if names == set(MUNICIPALITY_SCHEMA.names):
-        return "municipalities"
-    raise DataError(f"{path} is not a playground or municipality file")
+    for kind, columns in (
+        ("playgrounds", PLAYGROUND_SCHEMA),
+        ("municipalities", MUNICIPALITY_SCHEMA),
+        ("reviews", REVIEW_SCHEMA),
+    ):
+        if names == set(columns.names):
+            return kind
+    raise DataError(f"{path} is not a playground, municipality or review file")
 
 
 def municipality_boundaries(path: Path | None = None) -> dict[str, Any]:
