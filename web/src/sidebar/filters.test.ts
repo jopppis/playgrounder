@@ -210,6 +210,12 @@ describe('readFilters', () => {
     expect(isFiltered(readFilters({ supervised: false }))).toBe(false);
   });
 
+  it('counts showing every unnamed playground as no filter', () => {
+    expect(isFiltered({ unnamed: 'all' })).toBe(false);
+    expect(isFiltered({ unnamed: 'none' })).toBe(true);
+    expect(isFiltered({ unnamed: 'all', supervised: true })).toBe(true);
+  });
+
   it('drops what it does not know', () => {
     expect(readFilters(null)).toEqual({});
     expect(readFilters('x')).toEqual({});

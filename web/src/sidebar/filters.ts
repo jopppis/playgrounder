@@ -118,8 +118,12 @@ export function withSearchedMunicipality(filters: Filters, municipality: string)
   return current === undefined || current === municipality ? filters : { ...filters, municipality };
 }
 
+/**
+ * Whether the filters leave out some of the playgrounds that the counts count. Showing every
+ * unnamed playground doesn't: it only adds some.
+ */
 export function isFiltered(filters: Filters): boolean {
-  return Object.keys(filters).length > 0;
+  return Object.keys(filters).some((key) => key !== 'unnamed' || filters.unnamed === 'none');
 }
 
 /**

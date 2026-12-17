@@ -1,12 +1,12 @@
 import type { TargetedEvent } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useId, useMemo } from 'preact/hooks';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { FunnelX } from '../icons';
 import { counted, filters, mapTarget, shown } from '../state';
 import { saveSetting } from '../store/local';
-import { type Filters, isFiltered, readFilters, SOURCES } from './filters';
+import { type Filters, readFilters, SOURCES } from './filters';
 
 const RATINGS = [5, 4, 3, 2, 1];
 const VISITED = [undefined, false, true] as const;
@@ -24,13 +24,16 @@ function setSome(patch: Partial<Filters>): void {
 
 const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
 
-/** Always there, disabled while no filter is on, so that what is around it doesn't move. */
+/**
+ * Always there, disabled while every filter is at its default, so that what is around it doesn't
+ * move.
+ */
 function ClearFiltersButton() {
   return (
     <button
       type="button"
       class="button"
-      disabled={!isFiltered(filters.value)}
+      disabled={Object.keys(filters.value).length === 0}
       onClick={() => setFilters({})}
     >
       <Icon icon={FunnelX} size={18} />
@@ -62,12 +65,14 @@ function VisitsFilter() {
 
 function UnnamedFilter() {
   const unnamed = filters.value.unnamed;
+  const hintId = useId();
   return (
     <div class="field-with-hint">
       <label class="field">
         {t('filter.unnamed')}
         <select
           value={unnamed ?? ''}
+          aria-describedby={unnamed === undefined ? hintId : undefined}
           onChange={(event) => {
             const value = event.currentTarget.value;
             setSome({ unnamed: value === 'all' || value === 'none' ? value : undefined });
@@ -78,7 +83,11 @@ function UnnamedFilter() {
           <option value="none">{t('filter.unnamed.none')}</option>
         </select>
       </label>
-      {unnamed === undefined && <p class="hint">{t('filter.unnamed.hint')}</p>}
+      {unnamed === undefined && (
+        <p id={hintId} class="hint">
+          {t('filter.unnamed.hint')}
+        </p>
+      )}
     </div>
   );
 }
