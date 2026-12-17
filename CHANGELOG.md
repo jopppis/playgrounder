@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.17.3] - 2026-12-17
+
 ### Fixed
 
 - On a wide screen, the search field's focus ring shows in full while there are search results, instead of its bottom edge being hidden behind them.
