@@ -80,12 +80,12 @@ It writes `build/osm/report.md`, which lists the changes, and keeps the Overpass
 
 ### Municipal data sync
 
-`uv run pg municipal-sync` brings the `municipality` rows up to date with the cities' open data. In Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, the playgrounds come first from the cities. OSM sync adds OSM playgrounds there only more than 200 m from the cities' rows. It reads each dataset whole:
+`uv run pg municipal-sync` brings the `municipality` rows up to date with the cities' open data. In Helsinki, Espoo, Vantaa, Kauniainen, Turku, Kaarina, Tampere and Oulu, the playgrounds come first from the cities. OSM sync adds OSM playgrounds there only more than 200 m from the cities' rows. It reads each dataset whole:
 
 | dataset | where | notes |
 | ------- | ----- | ----- |
 | `hel` | The service register's REST API, `https://www.hel.fi/palvelukarttaws/rest/v4/unit/?ontologytree=<node>` | Node 68, *Leikkipuistot*, has two children: 69 for playgrounds with supervised play (*Ohjattu leikkipuistotoiminta*) and 70 for the others (*Leikkipaikat (ei ohjattua toimintaa)*). The unit's `name_fi`, `longitude` and `latitude`. The register places a staffed playground park at its building's address, often 50–200 m from the middle of the yard. |
-| `tku` | Turku's OGC API, collection `GIS:Leikkipaikat`, 100 features a page | `Leikkipaikkanimi` |
+| `tku` | Turku's OGC API, `https://turku.asiointi.fi/trimbleogcapi/`, collection `GIS:Leikkipaikat`, 100 features a page. avoindata.suomi.fi names `opaskartta.turku.fi`, which redirects there. | Turku's and Kaarina's playgrounds. `Leikkipaikkanimi` |
 | `tre` | Tampere's WFS, layer `locus:Leikkipaikat_t_RpaParkPart_Point_gsview`, in EPSG:3878 | The name is made from the park's name and code as 0.x made it: `837IHAISTENPUISTO 2582-005` gives `Ihaistenpuisto`. A playground whose `toimenpide` is *Uusi rakennettava leikkipaikka* isn't built yet, and isn't added. |
 | `oulu` | Oulu's WFS, `https://e-kartta.ouka.fi/TeklaOgcWebOpen/WFS.ashx`, layer `gis:Leikkipaikat`, in EPSG:3067. It serves only GML, and 100 features unless the request sets `maxFeatures`. | The name is made from `Tunnus` as 0.x made it, with a capital after a hyphen: `564 MERI-TOPPILAN KESKUSLEIKKIPUISTO` gives `Meri-Toppilan keskusleikkipuisto`. A renamed playground gets a new `Tunnus`, which the new-ID rule below catches. |
 
@@ -95,7 +95,7 @@ For each dataset's rows:
 - **Gone units:** a row whose unit is gone from the dataset becomes a tombstone, unless the city gave the playground a new ID. That shows as one new unit of the same dataset within 30 m of the row and of no other row whose unit is gone. The row then takes the new unit's `source_ref` and keeps its ID, so visits to it stay.
 - **OSM playgrounds the data matches:** a new unit takes over the active `osm` row it matches. The row becomes a `municipality` row with the unit's `source_ref`, name, point and, in the `hel` data, supervised play, unless `manual_fields` lists the field, and it keeps its ID, so visits to it stay. A unit matches the one row within 30 m of it, when that is an active `osm` row within 30 m of no other new unit. A unit with no row within 30 m matches the one active `osm` row within 200 m with the same name, ignoring case, when no other new unit with that name is within 200 m of the row. Rows here are `municipality` and `manual` rows of any status, and active `osm` rows. The other `osm` rows within 200 m of a `municipality` row become tombstones, as the spacing rule of OSM sync says.
 - **New units** become `active` rows with new IDs, except:
-  - those outside the dataset's cities. Turku's dataset also has Kaarina's playgrounds, which come from OSM, as in 0.x;
+  - those outside the dataset's cities;
   - those not built yet, and those without a point;
   - those within 30 m of a row of any status, or of a new unit added before them. These are listed for review. `--add REF` adds one anyway, and `--ignore REF` records it as a tombstone, so that it isn't listed again.
 - A row that changes gets `rev` one higher and the sync's time as `updated_at`.
@@ -114,7 +114,7 @@ It writes `build/municipal/report.md`, which lists the changes, and keeps what i
 | prefix | dataset | ID |
 | ------ | ------- | -- |
 | `hel`  | Helsinki region service register (TPR), behind the service map palvelukartta.hel.fi: Helsinki, Espoo, Vantaa and Kauniainen | the unit's `id`. 0.x's copy came from a map layer with IDs of its own, and its `PKS_ID` is the unit's. |
-| `tku`  | Turku and Kaarina playgrounds (`GIS:Leikkipaikat`). Only Turku's are used. | `Id` |
+| `tku`  | Turku and Kaarina playgrounds (`GIS:Leikkipaikat`) | `Id` |
 | `tre`  | Tampere playgrounds (`locus:Leikkipaikat_t_RpaParkPart_Point_gsview`) | `ID` |
 | `oulu` | Oulu playgrounds (`gis:Leikkipaikat`) | `Tunnus`, which is unique in that dataset |
 
@@ -151,7 +151,7 @@ The file's metadata records the boundaries' year and source.
 | ---- | ------ | ------- |
 | OSM playgrounds | © OpenStreetMap contributors | ODbL 1.0 |
 | `hel` | Helsinki, Espoo, Vantaa and Kauniainen, service map; maintained by Helsingin kaupunginkanslia | CC BY 4.0 (avoindata.suomi.fi, "Pääkaupunkiseudun Palvelukartan rajapinnat", checked 2026-12-11) |
-| `tku` | Turun kaupunki | CC BY 4.0 (avoindata.suomi.fi, "Turun ja Kaarinan leikkipaikat", checked 2026-12-11) |
+| `tku` | Turun kaupunki, for Turku and Kaarina | CC BY 4.0 (avoindata.suomi.fi, "Turun ja Kaarinan leikkipaikat", checked 2026-12-17) |
 | `tre` | Tampereen kaupunki | CC BY 4.0 (data.tampere.fi, checked 2026-12-08) |
 | `oulu` | Oulun kaupunki | CC BY 4.0 (avoindata.suomi.fi, Oulu's datasets from the same WFS service, checked 2026-12-11) |
 | Municipal boundaries | Tilastokeskus (Statistics Finland) | CC BY 4.0 (Statistics Finland's terms for its open data, stat.fi, checked 2026-12-10) |

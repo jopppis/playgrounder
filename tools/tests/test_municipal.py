@@ -313,7 +313,8 @@ def test_sync_adds_new_units_in_the_datasets_cities_only():
         unit("hel:5", lat=60.25, supervised=True),
         unit("hel:6", lat=60.25, lon=24.6),  # Espoo
         unit("tku:7", lat=60.45, lon=22.3),  # Turku
-        unit("tku:8", lat=60.45, lon=22.5),  # Kaarina, OSM's
+        unit("tku:8", lat=60.45, lon=22.5),  # Kaarina
+        unit("tku:9", lat=60.25, lon=24.7),  # Espoo, not the dataset's
         unit("hel:9", lon=None),
         unit("tre:10", lat=60.26, planned=True),
     )
@@ -321,10 +322,12 @@ def test_sync_adds_new_units_in_the_datasets_cities_only():
         (2, "hel:5", "municipality", True, 1),
         (3, "hel:6", "municipality", False, 1),
         (4, "tku:7", "municipality", None, 1),
+        (5, "tku:8", "municipality", None, 1),
     ]
     assert outcome.outside == {"tku": 1}
     assert (outcome.no_point, outcome.planned) == (1, 1)
     assert outcome.place["tku:7"] == "Turku"
+    assert outcome.place["tku:8"] == "Kaarina"
 
 
 def test_sync_reviews_new_units_near_a_playground_and_takes_add_and_ignore():
