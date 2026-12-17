@@ -18,6 +18,8 @@ test('app starts', async ({ page }) => {
   await expect(searchField(page)).toBeVisible();
   await expect(home(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Leikkipuistokartta' })).toBeAttached();
+  // The panel shows the app's name above the search field.
+  await expect(page.locator('.panel-search').getByText('Leikkipuistokartta')).toBeVisible();
   // All of Finland has no progress. Only a municipality the map is zoomed in on has.
   await expect(sidebar(page).getByRole('region', { name: 'Vieraillut leikkipaikat' })).toBeHidden();
 });

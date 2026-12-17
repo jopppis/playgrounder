@@ -92,7 +92,7 @@ function UnnamedFilter() {
   );
 }
 
-/** All the filters, and how many playgrounds pass them: the Suodattimet page (board 2). */
+/** All the filters, and how many playgrounds pass them: the Suodattimet page. */
 export function FilterSection({ data }: { data: PlaygroundData }) {
   const current = filters.value;
 

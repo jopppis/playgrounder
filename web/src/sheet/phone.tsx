@@ -1,5 +1,5 @@
-// The layout on a phone (boards 1 to 6 and 13 of docs/map-layout-plan.md): the search field on
-// the map, and one bottom sheet over it, which holds one of:
+// The layout on a phone: the search field on the map, and one bottom sheet over it, which holds
+// one of:
 //
 // - home, low: the progress and the shortcuts. Valikko, or dragging it higher, raises it with
 //   the list of pages.

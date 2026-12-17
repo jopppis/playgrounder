@@ -1,5 +1,5 @@
-// The panel on a wide screen (boards 8 to 11 of docs/map-layout-plan.md), over the map at its
-// top left. It has the search field at its top, then one of:
+// The panel on a wide screen, over the map at its top left. It has the app's name and the search
+// field at its top, then one of:
 //
 // - home: the progress and the shortcuts, with Valikko's list below them, or the search
 //   results. The panel is as tall as they are.
@@ -50,6 +50,12 @@ export function WidePanel({ failed }: { failed: boolean }) {
   return (
     <div ref={panel} class={`wide-panel ${state}`}>
       <div class="panel-search">
+        {/* The heading on home names the app for screen readers. */}
+        {state !== 'collapsed' && (
+          <p class="app-name" aria-hidden="true">
+            Leikkipuistokartta
+          </p>
+        )}
         {/* The chevron and ☰ only while the panel shows home or nothing. */}
         <SearchField toggle={!full} />
         {failed && <p role="alert">{t('loadFailed')}</p>}

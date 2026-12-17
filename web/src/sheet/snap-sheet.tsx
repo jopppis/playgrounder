@@ -1,8 +1,7 @@
-// The bottom sheet on a phone, as CSS scroll snap (decision 11 of docs/map-layout-plan.md): a
-// transparent scroller below the search field holds a spacer as tall as itself, then the
-// sheet. Scrolling it moves the sheet, and the browser drags, flings and snaps. The snap points
-// are the spacer's top (closed), a marker in it (low), the sheet's top (full) and the end of the
-// scroll. A sheet shorter than the screen stops at its own height, as Chromium snaps to no point
+// The bottom sheet on a phone, as CSS scroll snap: a transparent scroller below the search
+// field holds a spacer as tall as itself, then the sheet. Scrolling it moves the sheet, and the
+// browser drags, flings and snaps. The snap points are the spacer's top (closed), a marker in it
+// (low), the sheet's top (full) and the end of the scroll. A sheet shorter than the screen stops at its own height, as Chromium snaps to no point
 // beyond the end, and a taller one scrolls on freely.
 //
 // While the sheet is still, a clip cuts the scroller off at the sheet's top, so that the map

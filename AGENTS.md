@@ -2,11 +2,9 @@
 
 A map of playgrounds in Finland, where people mark the ones they have visited. The Finnish name is Leikkipuistokartta.
 
-The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/1.0-plan.md` is its plan, and it records which steps are done. `docs/follow-ups.md` holds what's left of it. `docs/map-layout-plan.md` plans the move to the layout of a map app, with a search field on the map and a bottom sheet on phones. It went live on 2026-12-16, through pull request #139, and the plan records each step. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows deploy to with `--staging` or the `staging` target: the app, playgrounds and base map from any branch, by hand, or from a pull request with its `staging` label or "Deploy to staging" box (RUNBOOK, "Staging").
+The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/decisions.md` says why it is built as it is, and `docs/follow-ups.md` holds what's left to do. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows deploy to with `--staging` or the `staging` target: the app, playgrounds and base map from any branch, by hand, or from a pull request with its `staging` label or "Deploy to staging" box (RUNBOOK, "Staging").
 
 ## Architecture
-
-This is the target. Check the plan for what exists so far.
 
 - No backend. Everything is static files on bunny.net: one storage zone and one pull zone, served from one origin.
 - `manifest.json` is the only file that is never cached. It names the current content-hashed playground GeoJSON and the dated base map PMTiles files.
@@ -21,7 +19,7 @@ This is the target. Check the plan for what exists so far.
 - `tools/`: the `pg` Python command (package `pgtools`), with uv, ruff and pytest.
 - `data/`: master data.
 - `fixtures/`: test cases that `web/` and `tools/` share.
-- `docs/`: the plan and data documentation.
+- `docs/`: design decisions, follow-ups and data documentation.
 - `RUNBOOK.md`: operating procedures.
 - `CHANGELOG.md`: the changes in each release.
 
@@ -58,7 +56,7 @@ Staging holds one deploy at a time: the last one. The label leaves the base map 
 
 - Deliver changes as pull requests to `main`, not as direct pushes, unless the owner says otherwise. A push to `main` goes live.
 - Add a line under `## [Unreleased]` in `CHANGELOG.md` for each change that people using the site or working on the repo would notice, in the same pull request. Merging it releases it: the Release workflow turns Unreleased into a version named after the day, commits that to `main` and publishes the GitHub release (RUNBOOK, "Releases"). That commit is the one direct push to `main`. If `CHANGELOG.md` conflicts with `main`, update from `main` and put your lines back under `## [Unreleased]`, above the version that `main` has released since. The Release workflow fails if a line ends up in a released version. A correction to a released version needs the same edit to its release on GitHub: until the two agree, every Release run fails (RUNBOOK, "Releases", Corrections).
-- Keep dependencies few. The plan lists the intended ones (decision 4). App JS has a 50 KB gzip budget, not counting the map libraries (MapLibre, pmtiles and `@protomaps/basemaps`).
+- Keep dependencies few. `docs/decisions.md`, "Dependencies", lists them. App JS has a 50 KB gzip budget, not counting the map libraries (MapLibre, pmtiles and `@protomaps/basemaps`).
 - Prefer European providers.
 - Never overwrite a published PMTiles file in place. Upload it under a new dated name.
 - Pin every GitHub Action to a full commit SHA, with its exact version in a comment, such as `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. Renovate updates both. The repo's Actions settings refuse an action that isn't pinned.

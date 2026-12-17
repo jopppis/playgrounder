@@ -1,10 +1,10 @@
 # Follow-ups after the 1.0 cutover
 
-1.0 went live at https://leikkipuistokartta.fi on 2026-12-11 ([1.0-plan.md](1.0-plan.md), step 38). This file holds what was left of that plan. Each step says when it's done.
+1.0 went live at https://leikkipuistokartta.fi on 2026-12-11. This file holds what was left of its plan, which is in git history. Each step says when it's done.
 
 ## Steps
 
-1. **Check the first week, around 2026-12-18** (1.0 plan step 40).
+1. **Check the first week, around 2026-12-18.**
 
    The scoped API key can't read statistics or logs (it got 403 on 2026-12-11), so this is done in the Bunny dashboard, under CDN → `playgrounder-web`.
    - **Statistics**, from 2026-12-11 to 2026-12-18:

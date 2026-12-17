@@ -15,6 +15,11 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 - `pg reviews-sync` links the playgrounds in `data/reviews.parquet` to the reviews on these sites (RUNBOOK, "Sync review links"), and keeps the links people add or remove.
 - The changes file is version 2, with `reviews` in the patch: the review links an edit adds and removes. `pg apply-changes` reads both versions.
 
+### Changed
+
+- On a wide screen, the panel shows the name Leikkipuistokartta above the search field.
+- `docs/decisions.md` keeps what still matters from the 1.0 plan and the map layout plan: why the app is built as it is, and the fallbacks. Both plans are finished and removed.
+
 ## [2026.12.17.9] - 2026-12-17
 
 ### Changed
