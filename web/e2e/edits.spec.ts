@@ -140,6 +140,9 @@ test('Sulje and Escape ask before they close a form, and its own Peruuta does no
   await expect(dialog).toBeHidden();
 
   await edit.click();
+  // The form's Escape listener and its open state are set after the next paint, as the heading
+  // takes the focus. An Escape before that would close the form without asking.
+  await expect(heading).toBeFocused();
   await name.fill('Uusi nimi');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();
