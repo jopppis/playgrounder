@@ -10,8 +10,9 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ### Changed
 
-- Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu also show OSM playgrounds that are more than 200 m from one in the city's own data: 1,558 more.
-- `pg osm-sync` adds a new OSM playground only more than 200 m from a municipal one, and records a new element within 30 m of one added before it as a tombstone, a double, instead of listing it for review.
+- Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu also show OSM playgrounds that are more than 200 m from one in the city's own data.
+- No two playgrounds from OpenStreetMap are closer than 100 m to each other or to one from a city's data. 612 that were on the map are gone, and visits to them no longer show.
+- `pg osm-sync` adds a new OSM playground only more than 200 m from a municipal one, and records a new element within 30 m of one added before it as a tombstone, a double, instead of listing it for review. It also makes an OSM playground within 100 m of one that comes before it a tombstone.
 
 ## [2026.12.16.2] - 2026-12-16
 

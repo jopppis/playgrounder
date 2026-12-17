@@ -72,6 +72,7 @@ The map shows playgrounds anyone may use for free. An OSM playground is `exclude
   - those within 30 m only of new elements added before them. Each is likely the same playground mapped twice, so it becomes a tombstone, which the report lists as a double.
 
   Named elements go first, then nodes, ways and relations, each by ID.
+- **Spacing:** no two active playgrounds are closer than 100 m, unless both are `municipality` or `manual` rows. Once the rules above have run, an active `osm` row within 100 m of an active playground that comes before it becomes a tombstone. `municipality` and `manual` rows, and the elements named in `--add`, come first and always stay. Then named rows, then older IDs. A tombstone is final, so a playground removed this way doesn't come back, and visits to it leave the map. These don't count toward the 5% limit below.
 - A row that changes gets `rev` one higher and the sync's time as `updated_at`.
 - **Nothing is written** if more than 5% of the active `osm` rows would go, as tombstones or excluded, because a partial Overpass response looks like that. `--allow-removals` lifts the limit. Nor is anything written if Overpass says it cut the result short, or if the result fails `pg validate`.
 

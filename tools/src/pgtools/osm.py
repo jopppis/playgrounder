@@ -11,7 +11,10 @@ It makes one Overpass request for every leisure=playground in Finland, then:
   data comes first, and ones the map leaves out. Named elements go first, then nodes, ways
   and relations. One within 30 m of a record goes to the report for review. --add adds it
   anyway, and --ignore records it as a tombstone, so that it isn't proposed again. One
-  within 30 m only of new elements added before it is a double, recorded as a tombstone.
+  within 30 m only of new elements added before it is a double, recorded as a tombstone;
+- makes an active OSM record a tombstone when it is within 100 m of a playground that comes
+  before it: a municipal or manual one, an element named in --add, then named records, then
+  older IDs. Municipal and manual records stay, however close.
 
 It writes nothing if more than 5% of the active OSM records would go, as tombstones or
 excluded, because a partial Overpass response looks like playgrounds vanishing.
@@ -73,6 +76,8 @@ REPORT = "report.md"
 # A new element within this of a municipal record of any status isn't added: the city's
 # data comes first, named or not, and also when it says a playground is gone.
 OPEN_DATA_M = 200.0
+# No two active playgrounds closer than this, unless both are municipal or manual.
+SPACING_M = 100.0
 MIN_MOVE_M = 5.0
 NEAR_M = 30.0
 MAX_LOSS = 0.05
@@ -175,6 +180,8 @@ class Outcome:
     ignored: list[Playground] = field(default_factory=list)
     # tombstones for new elements near new ones added before them, with that one and metres
     doubles: list[tuple[Playground, Playground, float]] = field(default_factory=list)
+    # tombstones for OSM records within SPACING_M of one that comes first, with it and metres
+    too_close: list[tuple[Playground, Playground, float]] = field(default_factory=list)
     near_open_data: int = 0  # new elements within OPEN_DATA_M of a municipal record
     not_added: Counter[str] = field(default_factory=Counter)  # new elements left out, by tag
     unknown: list[str] = field(default_factory=list)  # --add and --ignore refs to no new element
@@ -227,10 +234,53 @@ def sync(
         outcome.removed += row.active
         outcome.place[row.source_ref or ""] = m.name_fi
     rows = [changed.get(r.id, r) for r in rows]
-    outcome.rows, outcome.added, outcome.review, outcome.ignored = add_new(
+    rows, outcome.added, outcome.review, outcome.ignored = add_new(
         rows, new, now, add, ignore, "osm", outcome.doubles
     )
+    outcome.rows, outcome.too_close = space_out(rows, now, add)
+    gone = {r.id for r, _, _ in outcome.too_close}
+    outcome.added = [r for r in outcome.added if r.id not in gone]
     return outcome
+
+
+def space_out(
+    rows: list[Playground], now: datetime, add: Iterable[str] = ()
+) -> tuple[list[Playground], list[tuple[Playground, Playground, float]]]:
+    """The rows with each active OSM record within SPACING_M of an active playground that
+    comes before it made a tombstone, and those tombstones, each with the nearest playground
+    that stays and the metres to it. Municipal and manual records, and records of the
+    elements in `add`, come first and always stay. Then named records, then older IDs."""
+    add = set(add)
+    active = [r for r in rows if r.active]
+    if not active:
+        return rows, []
+
+    def fixed(row: Playground) -> bool:
+        return row.source != "osm" or row.source_ref in add
+
+    def rank(i: int) -> tuple[bool, bool, int]:
+        return (not fixed(active[i]), active[i].name is None, active[i].id)
+
+    points = geo.to_tm35([r.lon for r in active], [r.lat for r in active])
+    near: dict[int, list[tuple[float, int]]] = {}
+    for i, j, gap in geo.close_pairs(points, SPACING_M):
+        if gap < SPACING_M:
+            near.setdefault(i, []).append((gap, j))
+            near.setdefault(j, []).append((gap, i))
+    kept: set[int] = set()
+    too_close: dict[int, tuple[Playground, float]] = {}
+    for i in sorted(range(len(active)), key=rank):
+        stays = [(gap, active[j].id, j) for gap, j in near.get(i, []) if j in kept]
+        if fixed(active[i]) or not stays:
+            kept.add(i)
+        else:
+            gap, _, j = min(stays)
+            too_close[active[i].id] = (active[j], gap)
+    rows = [
+        replace(r, status="deleted", rev=r.rev + 1, updated_at=now) if r.id in too_close else r
+        for r in rows
+    ]
+    return rows, [(r, *too_close[r.id]) for r in rows if r.id in too_close]
 
 
 def near_open_data(rows: list[Playground], elements: list[Element]) -> set[str]:
@@ -424,6 +474,8 @@ def summary(outcome: Outcome) -> list[str]:
         f"Ignored with --ignore: {len(o.ignored):,}",
         f"Within {NEAR_M:g} m of a new playground added before them, now tombstones:"
         f" {len(o.doubles):,}",
+        f"Within {SPACING_M:g} m of a playground that comes first, now tombstones:"
+        f" {len(o.too_close):,}",
         f"New but left out, not added: {sum(o.not_added.values()):,}"
         + (f" ({not_added})" if not_added else ""),
         f"New within {OPEN_DATA_M:g} m of a municipal playground, skipped: {o.near_open_data:,}",
@@ -498,6 +550,15 @@ def report(outcome: Outcome, timestamp: str, problem: list[str]) -> str:
     lines += section("Back on the map", [f"- {label(r)}, {where(r)}" for r in o.back])
     lines += section("Gone from OSM", [f"- {label(r)}, {where(r)}" for r in o.vanished])
     lines += section("Ignored", [f"- {label(r)}, {where(r)}" for r in o.ignored])
+    lines += section(
+        "Too close",
+        [
+            f"- {label(r)}, {where(r)}: {gap:.0f} m from {label(kept)}, {link(kept.source_ref)}"
+            for r, kept, gap in o.too_close
+        ],
+        f"Each was within {SPACING_M:g} m of a playground that comes before it: a municipal"
+        " or manual one, then a named one, then an older one. It is now a tombstone.",
+    )
     lines += section(
         "Doubles",
         [
