@@ -60,6 +60,7 @@ const fi = {
   // Read after Suodattimet while filters hide playgrounds. Its badge shows the number.
   filtersOn: (n: number) => `${formatNumber(n)} käytössä`,
   backupDue: 'varmuuskopio kannattaa tehdä',
+  closeReminder: 'Sulje muistutus',
   search: 'Hae leikkipaikkaa',
   searchPlaceholder: 'Hae nimellä tai kunnalla',
   clearSearch: 'Tyhjennä haku',
@@ -319,6 +320,7 @@ const en: Strings = {
   menu: 'Menu',
   filtersOn: (n) => `${formatNumber(n)} on`,
   backupDue: 'time to make a backup',
+  closeReminder: 'Close reminder',
   search: 'Search for a playground',
   searchPlaceholder: 'Search by name or municipality',
   clearSearch: 'Clear search',

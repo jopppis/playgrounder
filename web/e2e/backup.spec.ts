@@ -89,7 +89,7 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeHidden();
 });
 
-test('a due backup shows a reminder until hidden, and a badge on Omat tiedot', async ({ page }) => {
+test('a due backup shows a reminder until closed, and a badge on Omat tiedot', async ({ page }) => {
   // A visit made 15 days ago, with no backup since.
   const now = Date.now();
   await page.clock.setFixedTime(now - 15 * 24 * 60 * 60 * 1000);
@@ -108,9 +108,9 @@ test('a due backup shows a reminder until hidden, and a badge on Omat tiedot', a
   });
   await expect(reminder).toBeVisible();
   await expect(shortcut).toBeVisible();
-  await sidebar(page).getByRole('button', { name: 'Piilota' }).click();
+  await sidebar(page).getByRole('button', { name: 'Sulje muistutus' }).click();
   await expect(reminder).toBeHidden();
-  await expect.poll(() => storedSetting(page, 'backupReminderHidden')).toBe(true);
+  await expect.poll(() => storedSetting(page, 'backupReminderClosedAt')).toBe('');
   await page.reload();
   await expect(shortcut).toBeVisible();
   await expect(reminder).toBeHidden();

@@ -6,6 +6,7 @@ import {
   makeBackup,
   REMIND_CHANGES,
   readBackup,
+  reminderClosed,
   summarizeImport,
 } from './backup';
 import { type Edit, FIRST_ADDED_ID } from './edits';
@@ -330,6 +331,21 @@ describe('edits in a backup', () => {
       unsaved: 2,
       due: false,
     });
+  });
+});
+
+describe('reminderClosed', () => {
+  it('stays closed until the next backup', () => {
+    expect(reminderClosed(undefined, undefined)).toBe(false);
+    expect(reminderClosed(undefined, T1)).toBe(false);
+    // Closed before the first backup.
+    expect(reminderClosed('', undefined)).toBe(true);
+    expect(reminderClosed('', T1)).toBe(false);
+    // Closed after the backup at T1.
+    expect(reminderClosed(T1, T1)).toBe(true);
+    expect(reminderClosed(T1, T2)).toBe(false);
+    // The data was deleted, and with it the time of the last backup.
+    expect(reminderClosed(T1, undefined)).toBe(false);
   });
 });
 
