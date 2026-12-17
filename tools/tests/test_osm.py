@@ -41,7 +41,7 @@ def test_left_out(tags, why):
 # pg osm-sync
 
 NOW = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
-# West of Espoo, so outside the cities where municipal data comes first.
+# West of Espoo.
 KIRKKONUMMI = Municipality("257", "Kirkkonummi", "Kyrkslätt", shapely.box(24.2, 60.1, 24.5, 60.3))
 MUNICIPALITIES = [HELSINKI, ESPOO, KIRKKONUMMI]
 # About 1.1 m of latitude.
@@ -205,17 +205,21 @@ def test_an_element_near_two_gone_records_takes_over_neither():
 
 
 def test_new_elements():
-    rows = [record(1, name=None), record(5, lat=60.21, source="manual", source_ref=None)]
+    rows = [
+        record(1, name=None),
+        record(2, lat=60.25, source="municipality", source_ref="hel:2"),
+        record(5, lat=60.21, source="manual", source_ref=None),
+    ]
     near = 60.21 + 20 * M
 
     outcome = sync(
         rows,
         element("osm:node/1"),
-        element("osm:way/30", lat=60.23),  # near node 31, and nodes go first
+        element("osm:way/30", lat=60.23),  # near node 31, and named ones go first
         element("osm:node/31", lat=60.23 + 10 * M, name="Uusi"),
         element("osm:node/32", lat=near),  # near record 5
         element("osm:node/33", lat=60.24, access="private"),
-        element("osm:node/34", lon=24.94, lat=60.17),  # in Helsinki
+        element("osm:node/34", lat=60.25 + 150 * M),  # near municipal record 2
         element("osm:node/35", lat=near + 4 * M),
         element("osm:node/36", lat=near - 4 * M),
         add=["osm:node/35", "osm:way/99"],
@@ -236,13 +240,117 @@ def test_new_elements():
     assert [(r.id, r.source_ref, r.status) for r in outcome.ignored] == [
         (8, "osm:node/36", "deleted")
     ]
-    assert [(e.ref, r.id, round(gap)) for e, r, gap in outcome.review] == [
-        ("osm:node/32", 5, 22),
-        ("osm:way/30", 6, 11),
-    ]
+    assert [(e.ref, r.id, round(gap)) for e, r, gap in outcome.review] == [("osm:node/32", 5, 22)]
+    assert [
+        (r.id, r.source_ref, r.status, kept.id, round(gap)) for r, kept, gap in outcome.doubles
+    ] == [(9, "osm:way/30", "deleted", 6, 11)]
     assert outcome.not_added == {"access=private": 1}
-    assert outcome.skipped == 1
+    assert outcome.near_open_data == 1
     assert outcome.unknown == ["osm:way/99"]
+
+
+def test_municipal_records_keep_out_new_elements_within_200_m_even_as_tombstones():
+    rows = [
+        record(1, source="municipality", source_ref="hel:1"),
+        record(2, lat=60.22, source="municipality", source_ref="hel:2", status="deleted"),
+    ]
+
+    outcome = sync(
+        rows,
+        element("osm:node/10", lat=60.2 + 170 * M, name="Leikkipuisto"),  # 189 m, named
+        element("osm:node/11", lat=60.2 - 190 * M),  # 211 m
+        element("osm:node/12", lat=60.22 + 100 * M),  # 111 m from a tombstone
+    )
+
+    assert outcome.near_open_data == 2
+    assert [r.source_ref for r in outcome.added] == ["osm:node/11"]
+
+
+def test_osm_records_within_100_m_of_one_that_comes_first_become_tombstones():
+    rows = [
+        record(1, name=None),
+        record(2, lat=60.2 + 50 * M),  # named, so it comes before 1
+        record(3, lat=60.2 + 135 * M, name=None),  # 95 m from 2, 150 m from 1
+        record(4, lat=60.2 + 300 * M, source="manual", source_ref=None),
+        record(5, lat=60.2 + 330 * M, source="manual", source_ref=None),
+        record(6, lat=60.2 + 400 * M),  # 111 m from 4, 78 m from 5
+        record(7, lat=60.2 + 520 * M, name=None),  # 132 m from 6, 210 m from 5
+    ]
+    elements = [element(r.source_ref, lat=r.lat, name=r.name) for r in rows if r.source == "osm"]
+
+    outcome = sync(rows, *elements)
+
+    assert [(r.id, r.status, kept.id, round(gap)) for r, kept, gap in outcome.too_close] == [
+        (1, "deleted", 2, 56),
+        (3, "deleted", 2, 95),
+        (6, "deleted", 5, 78),
+    ]
+    assert [r.id for r in outcome.rows if r.active] == [2, 4, 5, 7]
+    assert outcome.removed == 3, "they count toward the limit"
+
+
+def test_osm_records_within_200_m_of_a_municipal_record_become_tombstones():
+    rows = [
+        record(1, source="municipality", source_ref="hel:1", status="deleted"),
+        record(2, lat=60.2 + 170 * M),  # 189 m, named
+        record(3, lat=60.2 - 190 * M),  # 211 m
+    ]
+    elements = [element(r.source_ref, lat=r.lat, name=r.name) for r in rows[1:]]
+
+    outcome = sync(rows, *elements)
+
+    assert [(r.id, kept.id, round(gap)) for r, kept, gap in outcome.too_close] == [(2, 1, 189)]
+    assert [r.id for r in outcome.rows if r.active] == [3]
+
+
+def test_an_element_mapped_again_near_a_municipal_record_takes_over_the_record():
+    rows = [
+        record(1, source="municipality", source_ref="hel:1"),
+        record(2, lat=60.2 + 190 * M),  # 211 m
+    ]
+
+    outcome = sync(rows, element("osm:way/9", lat=60.2 + 166 * M, name="Leikkipuisto 2"))
+
+    two = by_id(outcome)[2]
+    assert (two.source_ref, two.status) == ("osm:way/9", "deleted")
+    assert [(r.id, kept.id, round(gap)) for r, kept, gap in outcome.too_close] == [(2, 1, 185)]
+    assert outcome.near_open_data == 0
+    assert outcome.vanished == outcome.remapped == []
+
+
+def test_an_added_element_stays_however_close():
+    rows = [record(1)]
+
+    outcome = sync(
+        rows,
+        element("osm:node/1", name="Leikkipuisto 1"),
+        element("osm:node/2", lat=60.2 + 20 * M),
+        add=["osm:node/2"],
+    )
+
+    assert [r.source_ref for r in outcome.added] == ["osm:node/2"]
+    assert [(r.id, kept.id) for r, kept, _ in outcome.too_close] == [(1, 2)]
+
+
+def test_add_naming_a_record_doesnt_keep_it():
+    rows = [record(1), record(2, lat=60.2 + 50 * M, name=None)]
+    elements = [element(r.source_ref, lat=r.lat, name=r.name) for r in rows]
+
+    outcome = sync(rows, *elements, add=["osm:node/2"])
+
+    assert [(r.id, kept.id) for r, kept, _ in outcome.too_close] == [(2, 1)]
+    assert outcome.unknown == ["osm:node/2"]
+
+
+def test_a_record_too_close_isnt_also_listed_as_moved():
+    rows = [record(1), record(2, lat=60.21, name=None)]
+
+    outcome = sync(
+        rows, element("osm:node/1", name="Leikkipuisto 1"), element("osm:node/2", lat=60.2 + 40 * M)
+    )
+
+    assert [r.id for r, _, _ in outcome.too_close] == [2]
+    assert outcome.moved == []
 
 
 def test_problems_stop_the_write():
@@ -251,15 +359,16 @@ def test_problems_stop_the_write():
 
     one_gone = sync(rows, *elements[1:])
     two_gone = sync(rows, *elements[2:])
-    too_close = sync(rows, element("osm:node/1", lat=60.202, name="Leikkipuisto 1"), *elements[1:])
+    # Moved out of Finland, which pg validate refuses.
+    moved_out = sync(rows, element("osm:node/1", lat=50.0, name="Leikkipuisto 1"), *elements[1:])
 
     assert osm.problems(one_gone, MUNICIPALITIES, allow_removals=False) == []
     [problem] = osm.problems(two_gone, MUNICIPALITIES, allow_removals=False)
     assert problem.startswith("2 of the 20 active OSM records would go")
     assert osm.problems(two_gone, MUNICIPALITIES, allow_removals=True) == []
-    found = osm.problems(too_close, MUNICIPALITIES, allow_removals=True)
+    found = osm.problems(moved_out, MUNICIPALITIES, allow_removals=True)
     assert found[0] == "The result fails pg validate:"
-    assert "are 0.0 m apart" in found[1]
+    assert "outside Finland's bounding box" in found[1]
 
 
 def test_run(tmp_path, capsys):

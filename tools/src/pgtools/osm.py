@@ -7,13 +7,18 @@ It makes one Overpass request for every leisure=playground in Finland, then:
 - makes a record a tombstone when its element is gone from OSM. When one new element is
   within 30 m of it, and of no other such record, the element was mapped again: the record
   takes the element's source_ref and keeps its ID;
-- adds new elements, except ones in the cities where municipal data comes first, ones the map
-  leaves out, and ones within 30 m of a record or of another new element, which go to the
-  report for review. --add adds such an element anyway, and --ignore records it as a
-  tombstone, so that it isn't proposed again.
+- adds new elements, except ones within 200 m of a municipal record, where the city's
+  data comes first, and ones the map leaves out. Named elements go first, then nodes, ways
+  and relations. One within 30 m of a record goes to the report for review. --add adds it
+  anyway, and --ignore records it as a tombstone, so that it isn't proposed again. One
+  within 30 m only of new elements added before it is a double, recorded as a tombstone;
+- makes an active OSM record a tombstone when it is within 200 m of a municipal record, or
+  within 100 m of a playground that comes before it: a municipal or manual one, an element
+  named in --add, then named records, then older IDs. Municipal and manual records stay,
+  however close.
 
-It writes nothing if more than 5% of the active OSM records would go, as tombstones or
-excluded, because a partial Overpass response looks like playgrounds vanishing.
+It writes nothing if more than 5% of the active OSM records would go, as tombstones, also
+for spacing, or excluded, because a partial Overpass response looks like playgrounds vanishing.
 --allow-removals lifts that limit. Nor does it write anything if Overpass reports a problem
 or the result fails pg validate.
 
@@ -69,17 +74,11 @@ OUT = schema.REPO / "build" / "osm"
 RESPONSE = "overpass.json"
 REPORT = "report.md"
 
-# Municipal data comes first in these cities, so new OSM elements
-# in them are skipped, as in 0.x.
-MUNICIPAL_DATA_CITIES = {
-    "091": "Helsinki",
-    "049": "Espoo",
-    "092": "Vantaa",
-    "235": "Kauniainen",
-    "853": "Turku",
-    "837": "Tampere",
-    "564": "Oulu",
-}
+# A new element within this of a municipal record of any status isn't added: the city's
+# data comes first, named or not, and also when it says a playground is gone.
+OPEN_DATA_M = 200.0
+# No two active playgrounds closer than this, unless both are municipal or manual.
+SPACING_M = 100.0
 MIN_MOVE_M = 5.0
 NEAR_M = 30.0
 MAX_LOSS = 0.05
@@ -180,7 +179,11 @@ class Outcome:
     vanished: list[Playground] = field(default_factory=list)  # now tombstones
     review: list[tuple[Element, Playground, float]] = field(default_factory=list)
     ignored: list[Playground] = field(default_factory=list)
-    skipped: int = 0  # new elements in the municipal-data cities
+    # tombstones for new elements near new ones added before them, with that one and metres
+    doubles: list[tuple[Playground, Playground, float]] = field(default_factory=list)
+    # tombstones for OSM records within SPACING_M of one that comes first, with it and metres
+    too_close: list[tuple[Playground, Playground, float]] = field(default_factory=list)
+    near_open_data: int = 0  # new elements within OPEN_DATA_M of a municipal record
     not_added: Counter[str] = field(default_factory=Counter)  # new elements left out, by tag
     unknown: list[str] = field(default_factory=list)  # --add and --ignore refs to no new element
     removed: int = 0  # active records that go, as tombstones or excluded
@@ -205,19 +208,23 @@ def sync(
     outcome.place = {ref: m.name_fi for ref, m in city.items()}
 
     known = {r.source_ref for r in rows if r.source_ref}
+    fresh = sorted((e for e in elements if e.ref not in known), key=_new_order)
+    # A record whose element was mapped again keeps its ID, also near a municipal record.
+    gone = [r for r in osm if r.source_ref not in by_ref]
+    remapped = mapped_again(
+        gone, [e for e in fresh if not left_out(e.tags) and e.ref not in add | ignore]
+    )
+    taken = set(remapped.values())
+    fresh = [e for e in fresh if e.ref not in taken]
+    covered = near_open_data(rows, fresh)
     new = []
-    for e in sorted(elements, key=_osm_order):
-        if e.ref in known:
-            continue
-        if city[e.ref].code in MUNICIPAL_DATA_CITIES:
-            outcome.skipped += 1
+    for e in fresh:
+        if e.ref in covered:
+            outcome.near_open_data += 1
         elif why := left_out(e.tags):
             outcome.not_added[why] += 1
         else:
             new.append(e)
-    gone = [r for r in osm if r.source_ref not in by_ref]
-    remapped = mapped_again(gone, [e for e in new if e.ref not in add | ignore])
-    new = [e for e in new if e.ref not in set(remapped.values())]
     outcome.unknown = sorted((add | ignore) - {e.ref for e in new})
 
     matched = [(r, by_ref[ref]) for r in osm if (ref := remapped.get(r.id, r.source_ref)) in by_ref]
@@ -232,10 +239,89 @@ def sync(
         outcome.removed += row.active
         outcome.place[row.source_ref or ""] = m.name_fi
     rows = [changed.get(r.id, r) for r in rows]
-    outcome.rows, outcome.added, outcome.review, outcome.ignored = add_new(
-        rows, new, now, add, ignore, "osm"
+    rows, outcome.added, outcome.review, outcome.ignored = add_new(
+        rows, new, now, add, ignore, "osm", outcome.doubles
     )
+    added = {r.source_ref for r in outcome.added}
+    outcome.rows, outcome.too_close = space_out(rows, now, add & added)
+    spaced = {r.id for r, _, _ in outcome.too_close}
+    was_active = {r.id for r in osm if r.active}
+    outcome.removed += len(spaced & was_active)
+    outcome.added = [r for r in outcome.added if r.id not in spaced]
+    outcome.remapped = [c for c in outcome.remapped if c[1].id not in spaced]
+    outcome.renamed = [c for c in outcome.renamed if c[1].id not in spaced]
+    outcome.moved = [c for c in outcome.moved if c[0].id not in spaced]
+    outcome.back = [r for r in outcome.back if r.id not in spaced]
     return outcome
+
+
+def space_out(
+    rows: list[Playground], now: datetime, add: Iterable[str] = ()
+) -> tuple[list[Playground], list[tuple[Playground, Playground, float]]]:
+    """The rows with these active OSM records made tombstones: each within OPEN_DATA_M of a
+    municipal record of any status, and each within SPACING_M of an active playground that
+    comes before it. Municipal and manual records, and records of the elements in `add`,
+    come first and always stay. Then named records, then older IDs. Also returns the
+    tombstones, each with the nearest playground that keeps it out and the metres to it."""
+    add = set(add)
+    active = [r for r in rows if r.active]
+    if not active:
+        return rows, []
+    too_close: dict[int, tuple[Playground, float]] = {}
+    municipal = [r for r in rows if r.source == "municipality"]
+    osm = [r for r in active if r.source == "osm"]
+    if municipal and osm:
+        city = geo.to_tm35([r.lon for r in municipal], [r.lat for r in municipal])
+        points = geo.to_tm35([r.lon for r in osm], [r.lat for r in osm])
+        nearest, gaps = shapely.STRtree(city).query_nearest(
+            points, max_distance=OPEN_DATA_M, return_distance=True
+        )
+        for (i, j), gap in zip(nearest.T.tolist(), gaps.tolist(), strict=True):
+            if osm[i].id not in too_close:
+                too_close[osm[i].id] = (municipal[j], gap)
+    active = [r for r in active if r.id not in too_close]
+
+    def fixed(row: Playground) -> bool:
+        return row.source != "osm" or row.source_ref in add
+
+    def rank(i: int) -> tuple[bool, bool, int]:
+        return (not fixed(active[i]), active[i].name is None, active[i].id)
+
+    points = geo.to_tm35([r.lon for r in active], [r.lat for r in active])
+    near: dict[int, list[tuple[float, int]]] = {}
+    for i, j, gap in geo.close_pairs(points, SPACING_M):
+        if gap < SPACING_M:
+            near.setdefault(i, []).append((gap, j))
+            near.setdefault(j, []).append((gap, i))
+    kept: set[int] = set()
+    for i in sorted(range(len(active)), key=rank):
+        stays = [(gap, active[j].id, j) for gap, j in near.get(i, []) if j in kept]
+        if fixed(active[i]) or not stays:
+            kept.add(i)
+        else:
+            gap, _, j = min(stays)
+            too_close[active[i].id] = (active[j], gap)
+    rows = [
+        replace(r, status="deleted", rev=r.rev + 1, updated_at=now) if r.id in too_close else r
+        for r in rows
+    ]
+    return rows, [(r, *too_close[r.id]) for r in rows if r.id in too_close]
+
+
+def near_open_data(rows: list[Playground], elements: list[Element]) -> set[str]:
+    """The refs of the elements within OPEN_DATA_M of a municipal record of any status."""
+    municipal = [r for r in rows if r.source == "municipality"]
+    if not municipal or not elements:
+        return set()
+    tree = shapely.STRtree(geo.to_tm35([r.lon for r in municipal], [r.lat for r in municipal]))
+    points = geo.to_tm35([e.lon for e in elements], [e.lat for e in elements])
+    near, _ = tree.query(points, predicate="dwithin", distance=OPEN_DATA_M)
+    return {elements[i].ref for i in set(near.tolist())}
+
+
+def _new_order(element: Element) -> tuple[bool, int, int]:
+    """Named elements first, then nodes, ways and relations, each by ID."""
+    return (element.name is None, *_osm_order(element))
 
 
 def _osm_order(element: Element) -> tuple[int, int]:
@@ -318,11 +404,15 @@ def add_new(
     add: set[str],
     ignore: set[str],
     source: str,
+    doubles: list[tuple[Playground, Playground, float]] | None = None,
 ) -> tuple[list[Playground], list[Playground], list[Review], list[Playground]]:
     """The rows with the new elements added, except those within NEAR_M of a record or of
     an element added before them, which go to review. Elements are anything with ref, lon,
     lat, name and supervised. Returns the rows, the added, the ones to review and the
-    ignored."""
+    ignored.
+
+    Given a `doubles` list, an element within NEAR_M only of elements added before it
+    becomes a tombstone instead, and goes in the list with the nearest of them."""
     rows = list(rows)
     added: dict[int, Playground] = {}
     review: list[Review] = []
@@ -337,14 +427,19 @@ def add_new(
     for i, j, gap in geo.close_pairs(points, NEAR_M):
         earlier.setdefault(j, []).append((i, gap))
     for k, element in enumerate(new):
+        double = None
         if element.ref not in add | ignore:
-            near = [(gap, added[i].id, added[i]) for i, gap in earlier.get(k, []) if i in added]
-            for i in tree.query(points[k], predicate="dwithin", distance=NEAR_M).tolist():
-                near.append((float(shapely.distance(points[k], existing[i])), rows[i].id, rows[i]))
-            if near:
-                gap, _, record = min(near)
-                review.append((element, record, gap))
+            near_new = [(gap, added[i].id, added[i]) for i, gap in earlier.get(k, []) if i in added]
+            near_old = [
+                (float(shapely.distance(points[k], existing[i])), rows[i].id, rows[i])
+                for i in tree.query(points[k], predicate="dwithin", distance=NEAR_M).tolist()
+            ]
+            if near_old or (near_new and doubles is None):
+                gap, _, nearest = min(near_old + near_new)
+                review.append((element, nearest, gap))
                 continue
+            if near_new:
+                double = min(near_new)
         record = Playground(
             id=next_id,
             lon=element.lon,
@@ -354,12 +449,14 @@ def add_new(
             source_ref=element.ref,
             supervised=element.supervised,
             updated_at=now,
-            status="deleted" if element.ref in ignore else "active",
+            status="deleted" if element.ref in ignore or double else "active",
         )
         next_id += 1
         rows.append(record)
         if element.ref in ignore:
             ignored.append(record)
+        elif double and doubles is not None:
+            doubles.append((record, double[2], double[0]))
         else:
             added[k] = record
     return sorted(rows, key=lambda r: r.id), list(added.values()), review, ignored
@@ -400,9 +497,13 @@ def summary(outcome: Outcome) -> list[str]:
         f"Gone from OSM, now tombstones: {len(o.vanished):,}",
         f"To review, within {NEAR_M:g} m of another playground: {len(o.review):,}",
         f"Ignored with --ignore: {len(o.ignored):,}",
+        f"Within {NEAR_M:g} m of a new playground added before them, now tombstones:"
+        f" {len(o.doubles):,}",
+        f"Within {OPEN_DATA_M:g} m of a municipal playground, or {SPACING_M:g} m of one that"
+        f" comes first, now tombstones: {len(o.too_close):,}",
         f"New but left out, not added: {sum(o.not_added.values()):,}"
         + (f" ({not_added})" if not_added else ""),
-        f"New in the cities where municipal data comes first, skipped: {o.skipped:,}",
+        f"New within {OPEN_DATA_M:g} m of a municipal playground, skipped: {o.near_open_data:,}",
         f"Active OSM records that go: {o.removed:,} of {o.active_before:,} ({share:.1%};"
         f" the limit is {MAX_LOSS:.0%})",
     ]
@@ -448,7 +549,7 @@ def report(outcome: Outcome, timestamp: str, problem: list[str]) -> str:
             f" {gap:.0f} m from {label(r)}, {link(r.source_ref)}"
             for e, r, gap in o.review
         ],
-        "Each is within 30 m of another playground, so it may be the same one."
+        f"Each is within {NEAR_M:g} m of another playground, so it may be the same one."
         " To add some anyway, run `pg osm-sync --add osm:way/123 osm:node/456`. To keep them"
         " out for good, use `--ignore` instead, which records them as tombstones.",
     )
@@ -474,6 +575,28 @@ def report(outcome: Outcome, timestamp: str, problem: list[str]) -> str:
     lines += section("Back on the map", [f"- {label(r)}, {where(r)}" for r in o.back])
     lines += section("Gone from OSM", [f"- {label(r)}, {where(r)}" for r in o.vanished])
     lines += section("Ignored", [f"- {label(r)}, {where(r)}" for r in o.ignored])
+    lines += section(
+        "Too close",
+        [
+            f"- {label(r)}, {where(r)}: {gap:.0f} m from {label(kept)}, {link(kept.source_ref)}"
+            for r, kept, gap in o.too_close
+        ],
+        f"Each was within {OPEN_DATA_M:g} m of a municipal playground, or within"
+        f" {SPACING_M:g} m of a playground that comes before it: a municipal or manual one,"
+        " then a named one, then an older one. It is now a tombstone.",
+    )
+    spaced = {r.id for r, _, _ in o.too_close}
+    lines += section(
+        "Doubles",
+        [
+            f"- {label(r)}, {where(r)}: {gap:.0f} m from {label(kept)}, {link(kept.source_ref)}"
+            + (", which is too close to another and also a tombstone" if kept.id in spaced else "")
+            for r, kept, gap in o.doubles
+        ],
+        f"Each new element is within {NEAR_M:g} m of one added before it, so it is likely the"
+        " same playground mapped twice. It is recorded as a tombstone, so it isn't proposed"
+        " again.",
+    )
     lines += section(
         "Not new elements",
         [f"- {ref}" for ref in o.unknown],

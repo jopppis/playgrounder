@@ -66,9 +66,13 @@ The map shows playgrounds anyone may use for free. An OSM playground is `exclude
 - **Found elements:** a row whose `source_ref` names an element takes the element's name, and its point if it moved 5 m or more, unless `manual_fields` lists the field. The name is the `name:fi` tag, or `name` where there is none. 0.x read only `name`, which in a Swedish-speaking municipality is often the Swedish one. The row's status follows the rule above, `active` or `excluded`. Tombstones stay as they are.
 - **Gone elements:** a row whose element is gone from OSM becomes a tombstone, unless the playground was mapped again, for example as an area in place of a node. That shows as one new element within 30 m of the row and of no other row whose element is gone. The row then takes that element's `source_ref` and keeps its ID, so visits to it stay.
 - **New elements** become `active` rows with new IDs, except:
-  - those in Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, where municipal data comes first;
+  - those within 200 m of a `municipality` row of any status, named or not. The city's data comes first, also when it says a playground is gone;
   - those the rule leaves out;
-  - those within 30 m of a row of any status, or of a new element added before them. Nodes go first, then ways, then relations, each by ID. These are listed for review. `--add REF` adds one anyway, and `--ignore REF` records it as a tombstone, so that it isn't listed again.
+  - those within 30 m of a row of any status. These are listed for review. `--add REF` adds one anyway, and `--ignore REF` records it as a tombstone, so that it isn't listed again;
+  - those within 30 m only of new elements added before them. Each is likely the same playground mapped twice, so it becomes a tombstone, which the report lists as a double.
+
+  Named elements go first, then nodes, ways and relations, each by ID.
+- **Spacing:** no active `osm` row is within 200 m of a `municipality` row of any status, and no two active playgrounds are closer than 100 m, unless both are `municipality` or `manual` rows. Once the rules above have run, an active `osm` row within 200 m of a `municipality` row, or within 100 m of an active playground that comes before it, becomes a tombstone. `municipality` and `manual` rows, and the elements named in `--add` that were added, come first and always stay. Then named rows, then older IDs. A tombstone is final, so a playground removed this way doesn't come back, and visits to it leave the map. Those that were on the map count toward the 5% limit below. Municipal data sync applies the same rule once it has run, so a new city row clears the OSM rows near it.
 - A row that changes gets `rev` one higher and the sync's time as `updated_at`.
 - **Nothing is written** if more than 5% of the active `osm` rows would go, as tombstones or excluded, because a partial Overpass response looks like that. `--allow-removals` lifts the limit. Nor is anything written if Overpass says it cut the result short, or if the result fails `pg validate`.
 
@@ -76,7 +80,7 @@ It writes `build/osm/report.md`, which lists the changes, and keeps the Overpass
 
 ### Municipal data sync
 
-`uv run pg municipal-sync` brings the `municipality` rows up to date with the cities' open data. In Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, the playgrounds come from the cities, and OSM sync skips new elements there. It reads each dataset whole:
+`uv run pg municipal-sync` brings the `municipality` rows up to date with the cities' open data. In Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu, the playgrounds come first from the cities. OSM sync adds OSM playgrounds there only more than 200 m from the cities' rows. It reads each dataset whole:
 
 | dataset | where | notes |
 | ------- | ----- | ----- |
