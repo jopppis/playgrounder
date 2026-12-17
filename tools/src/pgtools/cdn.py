@@ -57,6 +57,12 @@ SETTINGS: dict[str, Any] = {
     "CacheErrorResponses": False,
     "EnableLogging": True,
     "LoggingIPAnonymizationEnabled": True,
+    # Serve only from European edges: the privacy notice says so.
+    "EnableGeoZoneEU": True,
+    "EnableGeoZoneUS": False,
+    "EnableGeoZoneASIA": False,
+    "EnableGeoZoneSA": False,
+    "EnableGeoZoneAF": False,
 }
 
 # bunny.net enum values (EdgeRuleV2Model in the API reference).
