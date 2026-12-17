@@ -749,6 +749,17 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   color: var(--brand);
 }
 
+/* Links to reviews on other sites, below the visit. */
+.details .details-reviews {
+  margin-top: 1.25rem;
+}
+
+.details-reviews ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Kaikki tiedot: a visited playground's days, note, source and edit mode, closed at first. */
 .details .more {
   margin-top: 1.25rem;
@@ -814,7 +825,7 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   align-self: stretch;
 }
 
-.playground-form input[type="text"] {
+.playground-form :is(input[type="text"], input[type="url"]) {
   box-sizing: border-box;
   width: 100%;
   min-height: 2.75rem;
@@ -831,6 +842,60 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   color: var(--muted);
   font-size: 0.875rem;
   font-weight: normal;
+}
+
+/* The edit form's links to reviews: each with its address and a button that removes it, then
+   the field that adds one. */
+.review-links {
+  align-self: stretch;
+}
+
+.review-links ul {
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.review-links li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.review-link-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.review-link-text .hint {
+  overflow-wrap: anywhere;
+}
+
+.review-links label {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.review-add {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+
+.review-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* An address that isn't a review's: its own words, and the field's edge, in the danger red. */
+.hint.error {
+  color: var(--danger);
+}
+
+.review-add input[aria-invalid="true"] {
+  border-color: var(--danger);
 }
 
 .edit .actions,

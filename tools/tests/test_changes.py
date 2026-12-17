@@ -6,7 +6,7 @@ import pytest
 from conftest import WHEN, playground
 
 from pgtools import changes, schema
-from pgtools.schema import Playground
+from pgtools.schema import Playground, Review
 
 NOW = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
 CASES = sorted((schema.REPO / "fixtures" / "changes").glob("*.json"))
@@ -17,7 +17,7 @@ def changes_file(*features: dict) -> str:
         {
             "type": "FeatureCollection",
             "format": "playgrounder-changes",
-            "version": 1,
+            "version": 2,
             "exportedAt": "2026-12-09T10:00:00.000Z",
             "features": list(features),
         }
@@ -71,11 +71,21 @@ def master_rows(collection: dict) -> list[Playground]:
     ]
 
 
-def as_expected(row: Playground) -> dict:
+def master_reviews(collection: dict) -> list[Review]:
+    return [
+        Review(link["url"], link["site"], f["id"], "Arvio")
+        for f in collection["features"]
+        for link in f["properties"].get("reviews", [])
+    ]
+
+
+def as_expected(row: Playground, reviews: list[Review] = ()) -> dict:
+    links = sorted((r.site, r.url) for r in reviews if r.playground_id == row.id)
     properties = {
         "name": row.name,
         "source": row.source,
         "supervised": row.supervised,
+        "reviews": [{"site": site, "url": url} for site, url in links] or None,
     }
     return {
         "type": "Feature",
@@ -90,15 +100,20 @@ def test_shared_case(case: Path):
     data = json.loads(case.read_text(encoding="utf-8"))
 
     outcome = changes.apply(
-        master_rows(data["master"]), changes.read_changes(json.dumps(data["changes"])), NOW
+        master_rows(data["master"]),
+        changes.read_changes(json.dumps(data["changes"])),
+        NOW,
+        master_reviews(data["master"]),
     )
 
     assert outcome.refused == []
-    assert [as_expected(r) for r in outcome.rows if r.active] == data["expected"]["features"]
+    assert [as_expected(r, outcome.reviews) for r in outcome.rows if r.active] == data["expected"][
+        "features"
+    ]
 
 
 def test_the_shared_cases_are_found():
-    assert {path.stem for path in CASES} >= {"add", "delete", "update"}
+    assert {path.stem for path in CASES} >= {"add", "delete", "update", "reviews"}
 
 
 # What only pg apply-changes does.
@@ -217,7 +232,7 @@ def test_names_are_tidied_as_every_stored_name():
     [
         ("[]", "not a Leikkipuistokartta changes file"),
         ("{", "not JSON"),
-        (changes_file().replace('"version": 1', '"version": 2'), "update pg"),
+        (changes_file().replace('"version": 2', '"version": 3'), "update pg"),
         (changes_file(feature(1, "move", 1)), "unknown op 'move'"),
         (changes_file(feature(1, "update", -1, {"name": "A"})), "baseRev must be"),
         (changes_file(feature(1, "update", 1)), "the update changes nothing"),
@@ -254,7 +269,11 @@ def data(tmp_path, municipalities):
     schema.write_playgrounds(
         [playground(1, rev=2), playground(2, lat=60.18, rev=1)], tmp_path / schema.PLAYGROUNDS
     )
+    schema.write_reviews([SEPPA], tmp_path / schema.REVIEWS)
     return tmp_path
+
+
+SEPPA = Review("https://www.pientenhelsinki.fi/leikkipuisto-seppa/", "pientenhelsinki", 1, "Seppä")
 
 
 def run(data: Path, *features: dict, dry_run: bool = False) -> int:
@@ -332,3 +351,126 @@ def test_run_refuses_a_file_it_cant_read(data, capsys):
 
     assert status == 1
     assert capsys.readouterr().out.startswith("pg apply-changes: the file is not JSON")
+
+
+# Review links
+
+
+def test_a_version_1_file_still_applies():
+    text = changes_file(feature(2, "update", 1, {"name": "A"})).replace(
+        '"version": 2', '"version": 1'
+    )
+
+    assert changes.read_changes(text)[0].patch == {"name": "A"}
+
+
+def test_reviews_are_stored_as_the_sites_addresses_once_each():
+    [change] = changes.read_changes(
+        changes_file(
+            feature(
+                1,
+                "update",
+                1,
+                {
+                    "reviews": {
+                        "add": [
+                            "https://sandis.co/location/1/a#top",
+                            "https://www.sandis.co/location/1/a?fbclid=x",
+                        ],
+                        "remove": ["https://pientenhelsinki.fi/leikkipuisto-seppa"],
+                    }
+                },
+            )
+        )
+    )
+
+    assert change.patch["reviews"] == (
+        {"https://www.sandis.co/location/1/a": "sandis"},
+        {"https://www.pientenhelsinki.fi/leikkipuisto-seppa/": "pientenhelsinki"},
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"add": ["https://example.com/a/"]},
+        {"remove": ["javascript:x"]},
+        {"add": "https://www.sandis.co/a"},
+        {"add": [3]},
+        {"add": [], "remove": []},
+        {"add": ["https://www.sandis.co/a"], "remove": ["https://sandis.co/a"]},
+        {"add": [], "keep": []},
+        ["https://www.sandis.co/a"],
+    ],
+)
+def test_a_bad_review_change_is_refused(value):
+    with pytest.raises(changes.ChangesError):
+        changes.read_changes(changes_file(feature(1, "update", 1, {"reviews": value})))
+
+
+def test_review_changes_are_made_by_hand_and_described():
+    rows = [playground(1, rev=2), playground(2, lat=60.18, rev=1)]
+    sandis = "https://www.sandis.co/location/5/a"
+    links = [SEPPA, Review(sandis, "sandis", 2, "A")]
+
+    outcome = changes.apply(
+        rows,
+        changes.read_changes(
+            changes_file(
+                feature(1, "update", 2, {"reviews": {"add": [sandis], "remove": [SEPPA.url]}}),
+            )
+        ),
+        NOW,
+        links,
+    )
+
+    assert outcome.reviews == [
+        Review(SEPPA.url, "pientenhelsinki", None, "Seppä", manual=True),
+        Review(sandis, "sandis", 1, "A", manual=True),
+    ]
+    assert outcome.applied == [
+        'update 1 "Leikkipuisto 1": rev 2 -> 3\n'
+        f"    reviews: + {sandis} (from playground 2)\n"
+        f"    reviews: - {SEPPA.url}"
+    ]
+    assert outcome.rows[0].manual_fields == []
+
+
+def test_links_the_edit_does_not_name_stay():
+    """A review the sync linked after the user saw the playground stays, and one the edit
+    removes that is on another playground by now stays there."""
+    rows = [playground(1, rev=2), playground(2, lat=60.18, rev=1)]
+    synced = Review("https://www.sandis.co/location/5/a", "sandis", 1, "A")
+    moved = Review(
+        "https://tampereenleikkipaikat.fi/leikkipaikat/b/", "tampereenleikkipaikat", 2, "B"
+    )
+    remove = [SEPPA.url, moved.url]
+
+    outcome = changes.apply(
+        rows,
+        changes.read_changes(
+            changes_file(feature(1, "update", 2, {"reviews": {"add": [], "remove": remove}}))
+        ),
+        NOW,
+        [SEPPA, synced, moved],
+    )
+
+    assert outcome.reviews == [
+        moved,
+        Review(SEPPA.url, "pientenhelsinki", None, "Seppä", manual=True),
+        synced,
+    ]
+    assert outcome.applied == [f'update 1 "Leikkipuisto 1": rev 2 -> 3\n    reviews: - {SEPPA.url}']
+
+
+def test_run_writes_the_review_links(data, capsys):
+    sandis = "https://www.sandis.co/location/5/a"
+
+    status = run(data, feature(2, "update", 1, {"reviews": {"add": [sandis], "remove": []}}))
+
+    assert status == 0
+    assert "Wrote" in capsys.readouterr().out
+    assert schema.read_reviews(data / schema.REVIEWS) == [
+        SEPPA,
+        Review(sandis, "sandis", 2, None, manual=True),
+    ]

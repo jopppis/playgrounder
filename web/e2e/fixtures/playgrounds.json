@@ -43,7 +43,13 @@
         "municipality": "091",
         "source": "municipality",
         "supervised": false,
-        "rev": 1
+        "rev": 1,
+        "reviews": [
+          {
+            "site": "pientenhelsinki",
+            "url": "https://www.pientenhelsinki.fi/siltalanpuiston-leikkipaikka/"
+          }
+        ]
       }
     }
   ],

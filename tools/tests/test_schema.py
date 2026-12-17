@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import pyarrow as pa
@@ -6,6 +7,7 @@ import pytest
 from conftest import ESPOO, HELSINKI, playground
 
 from pgtools import dump, schema
+from pgtools.schema import Review
 
 
 @pytest.mark.parametrize(
@@ -105,3 +107,37 @@ def test_dump_prints_one_line_per_row(tmp_path):
         "1",
         "2026-12-08T10:30:15.123+00:00",
     ]
+
+
+def test_reviews_round_trip_sorted_by_url(tmp_path):
+    path = tmp_path / schema.REVIEWS
+    rows = [
+        Review("https://b/", "tampereenleikkipaikat", 2, "B", manual=True),
+        Review("https://a/", "pientenhelsinki", 1, "A"),
+    ]
+
+    schema.write_reviews(rows, path)
+
+    assert schema.read_reviews(path) == sorted(rows, key=lambda r: r.url)
+    assert schema.file_kind(path) == "reviews"
+    assert list(dump.lines(path)) == [
+        "url\tsite\tplayground_id\tmanual\ttitle",
+        "https://a/\tpientenhelsinki\t1\tno\tA",
+        "https://b/\ttampereenleikkipaikat\t2\tyes\tB",
+    ]
+
+
+REVIEW_URLS = json.loads((schema.REPO / "fixtures" / "review-urls.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", REVIEW_URLS, ids=lambda case: case["text"])
+def test_review_url(case):
+    """The cases reviewLink in web/src/data.test.ts runs too."""
+    link = case["link"]
+    assert schema.review_url(case["text"]) == (link and (link["url"], link["site"]))
+
+
+@pytest.mark.parametrize("text", ["https://www.sandis.co/a/../b", "https://www.sandis.co/a/%2e/b"])
+def test_review_url_refuses_dot_segments(text):
+    # Browsers resolve them, so the app never sends them.
+    assert schema.review_url(text) is None

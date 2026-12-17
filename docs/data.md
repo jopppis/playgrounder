@@ -1,10 +1,10 @@
 # Data
 
-The master data lives in `data/` as GeoParquet 1.1: WKB geometry in longitude/latitude (OGC:CRS84), zstd compression. `tools/src/pgtools/schema.py` defines the schema and is the only code that reads or writes the files.
+The master data lives in `data/`. The playgrounds and municipalities are GeoParquet 1.1: WKB geometry in longitude/latitude (OGC:CRS84), zstd compression. The review links are plain Parquet, also with zstd. `tools/src/pgtools/schema.py` defines the schema and is the only code that reads or writes the files.
 
 - Writes are deterministic. The same rows always give the same bytes, so git only records real changes.
 - Rows are sorted by their key.
-- `uv run pg validate` checks both files. CI runs it whenever `data/` or `tools/` changes.
+- `uv run pg validate` checks all three files. CI runs it whenever `data/` or `tools/` changes.
 - `uv run pg dump FILE` prints a file as text, one line per row. Set it up as git's diff driver once per clone, from the repo root, and `git diff` then shows changes row by row:
 
   ```sh
@@ -132,6 +132,41 @@ It writes `build/municipal/report.md`, which lists the changes, and keeps what i
 - Every active playground is in a Finnish municipality, or within 2 km of one. The boundaries are coarse along the coast, so piers and shore parks can fall just outside.
 - No two active playgrounds are within 5 m of each other.
 
+## `data/reviews.parquet`
+
+Links to reviews of playgrounds on other sites, one row per review. Only the links are kept: the reviews and their ratings belong to the sites, which publish them without an open licence. Plain Parquet, without geometry, sorted by `url`.
+
+| column          | type    | notes |
+| --------------- | ------- | ----- |
+| `url`           | string  | The review's page. Unique. |
+| `site`          | string  | `pientenhelsinki`, `sandis`, `tampereenleikkipaikat` or `turunseudunleikkipaikat`. |
+| `playground_id` | int64, nullable | The playground it reviews. Null when a person unlinked the review: it's about no playground on the map, or about another than the sync thought. |
+| `title`         | string, nullable | The review's title on the site, for reports and diffs. Null for a review a person added that no sync has read yet. |
+| `manual`        | bool    | A person paired or unlinked the review, in the app or with `pg reviews-sync --add`. `pg reviews-sync` keeps what they chose. |
+
+### Review sync
+
+`uv run pg reviews-sync` brings the links up to date with the sites. It reads each site's list of reviews:
+
+| site | where | notes |
+| ---- | ----- | ----- |
+| `tampereenleikkipaikat` | tampereenleikkipaikat.fi's front page, which lists every reviewed place with a point | Tampere and the municipalities around it. Only the places of type *Yleinen leikkipuisto* are linked, not schools or daycare centres. |
+| `turunseudunleikkipaikat` | The JSON-LD on turunseudunleikkipaikat.fi/leikkipaikat/, which lists every place with a point. Only reviewed places have a page. | Turku and the municipalities around it. Only playgrounds and traffic parks are linked. |
+| `pientenhelsinki` | The category *Leikkipuistot ja leikkipaikat* on pientenhelsinki.fi, a page at a time | Posts without a point, some of them about playgrounds in general. |
+| `sandis` | sandis.co's sitemap of places, the points from its map's Astro action `browse.getPois` (answered in the devalue format), and each candidate's page | All of Finland. Sandis lists places of every kind, and has no category for playgrounds, so only the places whose address has *leikki*, *puisto*, *kentta* or *park* are read, but not zoos, amusement parks or water parks. Only those with at least one family's review are linked: most say *Ei vielä arvioita*. The pages are read half a second apart, about 400 of them. |
+
+- **Pairs made by hand** stay while the playground isn't a tombstone, even when no site's list has the review, as for a page in another category. The report lists those under "Kept by hand", to check now and then. `--add URL=ID` makes a pair, and so does an edit in the app.
+- **Reviews unlinked by hand** stay unlinked. An edit in the app that removes a link does that, and `--add` links the review again.
+- **A review with a point** links the nearest active playground within 60 m, or, with none there, the one active playground within 200 m with the same name, ignoring case, spaces and punctuation.
+- **A review without a point** links the one active playground in Helsinki, Espoo, Vantaa or Kauniainen with the same name. Names that differ, such as *Loviisanpuiston leikkipaikka* and *Leikkipaikka Loviisanpuisto*, are paired by hand.
+- **A playground gets at most one link from each site.** A pair made by hand comes first, then the nearer review. The others are listed in the report.
+- **A link goes** when its review is gone from the site, or when its playground is no longer active and no other playground matches.
+- **Nothing is written** if a site lists no reviews, or if more than 20% of a site's links would go, because a changed page looks like that. `--allow-removals` lifts the limit.
+
+It writes `build/reviews/report.md`, which lists the reviews it couldn't link with the playground nearest to each, and keeps what it read as `build/reviews/entries.json`. `--from FILE` reads that file instead of asking the sites again.
+
+`pg validate` checks that each URL is listed once and is on its site as stored, that each `playground_id` is in `playgrounds.parquet`, and that only `manual` rows have no playground or no title. A link to a playground that is no longer active is allowed, so that OSM and municipal sync needn't change this file. `pg build` leaves such a link out, and the next review sync removes it.
+
 ## `data/municipalities.parquet`
 
 Finland's municipalities, one row each.
@@ -158,6 +193,8 @@ The file's metadata records the boundaries' year and source.
 | Base map | © OpenStreetMap contributors, through Protomaps' daily builds. Natural Earth at low zoom levels. | ODbL 1.0. Natural Earth is public domain. |
 | Base map fonts | Noto Sans, from protomaps/basemaps-assets | SIL Open Font License 1.1 (`fonts/OFL.txt` in `/basemap/<commit>/`) |
 | Base map icons | protomaps/basemaps-assets, derived from tangrams/icons | MIT |
+
+The review links in `data/reviews.parquet` point to pages of Pienten Helsinki, Sandis, Tampereen leikkipaikat and Turun seudun leikkipaikat. Their content is theirs, and none of it is copied: the app links to the pages, and the sources page names the sites.
 
 CC BY 4.0 requires credit, and none of the datasets asks for particular wording. The sidebar's about page credits all of these (`web/src/sidebar/about.tsx`). Oulu has no dataset page of its own for playgrounds. Its other datasets from the same WFS service, such as "Oulun kaupungin kalastusalueet", which 0.x's notes pointed to, are CC BY 4.0.
 
@@ -222,6 +259,7 @@ Each feature has the master `id` at its top level, a Point with 6-decimal coordi
 | `source`       | `osm`, `municipality` or `manual`. |
 | `supervised`   | Left out when unknown. |
 | `rev`          | The master `rev`. Local edits compare it with their `baseRev`. |
+| `reviews`      | Links to reviews on other sites, as `[{ "site", "url" }]`, sorted by site. Left out when there are none. |
 
 The collection also has a `municipalities` member, which GeoJSON allows. It maps every municipality's code to `{ "fi", "sv", "bbox" }`, where `bbox` is `[west, south, east, north]` with 4 decimals.
 
@@ -310,12 +348,13 @@ A playground has at most one edit, which holds all of the user's changes to it:
 | `playgroundId` | The playground's ID. An added playground has a new ID of 1,000,000,000 or more. |
 | `op`           | `add`, `update` or `delete`. A move is an update of `geometry`. |
 | `baseRev`      | The playground's `rev` when the edit was made, or 0 for an added one. A later change to the edit takes the `rev` the browser has then. |
-| `patch`        | The fields the edit sets, named as the columns: `geometry` (a GeoJSON Point with 6 decimals), `name` and `supervised`. An update holds only the fields that differ from the published playground, and null removes a name or the supervised state. An add holds `geometry` and any of the others that are set. A delete holds none. |
+| `patch`        | The fields the edit sets, named as the columns: `geometry` (a GeoJSON Point with 6 decimals), `name` and `supervised`, and `reviews`, the links to [reviews on other sites](#datareviewsparquet) that the edit adds and removes, as `{ "add": [...], "remove": [...] }`, each a sorted list of addresses, not both empty. An update holds only the fields that differ from the published playground, and null removes a name or the supervised state. `reviews` holds only the difference, so a link the review sync adds while the edit waits stays. An add holds `geometry` and any of the others that are set. A delete holds none. |
 | `updatedAt`    | When the edit last changed. |
 
 - Changing a playground back to how it is published discards its edit. Deleting an added playground discards its add.
 - An edit is settled once the published playgrounds have caught up with it: an added playground is in them, and a changed or deleted one is gone from them or has a `rev` above the edit's `baseRev`. The app then deletes the edit. A higher `rev` means that the edit was merged, or that another change got there first, which `pg apply-changes` would report as a conflict. Either way the edit is done, so an edit nobody exported is lost when its playground changes.
 - Until `pg build` places an added playground, the app gives it the municipality of the nearest playground.
+- A review's address is stored as `schema.review_url` and the app's `reviewLink` write it: on one of the four review sites, https, the site's own host with or without `www`, no query or fragment, a trailing slash on the sites whose addresses have one and none on the others, and the path percent-encoded as browsers do, with upper-case hex. `fixtures/review-urls.json` holds the cases both run, and `pg reviews-sync` compares the sites' addresses in this form too, so a pasted link matches the one a site lists. The form refuses any other address.
 
 ## Changes file
 
@@ -327,7 +366,7 @@ Users send the file by attaching it to a new issue in the [GitHub repository](ht
 {
   "type": "FeatureCollection",
   "format": "playgrounder-changes",
-  "version": 1,
+  "version": 2,
   "exportedAt": "2026-12-09T10:00:00.000Z",
   "features": [
     {
@@ -347,7 +386,7 @@ Users send the file by attaching it to a new issue in the [GitHub repository](ht
 
 - One feature per edit, sorted by `id`, the playground's ID. Its `properties` are the [edit](#edits) without `playgroundId`.
 - `geometry` is where the playground is after the change: the patch's for an add or a move, and the published one otherwise.
-- `version` goes up only for a change that older versions of `pg apply-changes` can't read.
+- `version` goes up only for a change that older versions of `pg apply-changes` can't read. Version 2 added `reviews` to the patch. `pg apply-changes` reads versions 1 and 2.
 - `fixtures/changes/` holds cases that both the app and `pg apply-changes` run, so both apply a file the same way. Its README describes them.
 
 `pg apply-changes FILE` merges the file into `data/playgrounds.parquet` (the RUNBOOK has the procedure):
@@ -355,6 +394,7 @@ Users send the file by attaching it to a new issue in the [GitHub repository](ht
 - An update or a delete applies only while the playground's `rev` is still the feature's `baseRev`. Otherwise the playground changed after the user's edit, and the change is listed as a conflict and not applied. A change to a missing, deleted or excluded playground isn't applied either.
 - An update sets the fields in its patch. A delete sets `status` to `deleted`.
 - An add becomes a `manual` playground with `rev` 1. It keeps its ID, which must be 1,000,000,000 or more. A feature without an `id` takes the next ID after the highest below 1,000,000,000, so a file written by hand can add a playground. An ID already in the data isn't applied: the file was probably applied before.
-- Each applied change raises `rev` by one and sets `updated_at`. The fields its patch sets are added to `manual_fields`.
+- Each applied change raises `rev` by one and sets `updated_at`. The fields its patch sets are added to `manual_fields`, except `reviews`, which isn't a column of the playground.
+- `reviews` adds and removes the playground's links in `data/reviews.parquet`, with `manual` set. A link it adds that was on another playground moves. One it removes stays in the file without a playground, so that the review sync doesn't link it again, unless it's on another playground by now, where it stays. The links it doesn't name stay as they are: review links don't raise a playground's `rev`, so the review sync can have added one after the user's edit. The dry run lists each link added (`+`) or removed (`-`).
 - It refuses the whole file if any feature is malformed, such as a patch `geometry` that isn't the feature's, a field it doesn't know, or two changes to one playground.
 - It writes nothing if the result wouldn't pass `pg validate`.

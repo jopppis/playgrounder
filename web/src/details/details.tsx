@@ -2,12 +2,13 @@
 // the sheet on a phone (src/sheet/phone.tsx).
 
 import { signal } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Playground } from '../data';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import type { Playground, ReviewLink } from '../data';
 import { askToDiscard } from '../discard';
-import { t } from '../i18n';
+import { siteName, t } from '../i18n';
 import { Icon } from '../icon';
 import { CaretDown, X } from '../icons';
+import { OutLink } from '../sidebar/about';
 import {
   closeDetails,
   editingPlayground,
@@ -123,6 +124,7 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
       <VisitSection playgroundId={playground.id}>
         <MapAppButton name={name} point={coordinates} />
       </VisitSection>
+      <Reviews links={playground.properties.reviews ?? []} />
       <details
         class="more"
         open={moreOpen.value}
@@ -139,6 +141,29 @@ function PlaygroundDetails({ playground }: { playground: Playground }) {
         <EditActions playground={playground} onEdit={() => setEditing(true)} />
       </details>
     </>
+  );
+}
+
+/**
+ * Links to reviews of the playground on other sites, each named after its site. The reviews
+ * and their ratings are the sites' own, so only the links show.
+ */
+function Reviews({ links }: { links: readonly ReviewLink[] }) {
+  // The data comes from pg build, which checks the links, but only a web address may open.
+  const shown = links.filter((link) => link.url.startsWith('https://'));
+  const headingId = useId();
+  if (shown.length === 0) return null;
+  return (
+    <section class="details-reviews" aria-labelledby={headingId}>
+      <h3 id={headingId}>{t('reviews')}</h3>
+      <ul>
+        {shown.map((link) => (
+          <li key={link.url} class="external-link">
+            <OutLink href={link.url}>{siteName(link.site, link.url)}</OutLink>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

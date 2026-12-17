@@ -96,8 +96,8 @@ function UnnamedFilter() {
 export function FilterSection({ data }: { data: PlaygroundData }) {
   const current = filters.value;
 
-  // Only choices some playground has. A saved supervised filter shows too, so that it can be
-  // turned off.
+  // Only choices some playground has. A saved supervised or reviewed filter shows too, so that
+  // it can be turned off.
   // A saved municipality without playgrounds was dropped as they loaded (src/app.tsx).
   const options = useMemo(() => {
     const codes = new Set(data.features.map((p) => p.properties.municipality));
@@ -106,9 +106,11 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         .map((code) => ({ code, name: data.municipalities[code]?.fi ?? code }))
         .sort((a, b) => a.name.localeCompare(b.name, 'fi')),
       supervised: data.features.some((p) => p.properties.supervised === true),
+      reviewed: data.features.some((p) => (p.properties.reviews?.length ?? 0) > 0),
     };
   }, [data]);
   const supervised = options.supervised || current.supervised;
+  const reviewed = options.reviewed || current.reviewed;
 
   return (
     <div class="filters">
@@ -178,17 +180,29 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         </select>
       </label>
 
-      {supervised && (
+      {(supervised || reviewed) && (
         <fieldset class="options">
           <legend>{t('filter.has')}</legend>
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={current.supervised === true}
-              onChange={(event) => setSome({ supervised: checked(event) || undefined })}
-            />
-            {t('supervised.yes')}
-          </label>
+          {supervised && (
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={current.supervised === true}
+                onChange={(event) => setSome({ supervised: checked(event) || undefined })}
+              />
+              {t('supervised.yes')}
+            </label>
+          )}
+          {reviewed && (
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={current.reviewed === true}
+                onChange={(event) => setSome({ reviewed: checked(event) || undefined })}
+              />
+              {t('filter.reviewed')}
+            </label>
+          )}
         </fieldset>
       )}
 

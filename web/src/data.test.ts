@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import reviewUrls from '../../fixtures/review-urls.json';
 import fixture from '../e2e/fixtures/playgrounds.json';
-import { parsePlaygrounds } from './data';
+import { parsePlaygrounds, reviewLink } from './data';
 
 describe('parsePlaygrounds', () => {
   it('reads a playground file', () => {
@@ -15,5 +16,12 @@ describe('parsePlaygrounds', () => {
         'x.json is not a playground file',
       );
     }
+  });
+});
+
+describe('reviewLink', () => {
+  // The cases test_review_url in tools/tests/test_schema.py runs too.
+  it.each(reviewUrls.cases)('$text', ({ text, link }) => {
+    expect(reviewLink(text)).toEqual(link ?? undefined);
   });
 });

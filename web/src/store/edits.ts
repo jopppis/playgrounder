@@ -7,7 +7,13 @@
 // a published playground records the rev it started from, so that the merge can tell whether
 // the playground changed meanwhile.
 
-import type { Playground, PlaygroundData, Point } from '../data';
+import {
+  type Playground,
+  type PlaygroundData,
+  type Point,
+  type ReviewLink,
+  reviewLink,
+} from '../data';
 import { nearest } from '../sidebar/stats';
 
 export type Op = 'add' | 'update' | 'delete';
@@ -21,11 +27,22 @@ export interface Patch {
   geometry?: Point;
   name?: string | null;
   supervised?: boolean | null;
+  /** The links to reviews on other sites that the edit adds and removes. */
+  reviews?: ReviewChange;
+}
+
+/**
+ * Review addresses as reviewLink stores them, each list sorted, and not both empty. Only the
+ * difference is kept, so that a link pg reviews-sync adds meanwhile stays.
+ */
+export interface ReviewChange {
+  add: string[];
+  remove: string[];
 }
 
 export type Field = keyof Patch;
 /** The fields in the order the app lists them. */
-export const FIELDS: readonly Field[] = ['geometry', 'name', 'supervised'];
+export const FIELDS: readonly Field[] = ['geometry', 'name', 'supervised', 'reviews'];
 
 export interface Edit {
   playgroundId: number;
@@ -44,6 +61,8 @@ export interface Fields {
   name?: string;
   /** Left out when unknown. */
   supervised?: boolean;
+  /** The addresses of its reviews on other sites, sorted. Left out when there are none. */
+  reviews?: string[];
 }
 
 /** Playgrounds added in the browser get ids from here up. */
@@ -65,11 +84,28 @@ export function newPlaygroundId(taken: (id: number) => boolean, random = Math.ra
 
 export function fieldsOf(playground: Playground): Fields {
   const { name, supervised } = playground.properties;
+  const reviews = reviewUrls(playground.properties.reviews?.map((link) => link.url) ?? []);
   return {
     coordinates: playground.geometry.coordinates,
     ...(name !== undefined && { name }),
     ...(supervised !== undefined && { supervised }),
+    ...(reviews.length > 0 && { reviews }),
   };
+}
+
+/** Review addresses as stored: each once, sorted, and only those on review sites. */
+export function reviewUrls(texts: readonly string[]): string[] {
+  const urls = texts.map((text) => reviewLink(text)?.url).filter((url) => url !== undefined);
+  return [...new Set(urls)].sort();
+}
+
+/** The links to add and remove to get from one list of review addresses to another. */
+function reviewChange(was: readonly string[], wanted: readonly string[]): ReviewChange | undefined {
+  const before = new Set(reviewUrls(was));
+  const after = new Set(reviewUrls(wanted));
+  const add = [...after].filter((url) => !before.has(url));
+  const remove = [...before].filter((url) => !after.has(url));
+  return add.length > 0 || remove.length > 0 ? { add, remove } : undefined;
 }
 
 /** A name as the app stores it: trimmed and cut to NAME_MAX_LENGTH. Blank means none. */
@@ -104,6 +140,8 @@ export function updateEdit(
   }
   if (wanted.name !== was.name) patch.name = wanted.name ?? null;
   if (wanted.supervised !== was.supervised) patch.supervised = wanted.supervised ?? null;
+  const reviews = reviewChange(was.reviews ?? [], wanted.reviews ?? []);
+  if (reviews) patch.reviews = reviews;
   if (Object.keys(patch).length === 0) return undefined;
   const baseRev = published.properties.rev;
   return { playgroundId: published.id, op: 'update', baseRev, patch, updatedAt };
@@ -112,6 +150,7 @@ export function updateEdit(
 /** The edit that adds a playground. */
 export function addEdit(playgroundId: number, wanted: Fields, updatedAt: string): Edit {
   const { name, supervised } = wanted;
+  const reviews = reviewChange([], wanted.reviews ?? []);
   return {
     playgroundId,
     op: 'add',
@@ -120,6 +159,7 @@ export function addEdit(playgroundId: number, wanted: Fields, updatedAt: string)
       geometry: toPoint(wanted.coordinates),
       ...(name !== undefined && { name }),
       ...(supervised !== undefined && { supervised }),
+      ...(reviews && { reviews }),
     },
     updatedAt,
   };
@@ -185,10 +225,11 @@ export function applyEdits(data: PlaygroundData, edits: ReadonlyMap<number, Edit
 }
 
 function patched(playground: Playground, patch: Patch): Playground {
-  const { name, supervised, ...rest } = playground.properties;
+  const { name, supervised, reviews, ...rest } = playground.properties;
   const next = {
     name: patch.name === undefined ? name : (patch.name ?? undefined),
     supervised: patch.supervised === undefined ? supervised : (patch.supervised ?? undefined),
+    reviews: patch.reviews === undefined ? reviews : changed(reviews ?? [], patch.reviews),
   };
   return {
     ...playground,
@@ -197,12 +238,27 @@ function patched(playground: Playground, patch: Patch): Playground {
       ...rest,
       ...(next.name !== undefined && { name: next.name }),
       ...(next.supervised !== undefined && { supervised: next.supervised }),
+      ...(next.reviews !== undefined && { reviews: next.reviews }),
     },
   };
 }
 
+/** The published links with a change applied. */
+function changed(published: readonly ReviewLink[], change: ReviewChange): ReviewLink[] | undefined {
+  const kept = published.map((link) => link.url).filter((url) => !change.remove.includes(url));
+  return links(reviewUrls([...kept, ...change.add]));
+}
+
+/** Review links as the published file has them, sorted by site, then address. */
+function links(urls: readonly string[]): ReviewLink[] | undefined {
+  const found = urls.map(reviewLink).filter((link) => link !== undefined);
+  found.sort((a, b) => a.site.localeCompare(b.site) || a.url.localeCompare(b.url));
+  return found.length > 0 ? found : undefined;
+}
+
 function added(edit: Edit, published: readonly Playground[]): Playground {
   const { geometry, name, supervised } = edit.patch;
+  const reviews = links(edit.patch.reviews?.add ?? []);
   // An add always has one: src/store/backup.ts checks it.
   const point = geometry as Point;
   return {
@@ -216,13 +272,17 @@ function added(edit: Edit, published: readonly Playground[]): Playground {
       source: 'manual',
       ...(typeof supervised === 'boolean' && { supervised }),
       rev: 0,
+      ...(reviews && { reviews }),
     },
   };
 }
 
 export const CHANGES_FORMAT = 'playgrounder-changes';
-/** Goes up only for a change that older versions of pg apply-changes can't read. */
-export const CHANGES_VERSION = 1;
+/**
+ * Goes up only for a change that older versions of pg apply-changes can't read. 2 added
+ * reviews to the patch.
+ */
+export const CHANGES_VERSION = 2;
 
 export interface ChangeFeature {
   type: 'Feature';

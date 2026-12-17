@@ -78,9 +78,19 @@ def municipality_lines(path: Path) -> Iterator[str]:
         yield "\t".join(_cell(c) for c in cells)
 
 
+def review_lines(path: Path) -> Iterator[str]:
+    yield "\t".join(["url", "site", "playground_id", "manual", "title"])
+    for r in schema.read_reviews(path):
+        cells = [r.url, r.site, r.playground_id, r.manual, r.title]
+        yield "\t".join(_cell(c) for c in cells)
+
+
 def lines(path: Path) -> Iterator[str]:
-    if schema.file_kind(path) == "playgrounds":
+    kind = schema.file_kind(path)
+    if kind == "playgrounds":
         return playground_lines(path)
+    if kind == "reviews":
+        return review_lines(path)
     return municipality_lines(path)
 
 

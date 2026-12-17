@@ -3,7 +3,16 @@
 // copies, so a merge never loses the latest change.
 
 import type { Point } from '../data';
-import { cleanName, type Edit, FIRST_ADDED_ID, type Op, type Patch, toPoint } from './edits';
+import {
+  cleanName,
+  type Edit,
+  FIRST_ADDED_ID,
+  type Op,
+  type Patch,
+  type ReviewChange,
+  reviewUrls,
+  toPoint,
+} from './edits';
 import { cleanNote, isVisited, newer, sameVisit, today, tombstone, type Visit } from './visits';
 
 export const FORMAT = 'playgrounder-backup';
@@ -146,13 +155,14 @@ function readEdit(value: unknown): Edit | undefined {
   if (op === 'update') return Object.keys(read).length > 0 ? { ...edit, patch: read } : undefined;
   // An add sets fields rather than removing them, and its id is one the browser chose.
   check(id >= FIRST_ADDED_ID && read.geometry !== undefined);
-  const { name, supervised } = read;
+  const { name, supervised, reviews } = read;
   return {
     ...edit,
     patch: {
       geometry: read.geometry,
       ...(typeof name === 'string' && { name }),
       ...(typeof supervised === 'boolean' && { supervised }),
+      ...(reviews && reviews.add.length > 0 && { reviews: { add: reviews.add, remove: [] } }),
     },
   };
 }
@@ -160,7 +170,7 @@ function readEdit(value: unknown): Edit | undefined {
 /** The fields of a patch, in the order the app writes them. Fields it doesn't know are left out. */
 function readPatch(value: unknown): Patch {
   check(typeof value === 'object' && value !== null);
-  const { geometry, name, supervised } = value as Record<string, unknown>;
+  const { geometry, name, supervised, reviews } = value as Record<string, unknown>;
   const patch: Patch = {};
   if (geometry !== undefined) patch.geometry = readPoint(geometry);
   if (name !== undefined) {
@@ -171,7 +181,24 @@ function readPatch(value: unknown): Patch {
     check(supervised === null || typeof supervised === 'boolean');
     patch.supervised = supervised;
   }
+  if (reviews !== undefined) patch.reviews = readReviewChange(reviews);
   return patch;
+}
+
+/** Links to add and remove, only on the review sites and stored as the app stores them. */
+function readReviewChange(value: unknown): ReviewChange {
+  check(typeof value === 'object' && value !== null);
+  const { add, remove } = value as Record<string, unknown>;
+  const change = { add: readReviewUrls(add), remove: readReviewUrls(remove) };
+  check(change.add.length > 0 || change.remove.length > 0);
+  return change;
+}
+
+function readReviewUrls(value: unknown): string[] {
+  check(Array.isArray(value) && value.every((url) => typeof url === 'string'));
+  const urls = reviewUrls(value as string[]);
+  check(urls.length === (value as string[]).length);
+  return urls;
 }
 
 function readPoint(value: unknown): Point {

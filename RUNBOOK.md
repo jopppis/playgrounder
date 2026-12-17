@@ -141,6 +141,7 @@ git diff data/
 ```
 
 - The dry run lists each change field by field. Check them before applying: a new name against the issue, a move or an added playground on the aerial view, and a deletion with whatever the issue says. Anyone can send a file.
+- **Review links:** the dry run lists each link added (`+`) or removed (`-`). Open an added one and check that it reviews that playground. A removed one stays unlinked: the review sync won't link it again.
 - **Not applied:** an update or a delete whose playground changed after the user's edit is a conflict. Nothing is written for it, and the command exits with status 1. If the change still makes sense, set its `baseRev` in the file to the playground's current `rev` and run the command again. Running a file twice refuses everything the first run applied, because the revs went up.
 - **Invalid result:** if the result wouldn't pass `pg validate`, for example a playground within 5 m of another, nothing is written. Remove the features that cause it from the file and run it again.
 - To leave a change out, delete its feature from the file.
@@ -264,6 +265,47 @@ The command then exits with status 1 and says why.
 - **A dataset can't be read:** the message names the URL. Wait and run again. If a city has moved its service, find the new address on avoindata.suomi.fi and change it in `tools/src/pgtools/municipal.py`.
 - **Too many removals:** more than 5% of a dataset's active playgrounds would go. Check the "Gone from the dataset" list. If the changes are real, run again with `--allow-removals`.
 - **Invalid result:** as for the OSM sync.
+
+## Sync review links
+
+`pg reviews-sync` links the playgrounds to reviews of them on Pienten Helsinki, Sandis, Tampereen leikkipaikat and Turun seudun leikkipaikat. Run it by hand every few months, or after a municipal or OSM sync that removed playgrounds. It takes about five minutes, most of it reading Sandis's places one at a time. `docs/data.md`, "Review sync", has the rules it follows.
+
+### Steps
+
+1. Start a branch from `main`.
+
+2. Do a dry run. It writes `build/reviews/report.md` and keeps what it read as `build/reviews/entries.json`. `data/` stays as it is.
+
+   ```sh
+   uv run pg reviews-sync --dry-run
+   ```
+
+3. Read `build/reviews/report.md`.
+   - **Not linked:** each review it couldn't link, with the nearest playground and a link to the review's point on the map. To link one, find its playground on the map, note the `p=` number in the address, and add it with `--add URL=ID`. Pienten Helsinki's posts have no point, so they are paired by name, and a name in another word order needs `--add`. Its posts about playgrounds in general stay unlinked. Sandis lists many activity parks, such as SuperPark or PuuhaPark, which aren't playgrounds and stay unlinked.
+   - **Links to another playground** and **Links removed:** check the far ones on the map.
+
+4. Write the result. `--from` reuses what the dry run read. A pair made with `--add` stays in `data/reviews.parquet`, so it's needed only once.
+
+   ```sh
+   uv run pg reviews-sync --from build/reviews/entries.json --add https://www.pientenhelsinki.fi/loviisanpuiston-leikkipaikka/=465
+   ```
+
+5. Check the data, commit it, and open a PR with the report as its description.
+
+   ```sh
+   uv run pg validate
+   git diff data/
+   git commit -m "Review links sync 2027-03-15" data/
+   gh pr create --base main --title "Review links sync 2027-03-15" --body-file build/reviews/report.md
+   ```
+
+### When nothing is written
+
+The command then exits with status 1 and says why.
+
+- **A site lists no reviews, or can't be read:** the site has changed its pages. The parsers are `parse_tampere`, `parse_turku`, `parse_helsinki` and `fetch_sandis` with its helpers in `tools/src/pgtools/reviews.py`. Sandis's points come from the Astro action its map calls, which can change without notice.
+- **Too many removals:** more than 20% of a site's links would go. Check "Links removed". If the changes are real, run again with `--allow-removals`.
+- **Invalid result:** an `--add` names a playground that doesn't exist or is a tombstone.
 
 ## CDN settings
 

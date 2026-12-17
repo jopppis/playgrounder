@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { browserLang, formatDate, lang, t } from './i18n';
+import { browserLang, formatDate, lang, siteName, t } from './i18n';
 
 afterEach(() => {
   lang.value = 'fi';
@@ -50,5 +50,17 @@ describe('distance', () => {
     expect(distance(1.24)).toBe('1,2 km');
     expect(distance(15.4)).toBe('15 km');
     expect(distance(1234.5).replace(/\s/g, ' ')).toBe('1 235 km');
+  });
+});
+
+describe('siteName', () => {
+  it('names the review sites it knows, and otherwise gives the host', () => {
+    expect(siteName('pientenhelsinki', 'https://www.pientenhelsinki.fi/a/')).toBe(
+      'Pienten Helsinki',
+    );
+    expect(siteName('sandis', 'https://www.sandis.co/location/1/a')).toBe('Sandis');
+    expect(siteName('uusi', 'https://uusi.example.fi/a/')).toBe('uusi.example.fi');
+    expect(siteName('uusi', 'not a url')).toBe('uusi');
+    expect(siteName('toString', 'https://x.fi/')).toBe('x.fi');
   });
 });

@@ -1,8 +1,9 @@
 """The master data files in data/, their schema, and reading and writing them.
 
-docs/data.md describes the files. Both are GeoParquet 1.1 with WKB geometry in
-longitude/latitude, compressed with zstd. Writing is deterministic: the same rows
-always give the same bytes, so git only sees real changes.
+docs/data.md describes the files. The playgrounds and municipalities are GeoParquet 1.1 with
+WKB geometry in longitude/latitude, and the review links plain Parquet, all compressed with
+zstd. Writing is deterministic: the same rows always give the same bytes, so git only sees
+real changes.
 """
 
 import json
@@ -14,6 +15,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote as percent_encode
+from urllib.parse import urlsplit
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -23,6 +26,7 @@ REPO = Path(__file__).resolve().parents[3]
 DATA = REPO / "data"
 PLAYGROUNDS = "playgrounds.parquet"
 MUNICIPALITIES = "municipalities.parquet"
+REVIEWS = "reviews.parquet"
 
 SOURCES = ("osm", "municipality", "manual")
 STATUSES = ("active", "excluded", "deleted")
@@ -38,6 +42,52 @@ MUNICIPAL_DATASETS = {
     "oulu": "Oulu playgrounds",
 }
 MUNICIPAL_REF = re.compile(rf"({'|'.join(MUNICIPAL_DATASETS)}):\S.*")
+
+# Sites with reviews of playgrounds, and their hosts. pg reviews-sync links their reviews to
+# the playgrounds they are about, and people add and remove links in the app. Only the links
+# are kept: the reviews and ratings are the sites' own. REVIEW_SITES in web/src/data.ts is the
+# same list.
+REVIEW_SITES = {
+    "pientenhelsinki": "www.pientenhelsinki.fi",
+    "sandis": "www.sandis.co",
+    "tampereenleikkipaikat": "tampereenleikkipaikat.fi",
+    "turunseudunleikkipaikat": "turunseudunleikkipaikat.fi",
+}
+# The sites whose addresses end in a slash. Sandis's don't.
+REVIEW_SLASHED = frozenset({"pientenhelsinki", "tampereenleikkipaikat", "turunseudunleikkipaikat"})
+
+
+# What browsers leave as it is in a path: the characters they don't percent-encode.
+REVIEW_PATH_SAFE = "/!$%&'()*+,:;=@[]|"
+REVIEW_HEX = re.compile(r"%[0-9a-fA-F]{2}")
+REVIEW_DOTS = frozenset({".", "..", "%2E", "%2E%2E", ".%2E", "%2E."})
+
+
+def review_url(text: str) -> tuple[str, str] | None:
+    """A review's address as stored, and its site, or None when it isn't on a review site.
+    Only https, and the host with or without www. The query and fragment go, the sites whose
+    addresses end in a slash get one and the others lose theirs, and the path is
+    percent-encoded as browsers do, with upper-case hex. reviewLink in web/src/data.ts does the
+    same, so that a link a person pastes matches the one the site lists."""
+    try:
+        parts = urlsplit(text.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").removeprefix("www.")
+    site = next((s for s, h in REVIEW_SITES.items() if h.removeprefix("www.") == host), None)
+    if parts.scheme != "https" or site is None or port or parts.username:
+        return None
+    path = percent_encode(parts.path.replace("\\", "/"), REVIEW_PATH_SAFE)
+    path = REVIEW_HEX.sub(lambda hex: hex[0].upper(), path)
+    # Browsers resolve . and .. segments, so only a file written by hand has them.
+    if any(segment.upper() in REVIEW_DOTS for segment in path.split("/")):
+        return None
+    path = path.rstrip("/")
+    if site in REVIEW_SLASHED or not path:
+        path += "/"
+    return f"https://{REVIEW_SITES[site]}{path}", site
+
 
 # Stored coordinates are rounded to 7 decimals, about 1 cm.
 COORDINATE_DECIMALS = 7
@@ -103,6 +153,19 @@ class Municipality:
     geometry: shapely.Geometry
 
 
+@dataclass
+class Review:
+    """A link to a review of a playground on another site."""
+
+    url: str
+    site: str
+    # None: a person unlinked the review, and pg reviews-sync leaves it so.
+    playground_id: int | None
+    # The review's title on the site, or None for one a person added that no sync has read.
+    title: str | None
+    manual: bool = False  # a person paired or unlinked it; pg reviews-sync keeps that
+
+
 def _geo_metadata(geometry_types: list[str]) -> bytes:
     # No "crs" key: GeoParquet then means OGC:CRS84, longitude/latitude.
     geo = {
@@ -137,6 +200,17 @@ MUNICIPALITY_SCHEMA = pa.schema(
         pa.field("geometry", pa.binary(), nullable=False),
     ],
     metadata={"geo": _geo_metadata(["Polygon", "MultiPolygon"])},
+)
+
+
+REVIEW_SCHEMA = pa.schema(
+    [
+        pa.field("url", pa.string(), nullable=False),
+        pa.field("site", pa.string(), nullable=False),
+        pa.field("playground_id", pa.int64()),
+        pa.field("title", pa.string()),
+        pa.field("manual", pa.bool_(), nullable=False),
+    ]
 )
 
 
@@ -250,16 +324,40 @@ def read_municipalities(path: Path | None = None) -> list[Municipality]:
     ]
 
 
+def write_reviews(rows: list[Review], path: Path | None = None) -> None:
+    rows = sorted(rows, key=lambda r: r.url)
+    columns = {
+        "url": [r.url for r in rows],
+        "site": [r.site for r in rows],
+        "playground_id": [r.playground_id for r in rows],
+        "title": [r.title for r in rows],
+        "manual": [r.manual for r in rows],
+    }
+    _write(pa.table(columns, schema=REVIEW_SCHEMA), path or DATA / REVIEWS)
+
+
+def read_reviews(path: Path | None = None) -> list[Review]:
+    c = _read(path or DATA / REVIEWS, REVIEW_SCHEMA).to_pydict()
+    return [
+        Review(c["url"][i], c["site"][i], c["playground_id"][i], c["title"][i], c["manual"][i])
+        for i in range(len(c["url"]))
+    ]
+
+
 def file_kind(path: Path) -> str:
-    """Whether a parquet file holds "playgrounds" or "municipalities", by its columns."""
+    """Whether a parquet file holds "playgrounds", "municipalities" or "reviews", by its
+    columns."""
     if not path.is_file():
         raise DataError(f"{path} does not exist")
     names = set(pq.read_schema(path).names)
-    if names == set(PLAYGROUND_SCHEMA.names):
-        return "playgrounds"
-    if names == set(MUNICIPALITY_SCHEMA.names):
-        return "municipalities"
-    raise DataError(f"{path} is not a playground or municipality file")
+    for kind, columns in (
+        ("playgrounds", PLAYGROUND_SCHEMA),
+        ("municipalities", MUNICIPALITY_SCHEMA),
+        ("reviews", REVIEW_SCHEMA),
+    ):
+        if names == set(columns.names):
+            return kind
+    raise DataError(f"{path} is not a playground, municipality or review file")
 
 
 def municipality_boundaries(path: Path | None = None) -> dict[str, Any]:

@@ -1,5 +1,5 @@
-// Changing a playground: its name and supervised state, its place on the map,
-// or deleting it. The changes show only in this browser until the user exports them
+// Changing a playground: its name, supervised state and links to reviews on other sites, its
+// place on the map, or deleting it. The changes show only in this browser until the user exports them
 // from the sidebar (src/sidebar/edits-section.tsx).
 //
 // To place a playground, the user moves the map under a pin at its centre (src/app.tsx), by
@@ -7,16 +7,23 @@
 
 import { signal } from '@preact/signals';
 import type { TargetedEvent } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { ConfirmDialog, openDialog } from '../confirm';
-import type { Playground } from '../data';
+import { type Playground, reviewLink } from '../data';
 import { askToDiscard } from '../discard';
-import { t } from '../i18n';
+import { siteName, t } from '../i18n';
 import { Icon } from '../icon';
-import { ArrowsOutCardinal, PencilSimple } from '../icons';
+import { ArrowsOutCardinal, PencilSimple, X } from '../icons';
 import { PLAYGROUND_ZOOM } from '../map/playgrounds';
 import { closeDetails, edits, focusMap, mapView, masterById, placing } from '../state';
-import { cleanName, type Fields, fieldsOf, isSettled, NAME_MAX_LENGTH } from '../store/edits';
+import {
+  cleanName,
+  type Fields,
+  fieldsOf,
+  isSettled,
+  NAME_MAX_LENGTH,
+  reviewUrls,
+} from '../store/edits';
 import { changePlayground, deletePlayground, discardEdits } from '../store/local';
 
 /** What the form sets: everything but the place. */
@@ -107,7 +114,7 @@ export function EditActions({
   );
 }
 
-/** The form for a playground's name and supervised state, and deleting it. */
+/** The form for a playground's name, supervised state and review links, and deleting it. */
 export function EditPlayground({
   playground,
   onDone,
@@ -204,7 +211,7 @@ function PlaceHint() {
   );
 }
 
-/** The name and the supervised state. Escape cancels. */
+/** The name, the supervised state and the links to reviews. Escape cancels. */
 function PlaygroundForm({
   initial,
   action,
@@ -220,16 +227,42 @@ function PlaygroundForm({
 }) {
   const [name, setName] = useState(initial.name ?? '');
   const [supervised, setSupervised] = useState(initial.supervised);
+  const [reviews, setReviews] = useState(initial.reviews ?? []);
+  // An address typed in the field but not added yet. Saving adds it.
+  const [pending, setPending] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const reviewField = useRef<HTMLInputElement>(null);
+
+  /** The links with the typed address added, or undefined when it isn't a review's. */
+  const withPending = (): string[] | undefined => {
+    if (!pending.trim()) return reviews;
+    return reviewLink(pending) ? reviewUrls([...reviews, pending]) : undefined;
+  };
+  const addPending = () => {
+    const next = withPending();
+    setInvalid(next === undefined);
+    if (next === undefined) return;
+    setReviews(next);
+    setPending('');
+  };
 
   const submit = (event: TargetedEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (disabled) return;
+    const links = withPending();
+    if (links === undefined) {
+      setInvalid(true);
+      reviewField.current?.focus();
+      return;
+    }
     const cleaned = cleanName(name);
     onSubmit({
       ...(cleaned !== undefined && { name: cleaned }),
       ...(supervised !== undefined && { supervised }),
+      ...(links.length > 0 && { reviews: links }),
     });
   };
+  const reviewHint = useId();
   // Escape cancels wherever the focus is, such as on the heading, but closes only a dialog in
   // one. This listener runs before the panel's, which would close the panel.
   const cancel = useRef(onCancel);
@@ -275,6 +308,66 @@ function PlaygroundForm({
             {t(value === undefined ? 'unknown' : value ? 'yes' : 'no')}
           </label>
         ))}
+      </fieldset>
+      <fieldset class="options review-links">
+        <legend>{t('reviews')}</legend>
+        {reviews.length > 0 && (
+          <ul>
+            {reviews.map((url) => {
+              const site = siteName(reviewLink(url)?.site ?? '', url);
+              return (
+                <li key={url}>
+                  <span class="review-link-text">
+                    {site}
+                    <span class="hint">{url}</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    aria-label={t('removeReview')(site)}
+                    title={t('removeReview')(site)}
+                    onClick={() => setReviews(reviews.filter((other) => other !== url))}
+                  >
+                    <Icon icon={X} size={18} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <label for="review-url">{t('reviewUrl')}</label>
+        <div class="review-add">
+          <input
+            id="review-url"
+            ref={reviewField}
+            type="url"
+            inputMode="url"
+            value={pending}
+            autocomplete="off"
+            aria-describedby={reviewHint}
+            aria-invalid={invalid}
+            onInput={(event) => {
+              setPending(event.currentTarget.value);
+              setInvalid(false);
+            }}
+            onKeyDown={(event) => {
+              // Enter adds the address, rather than saving the form.
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              addPending();
+            }}
+          />
+          <button type="button" class="button" onClick={addPending}>
+            {t('addReview')}
+          </button>
+        </div>
+        <p
+          id={reviewHint}
+          class={invalid ? 'hint error' : 'hint'}
+          role={invalid ? 'alert' : undefined}
+        >
+          {t(invalid ? 'reviewUrlInvalid' : 'reviewUrlHint')}
+        </p>
       </fieldset>
       <div class="actions">
         <button type="button" class="button" onClick={onCancel}>

@@ -12,7 +12,7 @@ import numpy as np
 import shapely
 
 from pgtools import geo, schema
-from pgtools.schema import Municipality, Playground
+from pgtools.schema import Municipality, Playground, Review
 
 # Longitude and latitude limits of Finland, Åland included, with a margin.
 FINLAND_BBOX = (19.0, 59.3, 31.6, 70.1)
@@ -107,6 +107,36 @@ def _far_from_municipalities(
     ]
 
 
+def check_reviews(reviews: list[Review], playgrounds: list[Playground]) -> list[str]:
+    """Review links: each URL once, on its site as stored, and about a playground in the data.
+    A link to a playground that isn't active stays until pg reviews-sync runs, so that the other
+    syncs needn't touch the links, and pg build leaves it out. Only a person unlinks a review or
+    adds one without a title."""
+    problems = []
+    urls = [r.url for r in reviews]
+    if urls != sorted(urls):
+        problems.append("review links are not sorted by url")
+    for url, count in Counter(urls).items():
+        if count > 1:
+            problems.append(f"review {url} is listed {count} times")
+    ids = {p.id for p in playgrounds}
+    for r in reviews:
+        host = schema.REVIEW_SITES.get(r.site)
+        if host is None:
+            problems.append(f"review {r.url}: unknown site {r.site!r}")
+        elif schema.review_url(r.url) != (r.url, r.site):
+            problems.append(f"review {r.url}: not an address on {r.site}, https://{host}/")
+        if r.playground_id is None and not r.manual:
+            problems.append(f"review {r.url}: only a person unlinks a review")
+        elif r.playground_id is not None and r.playground_id not in ids:
+            problems.append(f"review {r.url}: no playground has id {r.playground_id}")
+        if r.title is None and not r.manual:
+            problems.append(f"review {r.url}: no title")
+        elif r.title is not None and not r.title.strip():
+            problems.append(f"review {r.url}: the title is empty")
+    return problems
+
+
 def check_municipalities(rows: list[Municipality]) -> list[str]:
     problems = []
     for code, count in Counter(m.code for m in rows).items():
@@ -130,18 +160,20 @@ def run(args: argparse.Namespace) -> int:
     try:
         municipalities = schema.read_municipalities(data / schema.MUNICIPALITIES)
         playgrounds = schema.read_playgrounds(data / schema.PLAYGROUNDS)
+        reviews = schema.read_reviews(data / schema.REVIEWS)
     except schema.DataError as error:
         print(f"pg validate: {error}")
         return 1
     problems = check_municipalities(municipalities)
     problems += check_playgrounds(playgrounds, municipalities)
+    problems += check_reviews(reviews, playgrounds)
     for problem in problems:
         print(problem)
     count = Counter(r.status for r in playgrounds)
     summary = (
         f"{len(playgrounds):,} playgrounds ({count['active']:,} active,"
         f" {count['excluded']:,} excluded, {count['deleted']:,} deleted)"
-        f" in {len(municipalities)} municipalities"
+        f" in {len(municipalities)} municipalities, {len(reviews):,} review links"
     )
     if problems:
         print(f"{summary}: {len(problems)} problems")
