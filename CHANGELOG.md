@@ -8,6 +8,14 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Added
+
+- A privacy notice, linked from the about page: who runs the site, what stays in the browser, what the server logs, which other services see your IP address, and your rights.
+
+### Changed
+
+- The app's JavaScript budget is 60 KB gzipped, up from 50 KB.
+
 ## [2026.12.17.11] - 2026-12-17
 
 ### Changed

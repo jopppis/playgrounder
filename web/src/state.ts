@@ -142,6 +142,7 @@ export type SidebarPage =
   | 'data'
   | 'legend'
   | 'licences'
+  | 'privacy'
   | 'about';
 
 /**

@@ -1577,6 +1577,15 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   gap: 0.25rem;
 }
 
+/* The privacy notice: its date, then a section for each topic. */
+.privacy > * + * {
+  margin-top: 1.5rem;
+}
+
+.privacy section > :not(h2) + * {
+  margin-top: 0.75rem;
+}
+
 .page > section + section {
   margin-top: 1.5rem;
 }

@@ -1,6 +1,7 @@
 // The page about the app, in the sidebar: what it is, links to the legend of the map's symbols
 // and to the sources and licences of its data and libraries (src/sidebar/licences.tsx), its
-// source code, and where to send feedback and report security issues (SECURITY.md).
+// source code, the privacy notice (src/sidebar/privacy.tsx), and where to send feedback and
+// report security issues (SECURITY.md).
 
 import type { ComponentChildren } from 'preact';
 import { t } from '../i18n';
@@ -9,7 +10,7 @@ import { ArrowSquareOut } from '../icons';
 import { NavRow } from './pages';
 
 const REPO = 'https://github.com/jopppis/playgrounder';
-const EMAIL = 'leikkipuistokartta@vjoe.fi';
+export const EMAIL = 'leikkipuistokartta@vjoe.fi';
 
 /**
  * The version and the hash of the commit the app was built from, which the build writes into
@@ -31,6 +32,7 @@ export function About() {
       <ul class="nav">
         <NavRow page="legend" />
         <NavRow page="licences" />
+        <NavRow page="privacy" />
       </ul>
       <p>{t('openSource')}</p>
       <p class="external-link">
