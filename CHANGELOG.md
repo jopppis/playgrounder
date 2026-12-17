@@ -12,6 +12,14 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 - `pg municipal-sync` gives a new unit in the city's data the OSM playground it matches, within 30 m or by the same name within 200 m. The playground keeps its ID, so visits to it stay on the map. Before, the unit went to review.
 
+## [2026.12.17.7] - 2026-12-17
+
+### Changed
+
+- 15 playgrounds in Ilmajoki have the names on the municipality's list of its playgrounds. 11 had no name, and 4 had another one, such as Kyntäjäntien leikkipuisto, now Apilakenttä.
+
+## [2026.12.17.6] - 2026-12-17
+
 ### Fixed
 
 - On a phone, the layers button is level with the search field in the app added to an iPhone's Home Screen too. It sat a little lower.
