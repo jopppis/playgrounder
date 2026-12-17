@@ -3,6 +3,7 @@ import type { Playground } from '../data';
 import type { Visit } from '../store/visits';
 import {
   dropEmptyMunicipality,
+  filterCount,
   filterPlaygrounds,
   isFiltered,
   matchesOwn,
@@ -214,6 +215,8 @@ describe('readFilters', () => {
     expect(isFiltered({ unnamed: 'all' })).toBe(false);
     expect(isFiltered({ unnamed: 'none' })).toBe(true);
     expect(isFiltered({ unnamed: 'all', supervised: true })).toBe(true);
+    expect(filterCount({ unnamed: 'all', supervised: true })).toBe(1);
+    expect(filterCount({ unnamed: 'none', supervised: true })).toBe(2);
   });
 
   it('drops what it does not know', () => {

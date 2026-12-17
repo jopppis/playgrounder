@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
 } from '../icons';
 import { filters, menuOpen, type SidebarPage } from '../state';
+import { filterCount } from './filters';
 import { backupDue } from './my-data';
 import { openMenu, openPage } from './navigation';
 
@@ -67,7 +68,7 @@ export function Shortcuts({ loaded }: { loaded: boolean }) {
     <nav class="shortcuts" aria-label={t('pages')}>
       <ul>
         {loaded && <Shortcut page="nearest" label={t('nearestShort')} />}
-        {loaded && <Shortcut page="filters" count={Object.keys(filters.value).length} />}
+        {loaded && <Shortcut page="filters" count={filterCount(filters.value)} />}
         {loaded && <Shortcut page="stats" />}
         <Shortcut page="data" due={backupDue.value} />
         {!menuOpen.value && (

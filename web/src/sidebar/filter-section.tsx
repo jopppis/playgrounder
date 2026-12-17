@@ -6,7 +6,7 @@ import { Icon } from '../icon';
 import { FunnelX } from '../icons';
 import { counted, filters, mapTarget, shown } from '../state';
 import { saveSetting } from '../store/local';
-import { type Filters, readFilters, SOURCES } from './filters';
+import { baseFilters, type Filters, isFiltered, readFilters, SOURCES } from './filters';
 
 const RATINGS = [5, 4, 3, 2, 1];
 const VISITED = [undefined, false, true] as const;
@@ -25,16 +25,16 @@ function setSome(patch: Partial<Filters>): void {
 const checked = (event: TargetedEvent<HTMLInputElement>) => event.currentTarget.checked;
 
 /**
- * Always there, disabled while every filter is at its default, so that what is around it doesn't
- * move.
+ * Always there, disabled while no filter is on, so that what is around it doesn't move. It keeps
+ * the choice to show every unnamed playground, which isn't a filter.
  */
 function ClearFiltersButton() {
   return (
     <button
       type="button"
       class="button"
-      disabled={Object.keys(filters.value).length === 0}
-      onClick={() => setFilters({})}
+      disabled={!isFiltered(filters.value)}
+      onClick={() => setFilters(baseFilters(filters.peek()))}
     >
       <Icon icon={FunnelX} size={18} />
       {t('clearFilters')}

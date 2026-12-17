@@ -67,6 +67,18 @@ test('Suodattimet is filled while filters are on, and its page clears them', asy
   await expect.poll(() => storedSetting(page, 'filters')).toEqual({});
   await goHome(page);
   await expect(shortcut).toHaveAccessibleName('Suodattimet');
+
+  // Showing every unnamed playground isn't a filter, and clearing the filters keeps it.
+  await openPage(page, 'Suodattimet');
+  const unnamed = filters.getByRole('combobox', { name: 'Nimettömät leikkipaikat' });
+  await unnamed.selectOption('Näytä aina');
+  await expect(clear).toBeDisabled();
+  await filters.getByText('Vieraillut', { exact: true }).click();
+  await clear.click();
+  await expect(unnamed).toHaveValue('all');
+  await expect.poll(() => storedSetting(page, 'filters')).toEqual({ unnamed: 'all' });
+  await goHome(page);
+  await expect(shortcut).toHaveAccessibleName('Suodattimet');
 });
 
 test('Valikko lists the other pages, and Escape or the map closes the list', async ({ page }) => {
