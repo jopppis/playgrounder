@@ -70,7 +70,7 @@ const EDGE = 40;
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 /** The zoom from which named playgrounds have their names on the map. */
-export const LABEL_ZOOM = 14;
+export const LABEL_ZOOM = 13;
 /** A name's size, and its gap from the marker, in pixels. */
 const LABEL_SIZE = 12;
 const LABEL_GAP = 2;

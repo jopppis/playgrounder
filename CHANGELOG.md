@@ -8,6 +8,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- Playgrounds' names show on the map from zoom 13, one step further out than before.
+
 ## [2026.12.17.10] - 2026-12-17
 
 ### Added
