@@ -171,6 +171,27 @@ test('the about page links to the sources and licences of the data and the libra
   await expect(about.getByText('Tampere: Tampereen kaupunki')).toBeHidden();
 });
 
+test('the about page links to the privacy notice', async ({ page }) => {
+  await page.goto('/');
+  const about = await openPage(page, 'Tietoa Leikkipuistokartasta');
+  const link = about.getByRole('button', { name: 'Tietosuoja' });
+  await link.click();
+  const privacy = sidebar(page).getByRole('region', { name: 'Tietosuoja' });
+  await expect(privacy.getByRole('heading', { name: 'Rekisterinpitäjä' })).toBeVisible();
+  await expect(privacy.getByRole('link', { name: 'leikkipuistokartta@vjoe.fi' })).toHaveAttribute(
+    'href',
+    'mailto:leikkipuistokartta@vjoe.fi',
+  );
+  await expect(
+    privacy.getByRole('link', { name: 'Tietosuojavaltuutetun toimisto' }),
+  ).toHaveAttribute('href', 'https://tietosuoja.fi/');
+
+  // Back returns to the about page, at the privacy notice's row.
+  await goHome(page);
+  await expect(link).toBeFocused();
+  await expect(about.getByRole('heading', { name: 'Rekisterinpitäjä' })).toBeHidden();
+});
+
 test('a reload keeps the sidebar page, and Back returns home without moving the map', async ({
   page,
 }) => {

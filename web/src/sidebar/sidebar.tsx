@@ -5,9 +5,9 @@
 // The home page has the user's progress in the municipality at the map's centre, and shortcuts
 // to the playgrounds nearest to the map's centre, the filters, the statistics and the user's
 // data. A fifth, Valikko, lists the other pages: the user's changes to the map, the page about
-// the app and the other language. The about page links to the legend of the map's
-// symbols and to the sources and licences. A page opens in the sidebar, and the back button or
-// Escape returns to where it was opened.
+// the app and the other language. The about page links to the legend of the map's symbols, to
+// the sources and licences and to the privacy notice. A page opens in the sidebar, and the back
+// button or Escape returns to where it was opened.
 
 import { effect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
@@ -42,6 +42,7 @@ import { BackupReminder, MyDataSection } from './my-data';
 import { closeMenu, goHome, takeMenuFocus } from './navigation';
 import { NearestSection } from './nearest-section';
 import { NavRow, PAGES, Shortcuts } from './pages';
+import { Privacy } from './privacy';
 import { query, SearchResults } from './search-results';
 import {
   FinlandSection,
@@ -199,6 +200,7 @@ function Page({ page, failed }: { page: Exclude<SidebarPage, 'home'>; failed: bo
   if (page === 'data') return <MyDataSection />;
   if (page === 'legend') return <Legend />;
   if (page === 'licences') return <Licences />;
+  if (page === 'privacy') return <Privacy />;
   if (page === 'about') return <About />;
   if (!data) return failed ? null : <p role="status">{t('loading')}</p>;
   if (page === 'nearest') return <NearestSection data={data} />;

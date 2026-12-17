@@ -159,6 +159,38 @@ const fi = {
   'credit.esri':
     'Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP ja GIS User Community',
   libraries: 'Avoimen lähdekoodin kirjastot',
+  // The privacy notice, a page the about page links to (src/sidebar/privacy.tsx).
+  privacyTitle: 'Tietosuoja',
+  'privacy.updated': 'Päivitetty 17.12.2026.',
+  'privacy.controller': 'Rekisterinpitäjä',
+  // Followed by the address.
+  'privacy.controllerText':
+    'Leikkipuistokarttaa ylläpitää yksityishenkilö Ville Joensuu. Tietosuojaa koskevat kysymykset sähköpostilla:',
+  'privacy.browser': 'Omat tietosi pysyvät selaimessasi',
+  'privacy.browserText':
+    'Vierailusi, arviosi, muistiinpanosi, muutoksesi karttaan ja asetuksesi tallentuvat vain tähän selaimeen. Niitä ei lähetetä minnekään. Varmuuskopio on tiedosto, jonka tallennat ja säilytät itse. Voit poistaa tiedot Omat tiedot -sivulla tai tyhjentämällä sivuston tiedot selaimesta.',
+  'privacy.location': 'Sijaintisi',
+  'privacy.locationText':
+    'Jos sallit sen, sovellus näyttää sijaintisi kartalla. Sijaintia ei lähetetä minnekään.',
+  'privacy.logs': 'Palvelimen lokit',
+  'privacy.logsText':
+    'Sivuston palvelee bunny.net (BunnyWay d.o.o., Slovenia). Kuten mikä tahansa verkkosivusto, palvelin saa IP-osoitteesi, kun selaimesi lataa sivuston. bunny.net kirjaa jokaisesta pyynnöstä lokiin pyydetyn osoitteen, ajan, selaimen, viittaavan sivun, maan ja IP-osoitteen, josta on poistettu viimeinen osa. Lokit säilytetään 3 päivää, ja niillä etsitään virheitä ja seurataan sivuston käytön määrää.',
+  'privacy.logsBasis':
+    'Käsittelyn peruste on oikeutettu etu pitää sivusto toiminnassa (tietosuoja-asetuksen 6 artiklan 1 kohdan f alakohta). bunny.net käsittelee tietoja ylläpitäjän puolesta tietojenkäsittelysopimuksensa mukaisesti. Sivusto palvellaan vain bunny.netin Euroopassa olevilta palvelimilta.',
+  'privacy.bunnyPolicy': 'bunny.netin tietosuojaseloste',
+  'privacy.tracking': 'Ei evästeitä eikä seurantaa',
+  'privacy.trackingText':
+    'Sivusto ei käytä evästeitä, analytiikkaa, mainoksia eikä seurantaa. Selain tallentaa sovelluksen tiedostot, jotta se toimii ilman verkkoyhteyttä.',
+  'privacy.others': 'Muut palvelut',
+  'privacy.esriText':
+    'Ilmakuvat ladataan suoraan Esriltä Yhdysvalloista, joten Esri saa IP-osoitteesi, kun avaat taustakartan valikon tai valitset ilmakuvan.',
+  'privacy.esriPolicy': 'Esrin tietosuojaseloste',
+  'privacy.othersText':
+    'Linkit karttasovelluksiin, arvioihin ja GitHubiin avaavat muita palveluita, joiden omat tietosuojakäytännöt koskevat niitä. Karttaan ehdottamasi muutos on julkinen GitHub-issue GitHub-tililläsi. Jos lähetät sähköpostia, viestiä säilytetään niin kauan kuin sen käsittely vaatii.',
+  'privacy.rights': 'Oikeutesi',
+  'privacy.rightsText':
+    'Sinulla on oikeus saada pääsy tietoihisi, oikaista ja poistaa ne, rajoittaa niiden käsittelyä tai vastustaa sitä sekä tehdä valitus tietosuojavaltuutetun toimistolle. Selaimesi tiedot ovat omissa käsissäsi. Lokeista ei näe, kuka olet, joten yleensä niistä ei voi löytää juuri sinun pyyntöjäsi.',
+  'privacy.ombudsman': 'Tietosuojavaltuutetun toimisto',
   municipality: 'Kunta',
   byMunicipality: 'Kunnittain',
   byYear: 'Vuosittain',
@@ -426,6 +458,36 @@ const en: Strings = {
   'credit.esri':
     'Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP and the GIS User Community',
   libraries: 'Open source libraries',
+  privacyTitle: 'Privacy',
+  'privacy.updated': 'Updated 17 December 2026.',
+  'privacy.controller': 'Controller',
+  'privacy.controllerText':
+    'Leikkipuistokartta is run by Ville Joensuu, a private person. Send questions about privacy by email:',
+  'privacy.browser': 'Your data stays in your browser',
+  'privacy.browserText':
+    'Your visits, ratings, notes, changes to the map and settings are saved only in this browser. They are not sent anywhere. A backup is a file that you save and keep yourself. You can delete the data on Your data, or by clearing the site’s data in your browser.',
+  'privacy.location': 'Your location',
+  'privacy.locationText':
+    'If you allow it, the app shows your location on the map. Your location is not sent anywhere.',
+  'privacy.logs': 'Server logs',
+  'privacy.logsText':
+    'The site is served by bunny.net (BunnyWay d.o.o., Slovenia). As with any website, the server receives your IP address when your browser loads the site. bunny.net logs each request: the address requested, the time, the browser, the referring page, the country and the IP address with its last part removed. The logs are kept for 3 days, and are used to find errors and to follow how much the site is used.',
+  'privacy.logsBasis':
+    'The legal basis is the legitimate interest in keeping the site working (GDPR Article 6(1)(f)). bunny.net processes the data on the controller’s behalf, under its data processing agreement. The site is served only from bunny.net’s servers in Europe.',
+  'privacy.bunnyPolicy': 'bunny.net’s privacy policy',
+  'privacy.tracking': 'No cookies or tracking',
+  'privacy.trackingText':
+    'The site uses no cookies, analytics, ads or tracking. The browser stores the app’s files so that it works offline.',
+  'privacy.others': 'Other services',
+  'privacy.esriText':
+    'Aerial images load directly from Esri, in the United States, so Esri receives your IP address when you open the base map menu or choose the aerial view.',
+  'privacy.esriPolicy': 'Esri’s privacy statement',
+  'privacy.othersText':
+    'Links to map apps, reviews and GitHub open other services, whose own privacy policies apply. A change to the map that you suggest is a public GitHub issue, under your GitHub account. If you send an email, it is kept as long as needed to deal with it.',
+  'privacy.rights': 'Your rights',
+  'privacy.rightsText':
+    'You have the right to access, correct and delete your data, to restrict or object to its processing, and to complain to the Data Protection Ombudsman. The data in your browser is in your own hands. The logs don’t show who you are, so your requests usually can’t be found in them.',
+  'privacy.ombudsman': 'Office of the Data Protection Ombudsman',
   municipality: 'Municipality',
   byMunicipality: 'By municipality',
   byYear: 'By year',

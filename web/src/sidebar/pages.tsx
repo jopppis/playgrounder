@@ -1,5 +1,6 @@
 // The sidebar's pages besides home, and what opens them: the home page's shortcuts, and the
-// rows of Valikko's list and of the about page, which has the legend and the licences.
+// rows of Valikko's list and of the about page, which has the legend, the licences and the
+// privacy notice.
 
 import { formatNumber, t } from '../i18n';
 import { Icon } from '../icon';
@@ -14,6 +15,7 @@ import {
   MapPinLine,
   Scales,
   Shapes,
+  ShieldCheck,
   SlidersHorizontal,
 } from '../icons';
 import { filters, menuOpen, type SidebarPage } from '../state';
@@ -34,6 +36,7 @@ export const PAGES: Record<
   about: { icon: Info, title: () => t('aboutTitle') },
   legend: { icon: Shapes, title: () => t('legendTitle') },
   licences: { icon: Scales, title: () => t('licencesTitle') },
+  privacy: { icon: ShieldCheck, title: () => t('privacyTitle') },
 };
 
 /**

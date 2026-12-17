@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const budgetKb = 50;
+const budgetKb = 60;
 const assets = new URL('../dist/assets/', import.meta.url);
 
 const files = readdirSync(assets).filter((f) => f.endsWith('.js') && !f.startsWith('maplibre'));

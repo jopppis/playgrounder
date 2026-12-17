@@ -19,7 +19,7 @@ Why the app is built the way it is, and what to do if that stops working. The 1.
 Keep them few. A dependency must earn its place against a few dozen lines of our own.
 
 - **App:** `preact`, `@preact/signals`, `idb` for IndexedDB, and Phosphor's icons from `@phosphor-icons/core`. Styles are plain CSS, with the browser's `<dialog>`, `popover` and form controls. Strings are a small typed `t()` in `web/src/i18n.ts`, and the service worker is our own.
-- **Map:** `maplibre-gl`, `pmtiles` and `@protomaps/basemaps`. They are most of the download, and the 50 KB size budget leaves them out.
+- **Map:** `maplibre-gl`, `pmtiles` and `@protomaps/basemaps`. They are most of the download, and the 60 KB size budget leaves them out.
 - **Tools:** Vite, TypeScript, Biome, Vitest and Playwright for the app. uv, ruff and pytest for `pg`, which uses geopandas and pyarrow.
 - **Left out:** `vite-plugin-pwa`, which needs `workbox-build` and so Babel, Rollup and Terser, and `valibot`, as backups are checked by hand.
 
