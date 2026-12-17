@@ -8,6 +8,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- 15 playgrounds in Ilmajoki have the names on the municipality's list of its playgrounds. 11 had no name, and 4 had another one, such as Kyntäjäntien leikkipuisto, now Apilakenttä.
+
 ## [2026.12.17.6] - 2026-12-17
 
 ### Fixed
