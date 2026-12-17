@@ -223,7 +223,7 @@ The command then exits with status 1 and says why. Where it got a response, the 
 
 ## Sync municipal data
 
-`pg municipal-sync` brings the playgrounds of Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu up to date with the cities' open data. Run it by hand, at the same time as the OSM sync, every month or two. It takes a few seconds. `docs/data.md`, "Municipal data sync", has the rules it follows.
+`pg municipal-sync` brings the playgrounds of Helsinki, Espoo, Vantaa, Kauniainen, Turku, Kaarina, Tampere and Oulu up to date with the cities' open data. Run it by hand, at the same time as the OSM sync, every month or two. It takes a few seconds. `docs/data.md`, "Municipal data sync", has the rules it follows.
 
 ### Steps
 

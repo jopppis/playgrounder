@@ -1,10 +1,10 @@
 # Open data plan
 
-Status: started 2026-12-16. Steps 1–3 are done. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-16, done 2026-12-17. Each step says when it's done, as in the 1.0 plan.
 
 This is a temporary plan for finding more open playground data, moved from [follow-ups.md](follow-ups.md), step 2. Once every step is done, this file is deleted.
 
-Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere and Oulu. Everywhere else the playgrounds come from OSM, where many are unnamed or missing.
+Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Kaarina, Tampere and Oulu. Everywhere else the playgrounds come from OSM, where many are unnamed or missing.
 
 ## When a dataset is worth adding
 
@@ -67,3 +67,5 @@ Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere an
 4. **Add Kaarina,** whose data comes from the same source as Turku's. Follow "Adding a city".
 
    Done when Kaarina's playgrounds are synced and its credit is on the sources page.
+
+   Done on 2026-12-17. `pg municipal-sync` on the cities' data of that day gave 30 of Kaarina's OSM playgrounds to the city's units, with their IDs, and added 12. Two of the 12 were in review and the owner added them: Hovirinnan rantapuisto, 4 m from an OSM tombstone, and Pekolanpuisto, 7 m from an OSM playground marked `access=private`. 4 unnamed OSM playgrounds 73–165 m from the new ones became tombstones. Active playgrounds went from 7,032 to 7,040. The credit reads "Turku ja Kaarina: Turun kaupunki", since Turku publishes the data, and the sync reads Turku's service at its new address, turku.asiointi.fi.
