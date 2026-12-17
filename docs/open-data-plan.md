@@ -1,6 +1,6 @@
 # Open data plan
 
-Status: started 2026-12-16. Step 1 is done. Each step says when it's done, as in the 1.0 plan.
+Status: started 2026-12-16. Steps 1 and 2 are done. Each step says when it's done, as in the 1.0 plan.
 
 This is a temporary plan for finding more open playground data, moved from [follow-ups.md](follow-ups.md), step 2. Once every step is done, this file is deleted.
 
@@ -42,6 +42,10 @@ Municipal data now covers Helsinki, Espoo, Vantaa, Kauniainen, Turku, Tampere an
 2. **Keep the IDs of OSM records that a city's data matches.** An OSM record that the city's data matches keeps its ID, so users' visits stay on the map. The rest become tombstones. The sync has no step for that yet: today a new unit within 30 m of a playground only goes to review.
 
    Done when adding a city keeps the matched OSM IDs and turns the rest into tombstones.
+
+   Done on 2026-12-17. The owner chose the rule that day: a new unit takes over the one record within 30 m of it, when that is an active OSM record within 30 m of no other new unit. A unit with no record within 30 m takes over the one active OSM record within 200 m with the same name. The record becomes the city's, with the unit's reference, name and point, and keeps its own ID. The report lists these under "From OSM". The other OSM records within 200 m become tombstones, as step 1 set out.
+
+   A dry run with Kaarina added to the Turku dataset, on the cities' data of 2026-12-16, gives 30 of Kaarina's 50 active OSM playgrounds to its 42 units: 29 within 30 m, and Kirismäenpuisto, 53 m away, by name. 10 units are added, and 3 unnamed OSM playgrounds 73–165 m from them become tombstones. Two units go to review, each within 30 m of an OSM record that isn't on the map: Hovirinnan rantapuisto, 4 m from a tombstone (id 5063), and Pekolanpuisto, 7 m from an excluded one (id 6622). Step 4 decides them.
 
 3. **Check the largest cities for open data:** Jyväskylä, Kuopio, Lahti, Pori, Kouvola, Joensuu, Lappeenranta, Vaasa, Hämeenlinna, Seinäjoki and Rovaniemi.
    - Look on avoindata.suomi.fi (search for "leikkipaikat" and "leikkipuistot"), in each city's map service (often a WFS layer) and on its open data page.

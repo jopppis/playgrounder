@@ -240,6 +240,7 @@ The command then exits with status 1 and says why. Where it got a response, the 
    - **Gone from the dataset:** these leave the map for good. A playground park the city closes, such as Leikkipuisto Unikko in 2026, goes too, even if its yard is still there. To keep one, add it back as a new playground in the app and apply the changes file ([Apply edits made in the browser](#apply-edits-made-in-the-browser)).
    - **Moved:** the list starts with the longest moves. Check the long ones on the aerial view.
    - **New IDs:** a record whose unit is gone, taken over by the one new unit near it. It keeps its ID, so visits to it stay.
+   - **From OSM:** an OSM playground that a new unit matches, within 30 m or by the same name within 200 m. It becomes the city's and keeps its ID, so visits to it stay. Check the ones far apart or with different names on the aerial view.
 
 4. Write the result. `--from` reuses what the dry run read.
 

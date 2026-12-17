@@ -11,10 +11,14 @@ reads each dataset whole, then, for that dataset's records:
 - makes a record a tombstone when its unit is gone from the dataset. When one new unit is
   within 30 m of it, and of no other such record, the city gave the playground a new ID:
   the record takes the unit's source_ref and keeps its ID;
-- adds new units, except ones outside the dataset's cities, ones not built yet, and ones
-  within 30 m of a record or of another new unit, which go to the report for review. --add
-  adds such a unit anyway, and --ignore records it as a tombstone, so that it isn't
-  proposed again.
+- gives a new unit an active OSM record that it matches: the one record within 30 m of
+  it, when that is an OSM record within 30 m of no other new unit, or, with no record
+  within 30 m, the one OSM record within 200 m with the same name. The record becomes the
+  unit's and keeps its ID, so that visits to it stay;
+- adds the other new units, except ones outside the dataset's cities, ones not built yet,
+  and ones within 30 m of a record or of another new unit, which go to the report for
+  review. --add adds such a unit anyway, and --ignore records it as a tombstone, so that
+  it isn't proposed again.
 
 Then, as OSM sync does, it makes an active OSM record a tombstone when it is within 200 m
 of a municipal record, or within 100 m of a playground that comes before it.
@@ -43,8 +47,9 @@ from typing import Any
 from xml.etree import ElementTree
 
 import pyproj
+import shapely
 
-from pgtools import build, osm, schema, validate
+from pgtools import build, geo, osm, schema, validate
 from pgtools.schema import Municipality, Playground
 
 OUT = schema.REPO / "build" / "municipal"
@@ -281,6 +286,8 @@ class Outcome:
     removed: Counter[str] = field(default_factory=Counter)  # active records that go
     added: list[Playground] = field(default_factory=list)
     remapped: list[tuple[Playground, Playground, float]] = field(default_factory=list)
+    # OSM records that new units matched: the record before and after, and metres
+    from_osm: list[tuple[Playground, Playground, float]] = field(default_factory=list)
     renamed: list[tuple[Playground, Playground]] = field(default_factory=list)
     moved: list[tuple[Playground, float]] = field(default_factory=list)
     supervised: list[Playground] = field(default_factory=list)  # supervised play changed
@@ -346,6 +353,8 @@ def sync(
         )
     new = [u for u in new if u.ref not in set(remapped.values())]
     outcome.unknown = sorted((add | ignore) - {u.ref for u in new})
+    from_osm = osm_matches(rows, [u for u in new if u.ref not in add | ignore])
+    new = [u for u in new if u.ref not in set(from_osm.values())]
 
     matched = [
         (r, by_ref[ref]) for r in synced if (ref := remapped.get(r.id, r.source_ref)) in by_ref
@@ -360,11 +369,69 @@ def sync(
         outcome.vanished.append(row)
         outcome.removed[_dataset(row.source_ref)] += 1
         outcome.place[row.source_ref or ""] = m.name_fi
+    taken = [(r, by_ref[from_osm[r.id]]) for r in rows if r.id in from_osm]
+    for (row, u), gap in zip(taken, osm.distances(taken), strict=True):
+        changed[row.id] = _take_over(row, u, now)
+        outcome.from_osm.append((row, changed[row.id], gap))
     rows, outcome.added, outcome.review, outcome.ignored = osm.add_new(
         [changed.get(r.id, r) for r in rows], new, now, add, ignore, "municipality"
     )
     outcome.rows, outcome.too_close = osm.space_out(rows, now)
     return outcome
+
+
+def osm_matches(rows: list[Playground], units: list[Unit]) -> dict[int, str]:
+    """The active OSM records that these new units match: record ID to the unit's ref. A
+    unit matches the one record within NEAR_M of it, when that is an active OSM record
+    within NEAR_M of no other unit. A unit with no record within NEAR_M matches the one active
+    OSM record within OPEN_DATA_M with the same name, when no other such unit has that name
+    within OPEN_DATA_M of it. Records here are municipal and manual ones of any status, and
+    active OSM ones."""
+    records = [r for r in rows if r.source != "osm" or r.active]
+    units = [u for u in units if u.lon is not None]
+    if not records or not units:
+        return {}
+    tree = shapely.STRtree(geo.to_tm35([r.lon for r in records], [r.lat for r in records]))
+    points = geo.to_tm35([u.lon for u in units], [u.lat for u in units])
+
+    def one_to_one(pairs: list[tuple[int, int]]) -> dict[int, str]:
+        per_unit, per_record = Counter(k for k, _ in pairs), Counter(i for _, i in pairs)
+        return {
+            records[i].id: units[k].ref
+            for k, i in pairs
+            if per_unit[k] == 1 and per_record[i] == 1 and records[i].source == "osm"
+        }
+
+    near = tree.query(points, predicate="dwithin", distance=NEAR_M).T.tolist()
+    matches = one_to_one(near)
+    alone = [k for k in range(len(units)) if k not in {k for k, _ in near}]
+    named = [
+        (alone[a], i)
+        for a, i in tree.query(
+            points[alone], predicate="dwithin", distance=osm.OPEN_DATA_M
+        ).T.tolist()
+        if records[i].source == "osm"
+        and records[i].id not in matches
+        and _same_name(units[alone[a]].name, records[i].name)
+    ]
+    return matches | one_to_one(named)
+
+
+def _same_name(a: str | None, b: str | None) -> bool:
+    return a is not None and b is not None and a.casefold() == b.casefold()
+
+
+def _take_over(row: Playground, unit: Unit, now: datetime) -> Playground:
+    """An OSM record made the unit's, with the unit's name, point and supervised play
+    unless manual_fields lists the field."""
+    fields: dict[str, Any] = {"source": "municipality", "source_ref": unit.ref}
+    if "name" not in row.manual_fields:
+        fields["name"] = unit.name
+    if "geometry" not in row.manual_fields:
+        fields["lon"], fields["lat"] = unit.lon, unit.lat
+    if "supervised" not in row.manual_fields:
+        fields["supervised"] = unit.supervised
+    return replace(row, **fields, rev=row.rev + 1, updated_at=now)
 
 
 def _update(row: Playground, unit: Unit, gap: float, now: datetime, outcome: Outcome) -> Playground:
@@ -431,6 +498,7 @@ def summary(outcome: Outcome, units: Mapping[str, list[Unit]]) -> list[str]:
         "Read: " + ", ".join(f"{p} {len(us):,} playgrounds" for p, us in units.items()),
         f"Added: {len(o.added):,}",
         f"New IDs in the dataset, records kept: {len(o.remapped):,}",
+        f"OSM playgrounds that new units match, now the city's with their IDs: {len(o.from_osm):,}",
         f"Renamed: {len(o.renamed):,}",
         f"Moved {MIN_MOVE_M:g} m or more: {len(o.moved):,}",
         f"Supervised play changed: {len(o.supervised):,}",
@@ -488,6 +556,17 @@ def report(outcome: Outcome, units: Mapping[str, list[Unit]], fetched: str, prob
         ],
         "The unit is gone from the dataset, and one new unit is near it, so the record takes"
         " the new unit and keeps its ID.",
+    )
+    lines += section(
+        "From OSM",
+        [
+            f"- {label(new)}, {where(new)}: was {link(old.source_ref)} {quote(old.name)},"
+            f" {gap:.0f} m away"
+            for old, new, gap in o.from_osm
+        ],
+        f"The new unit matches an OSM playground: the one within {NEAR_M:g} m, or the one"
+        f" within {osm.OPEN_DATA_M:g} m with the same name. The record takes the unit and keeps"
+        " its ID, so visits to it stay.",
     )
     lines += section(
         "Renamed",

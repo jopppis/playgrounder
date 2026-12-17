@@ -1,4 +1,5 @@
 import argparse
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -329,7 +330,7 @@ def test_sync_adds_new_units_in_the_datasets_cities_only():
 def test_sync_reviews_new_units_near_a_playground_and_takes_add_and_ignore():
     rows = [
         record(1, "hel:1"),
-        record(2, "osm:node/2", source="osm", lat=60.21, supervised=None),
+        record(2, "osm:node/2", source="osm", lat=60.21, supervised=None, status="deleted"),
     ]
     near = [
         unit("hel:1"),
@@ -353,6 +354,93 @@ def test_sync_reviews_new_units_near_a_playground_and_takes_add_and_ignore():
     ]
     assert [(r.source_ref, r.status) for r in outcome.ignored] == [("hel:6", "deleted")]
     assert outcome.unknown == ["hel:99"]
+
+
+def osm_record(id: int, lat: float, **fields) -> Playground:
+    return record(id, f"osm:node/{id}", lat=lat, source="osm", supervised=None, **fields)
+
+
+def test_sync_gives_new_units_the_osm_records_they_match():
+    rows = [
+        osm_record(1, 60.21, name=None),
+        osm_record(2, 60.22, name="Kirismäenpuisto"),
+        osm_record(3, 60.23, name="Toinen puisto"),
+        osm_record(4, 60.24, name="Oma nimi", manual_fields=("name",)),
+    ]
+    outcome = sync(
+        rows,
+        unit("hel:11", lat=60.21 + 20 * M, name="Silvolanpuisto", supervised=True),
+        unit("hel:12", lat=60.22 + 150 * M, name="kirismäenpuisto"),
+        unit("hel:13", lat=60.23 + 150 * M, name="Kolmas puisto"),
+        unit("hel:14", lat=60.24 + 10 * M),
+    )
+    after = by_id(outcome)
+    assert [(old.id, new.source_ref, round(gap)) for old, new, gap in outcome.from_osm] == [
+        (1, "hel:11", 22),
+        (2, "hel:12", 167),
+        (4, "hel:14", 11),
+    ]
+    assert after[1] == replace(
+        rows[0],
+        source="municipality",
+        source_ref="hel:11",
+        name="Silvolanpuisto",
+        lat=60.21 + 20 * M,
+        supervised=True,
+        rev=2,
+        updated_at=NOW,
+    )
+    assert after[2].name == "kirismäenpuisto"
+    assert (after[4].name, after[4].source) == ("Oma nimi", "municipality")
+    # A different name 150 m away isn't a match: the OSM record is too close to the new one.
+    assert [r.source_ref for r in outcome.added] == ["hel:13"]
+    assert [(r.id, kept.source_ref) for r, kept, _ in outcome.too_close] == [(3, "hel:13")]
+    text = municipal.report(outcome, {"hel": []}, "2026-12-11T08:00:00+00:00", [])
+    assert "## From OSM (3)" in text
+    assert (
+        '- id 2 "kirismäenpuisto", [hel:12](https://palvelukartta.hel.fi/fi/unit/12), Helsinki:'
+        ' was [node/2](https://www.openstreetmap.org/node/2) "Kirismäenpuisto", 167 m away'
+    ) in text
+
+
+def test_sync_matches_an_osm_record_only_one_to_one():
+    rows = [
+        osm_record(1, 60.21),
+        osm_record(2, 60.22, name=None),
+        record(3, "hel:3", lat=60.22),
+        osm_record(4, 60.24, name="Puisto"),
+        osm_record(5, 60.25, name="Viides"),
+        record(6, "hel:6", lat=60.25 + 150 * M),
+    ]
+    outcome = sync(
+        rows,
+        unit("hel:3", lat=60.22),
+        unit("hel:6", lat=60.25 + 150 * M),
+        unit("hel:11", lat=60.21 + 15 * M),
+        unit("hel:12", lat=60.21 - 15 * M),
+        unit("hel:13", lat=60.22 + 20 * M),
+        unit("hel:14", lat=60.24 + 100 * M, name="Puisto"),
+        unit("hel:15", lat=60.24 - 100 * M, name="Puisto"),
+        unit("hel:16", lat=60.25 + 160 * M, name="Viides"),
+    )
+    assert outcome.from_osm == []
+    # Two units within 30 m of one record, a unit within 30 m of two records, two units with
+    # the record's name, and a unit with the record's name but another record within 30 m.
+    assert [(u.ref, r.id) for u, r, _ in outcome.review] == [
+        ("hel:11", 1),
+        ("hel:12", 1),
+        ("hel:13", 2),
+        ("hel:16", 6),
+    ]
+    assert [r.source_ref for r in outcome.added] == ["hel:14", "hel:15"]
+
+
+def test_sync_adds_a_unit_named_in_add_instead_of_matching_it():
+    rows = [osm_record(1, 60.21)]
+    outcome = sync(rows, unit("hel:11", lat=60.21 + 10 * M), add=["hel:11"])
+    assert outcome.from_osm == []
+    assert [r.source_ref for r in outcome.added] == ["hel:11"]
+    assert by_id(outcome)[1].status == "deleted"
 
 
 def test_sync_leaves_other_datasets_and_sources_alone():
