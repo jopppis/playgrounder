@@ -117,8 +117,9 @@ const fi = {
   'filter.source.municipality': 'Kunnan avoin data',
   'filter.source.manual': 'Käyttäjien lisäämät',
   'filter.unnamed': 'Nimettömät leikkipaikat',
+  'filter.unnamed.all': 'Näytä aina',
   'filter.unnamed.default': 'Oletus',
-  'filter.unnamed.none': 'Ei yhtään',
+  'filter.unnamed.none': 'Piilota aina',
   'filter.unnamed.hint':
     'Piilottaa OpenStreetMapin nimettömät leikkipaikat kunnista, joilla on omaa avointa dataa. Ne, joissa olet käynyt, näkyvät silti.',
 
@@ -374,8 +375,9 @@ const en: Strings = {
   'filter.source.municipality': 'Municipal open data',
   'filter.source.manual': 'Added by users',
   'filter.unnamed': 'Unnamed playgrounds',
+  'filter.unnamed.all': 'Always show',
   'filter.unnamed.default': 'Default',
-  'filter.unnamed.none': 'None',
+  'filter.unnamed.none': 'Always hide',
   'filter.unnamed.hint':
     'Hides unnamed OpenStreetMap playgrounds in municipalities with their own open data. Those you have visited still show.',
 

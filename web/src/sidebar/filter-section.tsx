@@ -73,7 +73,7 @@ function UnnamedFilter() {
             setSome({ unnamed: value === 'all' || value === 'none' ? value : undefined });
           }}
         >
-          <option value="all">{t('filter.all')}</option>
+          <option value="all">{t('filter.unnamed.all')}</option>
           <option value="">{t('filter.unnamed.default')}</option>
           <option value="none">{t('filter.unnamed.none')}</option>
         </select>

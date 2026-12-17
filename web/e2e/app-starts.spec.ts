@@ -51,7 +51,7 @@ test('Suodattimet is filled while filters are on, and its page clears them', asy
   await filters.getByText('Vieraillut', { exact: true }).click();
   await filters
     .getByRole('combobox', { name: 'Nimettömät leikkipaikat' })
-    .selectOption('Ei yhtään');
+    .selectOption('Piilota aina');
   await expect(filters.getByText('Kartalla 0 / 3 leikkipaikkaa')).toBeVisible();
   await expect
     .poll(() => storedSetting(page, 'filters'))
