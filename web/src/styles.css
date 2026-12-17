@@ -1190,6 +1190,11 @@ html:has(.sheet-root) .maplibregl-ctrl-bottom-right {
   }
 }
 
+/* "Unnamed playground", where a name would be: muted, so it doesn't read as one. */
+.unnamed {
+  color: var(--muted);
+}
+
 .result-meta,
 .results [role="status"] {
   color: var(--muted);

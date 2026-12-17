@@ -3,6 +3,9 @@
 // MapLibre clusters the playgrounds in its worker. Visits live only in the browser, so the
 // app marks each feature visited before handing the data over, and the clusters count them.
 // The open playground has a source of its own, so it shows even inside a cluster.
+//
+// A playground without a name has a smaller marker. From close in, a named one has its name
+// beside its marker, where it doesn't cover another name.
 
 import { effect, untracked } from '@preact/signals';
 import type { FeatureCollection, Point } from 'geojson';
@@ -36,6 +39,7 @@ import {
   MARKER,
   MARKER_SIZE,
   markerColours,
+  UNNAMED_SCALE,
   VISITED_BADGE,
   VISITED_MARKER,
 } from './markers';
@@ -65,31 +69,53 @@ const EDGE = 40;
 // because the base map's attribution contains it. On the aerial imagery it shows.
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+/** The zoom from which named playgrounds have their names on the map. */
+export const LABEL_ZOOM = 14;
+/** A name's size, and its gap from the marker, in pixels. */
+const LABEL_SIZE = 12;
+const LABEL_GAP = 2;
+
 const EMPTY: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 
 const CLUSTERS = 'playground-clusters';
 const CLUSTER_BADGES = 'playground-cluster-badges';
 const CLUSTER_COUNTS = 'playground-cluster-counts';
+const LABELS = 'playground-labels';
 const POINTS = 'playground-points';
+const SELECTED_LABEL = 'playground-selected-label';
 const SELECTED_HALO = 'playground-selected-halo';
 const SELECTED = 'playground-selected';
 /** Layers that open a playground or a cluster when tapped. */
 const TAPPABLE = [SELECTED, POINTS, CLUSTERS];
 
-/** The features MapLibre gets: only what the map draws, with each playground's visited state. */
+/**
+ * The features MapLibre gets: only what the map draws, with each playground's visited state and
+ * its name, if it has one.
+ */
 export function toSourceData(
   features: readonly Playground[],
   visited: ReadonlySet<number>,
-): FeatureCollection<Point, { visited: boolean }> {
+): FeatureCollection<Point, { visited: boolean; name?: string }> {
   return {
     type: 'FeatureCollection',
     features: features.map((p) => ({
       type: 'Feature',
       id: p.id,
       geometry: p.geometry,
-      properties: { visited: visited.has(p.id) },
+      properties: {
+        visited: visited.has(p.id),
+        ...(p.properties.name !== undefined && { name: p.properties.name }),
+      },
     })),
   };
+}
+
+/**
+ * Which single playgrounds have their names on the map: the named ones, except the open one,
+ * whose name has a layer of its own, further from its larger marker.
+ */
+export function labelFilter(selected: number | undefined): ExpressionSpecification {
+  return ['all', ['!', ['has', 'point_count']], ['has', 'name'], ['!=', ['id'], selected ?? -1]];
 }
 
 /** The open playground's halo: the colour that stands out most on a theme's map. */
@@ -99,31 +125,62 @@ const HALO: Record<Theme, string> = { light: '#1a1a1a', dark: '#ffffff' };
  * A size that follows the markers' scale: 1 from zoom 15 in, and 0.8 from zoom 12 out, where the
  * map shows many.
  */
-function byMarkerScale(at: (scale: number) => number): ExpressionSpecification {
+function byMarkerScale(
+  at: (scale: number) => number | ExpressionSpecification,
+): ExpressionSpecification {
   return ['interpolate', ['linear'], ['zoom'], 12, at(0.8), 15, at(1)];
 }
 /** The open playground's marker, larger than the others at every zoom. */
 const SELECTED_SCALE = 1.35;
 
 /**
- * The layers, bottom to top: clusters, their badges and counts, single playgrounds, and the open
- * one with its halo. src/map/markers.ts describes how they look. Counts need the base map's
- * glyphs.
+ * The layers, bottom to top: clusters, their badges and counts, the names and markers of single
+ * playgrounds, and the open one's name and marker, with its halo. src/map/markers.ts describes
+ * how they look. Counts and names need the base map's glyphs.
  */
-export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecification[] {
+export function playgroundLayers(theme: Theme, glyphs: boolean): LayerSpecification[] {
   const colours = markerColours(theme);
   const visited: ExpressionSpecification = ['to-boolean', ['get', 'visited']];
+  const named: ExpressionSpecification = ['has', 'name'];
+  // A value by whether the playground has a name: its marker is smaller without one.
+  const byName = (at: (scale: number) => number) =>
+    ['case', named, at(1), at(UNNAMED_SCALE)] as ExpressionSpecification;
   const allVisited: ExpressionSpecification = [
     '==',
     ['to-number', ['get', 'visited']],
     ['to-number', ['get', 'point_count']],
   ];
   const noneVisited: ExpressionSpecification = ['==', ['to-number', ['get', 'visited']], 0];
-  const marker = (size: number | ExpressionSpecification) => ({
+  const marker = (scale: number) => ({
     'icon-image': ['case', visited, VISITED_MARKER, MARKER] as ExpressionSpecification,
-    'icon-size': size,
+    'icon-size': byMarkerScale((zoomed) => byName((share) => zoomed * share * scale)),
     'icon-allow-overlap': true,
     'icon-ignore-placement': true,
+  });
+  // A name beside a marker this many times the usual size: below it, or above or beside it
+  // where there is room. Markers ignore names, so a name can show under another's marker.
+  const label = (scale: number) => ({
+    minzoom: LABEL_ZOOM,
+    layout: {
+      'text-field': ['get', 'name'] as ExpressionSpecification,
+      'text-font': ['Noto Sans Medium'],
+      'text-size': LABEL_SIZE,
+      'text-max-width': 8,
+      'text-variable-anchor': ['top', 'bottom', 'left', 'right'] as (
+        | 'top'
+        | 'bottom'
+        | 'left'
+        | 'right'
+      )[],
+      'text-radial-offset': byMarkerScale(
+        (zoomed) => ((MARKER_SIZE / 2) * zoomed * scale + LABEL_GAP) / LABEL_SIZE,
+      ),
+    },
+    paint: {
+      'text-color': colours.label,
+      'text-halo-color': colours.ground,
+      'text-halo-width': 1.5,
+    },
   });
 
   // A value by a cluster's size, as its radius goes.
@@ -169,7 +226,7 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       },
     },
   ];
-  if (counts) {
+  if (glyphs) {
     layers.push({
       id: CLUSTER_COUNTS,
       type: 'symbol',
@@ -184,34 +241,47 @@ export function playgroundLayers(theme: Theme, counts: boolean): LayerSpecificat
       },
       paint: { 'text-color': ['case', noneVisited, colours.onUnvisited, colours.onVisited] },
     });
-  }
-  layers.push(
-    {
-      id: POINTS,
+    layers.push({
+      id: LABELS,
       type: 'symbol',
       source: SOURCE,
-      filter: ['!', ['has', 'point_count']],
-      // Unvisited playgrounds on top, where markers overlap.
-      layout: {
-        ...marker(byMarkerScale((scale) => scale)),
-        'symbol-sort-key': ['case', visited, 0, 1],
-      },
+      filter: labelFilter(undefined),
+      ...label(1),
+    });
+  }
+  layers.push({
+    id: POINTS,
+    type: 'symbol',
+    source: SOURCE,
+    filter: ['!', ['has', 'point_count']],
+    // Unvisited playgrounds on top where markers overlap, and of those, the smaller unnamed ones.
+    layout: {
+      ...marker(1),
+      'symbol-sort-key': ['+', ['case', visited, 0, 2], ['case', named, 0, 1]],
     },
+  });
+  if (glyphs) {
+    layers.push({
+      id: SELECTED_LABEL,
+      type: 'symbol',
+      source: SELECTED_SOURCE,
+      filter: named,
+      ...label(SELECTED_SCALE),
+    });
+  }
+  layers.push(
     {
       id: SELECTED_HALO,
       type: 'circle',
       source: SELECTED_SOURCE,
       paint: {
-        'circle-radius': byMarkerScale((scale) => (MARKER_SIZE / 2) * scale * SELECTED_SCALE + 3),
+        'circle-radius': byMarkerScale((zoomed) =>
+          byName((share) => (MARKER_SIZE / 2) * zoomed * share * SELECTED_SCALE + 3),
+        ),
         'circle-color': HALO[theme],
       },
     },
-    {
-      id: SELECTED,
-      type: 'symbol',
-      source: SELECTED_SOURCE,
-      layout: marker(byMarkerScale((scale) => scale * SELECTED_SCALE)),
-    },
+    { id: SELECTED, type: 'symbol', source: SELECTED_SOURCE, layout: marker(SELECTED_SCALE) },
   );
   return layers;
 }
@@ -246,6 +316,7 @@ export function bindPlaygrounds(map: MapLibreMap, theme: Theme): () => void {
   const stopSelected = effect(() => {
     const playground = selected.value;
     void selectedSource?.setData(playground ? toSourceData([playground], visitedIds.value) : EMPTY);
+    if (map.getLayer(LABELS)) map.setFilter(LABELS, labelFilter(playground?.id));
   });
 
   const onClick = (event: MapMouseEvent) => {

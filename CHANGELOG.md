@@ -8,6 +8,12 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- Playgrounds without a name have smaller markers on the map, and the legend shows one.
+- From close in, named playgrounds have their names on the map beside their markers.
+- "Unnamed playground" in search results, the list of edits and a playground's details is greyed, so it doesn't read as a name.
+
 ## [2026.12.17.3] - 2026-12-17
 
 ### Fixed

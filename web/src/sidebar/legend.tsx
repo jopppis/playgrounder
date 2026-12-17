@@ -1,5 +1,5 @@
 // The legend of the map's symbols, a page of the sidebar: a playground's marker and a cluster in
-// each state. It draws them as the map does (src/map/markers.ts), in the system's
+// each state, and the smaller marker of a playground without a name. It draws them as the map does (src/map/markers.ts), in the system's
 // theme, as the map takes it.
 
 import { useEffect, useRef } from 'preact/hooks';
@@ -11,6 +11,7 @@ import {
   MARKER_IMAGE_SIZE,
   type MarkerColours,
   markerColours,
+  UNNAMED_SCALE,
 } from '../map/markers';
 import { systemTheme } from '../map/style';
 
@@ -30,6 +31,15 @@ const SYMBOLS: { key: string; draw: Draw; label: () => string }[] = [
     key: 'visited',
     draw: (c, colours) => drawMarker(c, MIDDLE, MIDDLE, true, colours),
     label: () => t('legendVisited'),
+  },
+  {
+    key: 'unnamed',
+    draw: (c, colours) => {
+      c.translate(MIDDLE, MIDDLE);
+      c.scale(UNNAMED_SCALE, UNNAMED_SCALE);
+      drawMarker(c, 0, 0, false, colours);
+    },
+    label: () => t('legendUnnamed'),
   },
   {
     key: 'none',
