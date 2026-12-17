@@ -17,6 +17,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ### Changed
 
+- Playgrounds' names show on the map from zoom 13, one step further out than before.
+
+### Changed
+
 - On a wide screen, the panel shows the name Leikkipuistokartta above the search field.
 - `docs/decisions.md` keeps what still matters from the 1.0 plan and the map layout plan: why the app is built as it is, and the fallbacks. Both plans are finished and removed.
 

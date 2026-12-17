@@ -80,7 +80,7 @@ describe('playgroundLayers', () => {
   it('names the named playgrounds from close in, except the open one, which has its own', () => {
     const layer = (id: string) => playgroundLayers('dark', true).find((l) => l.id === id);
     expect(layer('playground-labels')).toMatchObject({
-      minzoom: 14,
+      minzoom: 13,
       filter: labelFilter(undefined),
       layout: { 'text-field': ['get', 'name'] },
       paint: { 'text-color': '#ffffff', 'text-halo-color': '#121212' },
