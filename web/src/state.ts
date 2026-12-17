@@ -4,7 +4,7 @@ import { computed, signal } from '@preact/signals';
 import type { Playground, PlaygroundData } from './data';
 import type { View } from './hash';
 import type { Base } from './map/style';
-import { type Filters, filterPlaygrounds } from './sidebar/filters';
+import { baseFilters, type Filters, filterPlaygrounds } from './sidebar/filters';
 import type { LonLat } from './sidebar/geo';
 import { applyEdits, type Edit } from './store/edits';
 import { isVisited, type Visit } from './store/visits';
@@ -75,6 +75,14 @@ export const filters = signal<Filters>({});
 /** The playgrounds that pass the filters: the ones on the map. */
 export const shown = computed(() =>
   filterPlaygrounds(playgrounds.value?.features ?? [], filters.value, visits.value),
+);
+
+/**
+ * The playgrounds that the counts and statistics count: all of them but the unnamed ones that
+ * the filters leave out by default.
+ */
+export const counted = computed(() =>
+  filterPlaygrounds(playgrounds.value?.features ?? [], baseFilters(filters.value), visits.value),
 );
 
 /** The map's centre and zoom, updated when the map stops moving. */

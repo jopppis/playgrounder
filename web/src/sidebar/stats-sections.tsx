@@ -1,14 +1,15 @@
 import { computed, signal } from '@preact/signals';
 import type { PlaygroundData } from '../data';
 import { t } from '../i18n';
-import { filters, mapView, playgrounds, shown, visitedIds, visits } from '../state';
+import { counted, filters, mapView, shown, visitedIds, visits } from '../state';
 import { isFiltered } from './filters';
 import { byYear, municipalityAt, type Progress, progress } from './stats';
 
 /** From this zoom in, the progress of the municipality at the map's centre shows. */
 const MUNICIPALITY_ZOOM = 9;
 
-const allTotals = computed(() => progress(playgrounds.value?.features ?? [], visitedIds.value));
+/** The playgrounds the counts count, without the filters. */
+const allTotals = computed(() => progress(counted.value, visitedIds.value));
 /** The same for the playgrounds that pass the filters: the ones on the map. */
 const shownTotals = computed(() => progress(shown.value, visitedIds.value));
 

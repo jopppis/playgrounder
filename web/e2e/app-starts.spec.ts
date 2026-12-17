@@ -49,11 +49,13 @@ test('Suodattimet is filled while filters are on, and its page clears them', asy
 
   // None of the three is visited.
   await filters.getByText('Vieraillut', { exact: true }).click();
-  await filters.getByRole('checkbox', { name: 'Piilota nimettömät' }).check();
+  await filters
+    .getByRole('combobox', { name: 'Nimettömät leikkipaikat' })
+    .selectOption('Ei yhtään');
   await expect(filters.getByText('Kartalla 0 / 3 leikkipaikkaa')).toBeVisible();
   await expect
     .poll(() => storedSetting(page, 'filters'))
-    .toEqual({ visited: true, hideUnnamed: true });
+    .toEqual({ visited: true, unnamed: 'none' });
   await goHome(page);
   const shortcut = sidebar(page).getByRole('button', { name: /^Suodattimet/ });
   await expect(shortcut).toHaveAccessibleName('Suodattimet, 2 käytössä');

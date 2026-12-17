@@ -116,7 +116,11 @@ const fi = {
   'filter.source.osm': 'OpenStreetMap',
   'filter.source.municipality': 'Kunnan avoin data',
   'filter.source.manual': 'Käyttäjien lisäämät',
-  'filter.hideUnnamed': 'Piilota nimettömät',
+  'filter.unnamed': 'Nimettömät leikkipaikat',
+  'filter.unnamed.someMunicipalities': 'Kunnista ilman avointa dataa',
+  'filter.unnamed.none': 'Ei yhtään',
+  'filter.unnamed.hint':
+    'Kunnissa, joilla on avointa dataa, OpenStreetMapin nimettömät leikkipaikat näkyvät vain, jos olet käynyt niissä.',
 
   // The page about the app.
   aboutTitle: 'Tietoa Leikkipuistokartasta',
@@ -369,7 +373,11 @@ const en: Strings = {
   'filter.source.osm': 'OpenStreetMap',
   'filter.source.municipality': 'Municipal open data',
   'filter.source.manual': 'Added by users',
-  'filter.hideUnnamed': 'Hide unnamed',
+  'filter.unnamed': 'Unnamed playgrounds',
+  'filter.unnamed.someMunicipalities': 'From municipalities without open data',
+  'filter.unnamed.none': 'None',
+  'filter.unnamed.hint':
+    'In municipalities with open data, unnamed playgrounds from OpenStreetMap show only if you have visited them.',
 
   aboutTitle: 'About Leikkipuistokartta',
   aboutText:

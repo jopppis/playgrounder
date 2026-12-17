@@ -7,6 +7,8 @@ import {
   isFiltered,
   matchesOwn,
   matchesPlace,
+  matchesUnnamed,
+  openDataMunicipalities,
   readFilters,
   withSearchedMunicipality,
 } from './filters';
@@ -41,8 +43,49 @@ describe('matchesPlace', () => {
     expect(matchesPlace(playground(1), { municipality: '091' })).toBe(true);
     expect(matchesPlace(playground(1), { source: 'municipality' })).toBe(false);
     expect(matchesPlace(playground(1), { source: 'osm' })).toBe(true);
-    expect(matchesPlace(playground(1, { name: undefined }), { hideUnnamed: true })).toBe(false);
-    expect(matchesPlace(playground(1), { hideUnnamed: true })).toBe(true);
+  });
+});
+
+describe('matchesUnnamed', () => {
+  const openData = new Set(['091']);
+  const unnamed = (properties: Partial<Playground['properties']> = {}) =>
+    playground(1, { name: undefined, ...properties });
+
+  it('passes named playgrounds whatever the choice', () => {
+    for (const filters of [{}, { unnamed: 'all' }, { unnamed: 'none' }] as const) {
+      expect(matchesUnnamed(playground(1), undefined, filters, openData)).toBe(true);
+    }
+  });
+
+  it('by default leaves out unnamed OSM playgrounds where there is open data', () => {
+    expect(matchesUnnamed(unnamed(), undefined, {}, openData)).toBe(false);
+    expect(matchesUnnamed(unnamed({ municipality: '049' }), undefined, {}, openData)).toBe(true);
+    expect(matchesUnnamed(unnamed({ source: 'municipality' }), undefined, {}, openData)).toBe(true);
+    expect(matchesUnnamed(unnamed({ source: 'manual' }), undefined, {}, openData)).toBe(true);
+  });
+
+  it('by default keeps those the user visited', () => {
+    expect(matchesUnnamed(unnamed(), visit(1), {}, openData)).toBe(true);
+    const removed: Visit = { ...visit(1), dates: [], deleted: true };
+    expect(matchesUnnamed(unnamed(), removed, {}, openData)).toBe(false);
+  });
+
+  it('passes all unnamed playgrounds, or none', () => {
+    expect(matchesUnnamed(unnamed(), undefined, { unnamed: 'all' }, openData)).toBe(true);
+    const none = { unnamed: 'none' } as const;
+    expect(matchesUnnamed(unnamed({ municipality: '049' }), undefined, none, openData)).toBe(false);
+    expect(matchesUnnamed(unnamed({ source: 'manual' }), visit(1), none, openData)).toBe(false);
+  });
+});
+
+describe('openDataMunicipalities', () => {
+  it('lists the municipalities with a playground from the municipality', () => {
+    const all = [
+      playground(1, { municipality: '049' }),
+      playground(2, { municipality: '091', source: 'municipality' }),
+      playground(3, { municipality: '092', source: 'manual' }),
+    ];
+    expect(openDataMunicipalities(all)).toEqual(new Set(['091']));
   });
 });
 
@@ -75,8 +118,22 @@ describe('filterPlaygrounds', () => {
   const all = [playground(1), playground(2, { supervised: true }), playground(3)];
   const visits = new Map([[2, visit(2, { rating: 5 })]]);
 
-  it('returns the same list without filters', () => {
-    expect(filterPlaygrounds(all, {}, visits)).toBe(all);
+  it('passes every playground without filters', () => {
+    expect(filterPlaygrounds(all, {}, visits)).toEqual(all);
+  });
+
+  it('leaves out unnamed OSM playgrounds where there is open data, unless all show', () => {
+    const more = [
+      ...all,
+      playground(4, { source: 'municipality' }),
+      playground(5, { name: undefined }),
+      playground(6, { name: undefined, municipality: '049' }),
+    ];
+    const ids = (filters: object) =>
+      filterPlaygrounds(more, readFilters(filters), visits).map((p) => p.id);
+    expect(ids({})).toEqual([1, 2, 3, 4, 6]);
+    expect(ids({ unnamed: 'all' })).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(ids({ unnamed: 'none' })).toEqual([1, 2, 3, 4]);
   });
 
   it('applies every filter', () => {
@@ -92,14 +149,14 @@ describe('dropEmptyMunicipality', () => {
   const all = [playground(1), playground(2, { municipality: '049' })];
 
   it('keeps a municipality with playgrounds, and the same object', () => {
-    const filters = { municipality: '049', hideUnnamed: true } as const;
+    const filters = { municipality: '049', unnamed: 'none' } as const;
     expect(dropEmptyMunicipality(filters, all)).toBe(filters);
     expect(dropEmptyMunicipality({}, all)).toEqual({});
   });
 
   it('drops a municipality without playgrounds and keeps the other filters', () => {
-    expect(dropEmptyMunicipality({ municipality: '092', hideUnnamed: true }, all)).toEqual({
-      hideUnnamed: true,
+    expect(dropEmptyMunicipality({ municipality: '092', unnamed: 'none' }, all)).toEqual({
+      unnamed: 'none',
     });
   });
 });
@@ -128,10 +185,15 @@ describe('readFilters', () => {
       supervised: true,
       municipality: '091',
       source: 'manual',
-      hideUnnamed: true,
+      unnamed: 'all',
     };
     expect(readFilters(filters)).toEqual(filters);
     expect(readFilters({ rating: 3 })).toEqual({ rating: 3 });
+  });
+
+  it('reads the old filter that hid unnamed playgrounds', () => {
+    expect(readFilters({ hideUnnamed: true })).toEqual({ unnamed: 'none' });
+    expect(readFilters({ hideUnnamed: true, unnamed: 'all' })).toEqual({ unnamed: 'all' });
   });
 
   it('leaves out filters that are off', () => {
@@ -141,6 +203,7 @@ describe('readFilters', () => {
         rating: undefined,
         supervised: false,
         municipality: undefined,
+        unnamed: undefined,
         hideUnnamed: false,
       }),
     ).toEqual({});
@@ -158,6 +221,7 @@ describe('readFilters', () => {
         features: ['slide', 'trampoline', 3],
         municipality: 'Helsinki',
         source: 'community',
+        unnamed: 'some',
         hideUnnamed: 1,
         shade: true,
       }),
