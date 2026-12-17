@@ -1,7 +1,6 @@
-// The layers button on the map, with a menu of the two base maps (board 7 of the map layout
-// plan). Each choice has a thumbnail of the same block in Kallio, Helsinki: the vector map as
-// an image of our own, in the theme's colours, and the aerial imagery as Esri's own tile of it,
-// which isn't ours to store. Choosing with a pointer closes the menu. The arrow keys move
+// The layers button on the map, with a menu of the two base maps. Each choice has a thumbnail
+// of the same block in Kallio, Helsinki: the vector map as an image of our own, in the theme's
+// colours, and the aerial imagery as Esri's own tile of it, which isn't ours to store. Choosing with a pointer closes the menu. The arrow keys move
 // between the choices and leave it open. Escape, a click outside or Tab out closes it.
 
 import { useEffect, useId, useRef, useState } from 'preact/hooks';

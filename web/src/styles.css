@@ -438,6 +438,14 @@ summary,
   padding: 0.75rem 0.75rem 0;
 }
 
+/* The app's name, above the search field. */
+.app-name {
+  margin: 0 0.5rem 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 .wide-panel.full .panel-search {
   padding: 0.75rem 1.25rem 0.25rem;
 }
