@@ -35,7 +35,8 @@ class Site:
     """A pull zone, the storage zone it serves everything from, and its hostnames.
 
     `pg cdn-config` keeps each hostname on the pull zone, with a certificate and HTTPS
-    forced, and redirects the ones in `redirected` to `hostname`.
+    forced, and redirects the ones in `redirected` to `hostname`. With `allowed_ips` it
+    blocks requests from any other IP address.
     """
 
     name: str
@@ -49,6 +50,9 @@ class Site:
     hostname: str
     redirected: tuple[str, ...] = ()
     s3_secret: str | None = None
+    # The environment variable that lists, comma-separated, the only IP addresses the pull
+    # zone serves. The repository is public, so the addresses stay out of it.
+    allowed_ips: str | None = None
 
     @property
     def hostnames(self) -> tuple[str, ...]:
@@ -75,6 +79,7 @@ STAGING = Site(
     storage_zone="playgrounder-staging",
     storage_password="BUNNY_STAGING_STORAGE_PASSWORD",
     hostname="next.leikkipuistokartta.fi",
+    allowed_ips="STAGING_ALLOWED_IPS",
 )
 SITES = (PRODUCTION, STAGING)
 

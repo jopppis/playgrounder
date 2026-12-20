@@ -1,4 +1,13 @@
+import pytest
+
 from pgtools import bunny, cdn
+
+IPS = "192.0.2.1, 2001:db8::1"
+
+
+@pytest.fixture(autouse=True)
+def allowed_ips(monkeypatch):
+    monkeypatch.setenv("STAGING_ALLOWED_IPS", IPS)
 
 
 def hostname(value: str, **fields) -> dict:
@@ -113,7 +122,10 @@ def test_staging_is_kept_out_of_search_engines_and_redirects_nothing():
     production = {rule.description for rule in RULES}
     staging = {rule.description for rule in cdn.rules(bunny.STAGING)}
 
-    assert staging - production == {"pg: header X-Robots-Tag"}
+    assert staging - production == {
+        "pg: header X-Robots-Tag",
+        "pg: block other IP addresses",
+    }
     assert production - staging == {"pg: redirect to leikkipuistokartta.fi"}
 
 
@@ -130,3 +142,32 @@ def test_redirected_hostnames_go_to_the_site_with_their_path():
     assert rule.patterns == tuple(f"*://{host}/*" for host in bunny.PRODUCTION.redirected)
     assert bunny.PRODUCTION.hostname not in bunny.PRODUCTION.redirected
     assert set(bunny.PRODUCTION.redirected) <= set(bunny.PRODUCTION.hostnames)
+
+
+def test_staging_blocks_every_ip_address_but_the_allowed_ones():
+    (rule,) = [rule for rule in cdn.rules(bunny.STAGING) if rule.action == cdn.BLOCK_REQUEST]
+    (trigger,) = rule.body(None)["Triggers"]
+
+    assert trigger == {
+        "Type": cdn.REMOTE_IP_TRIGGER,
+        "PatternMatches": ["192.0.2.1", "2001:db8::1"],
+        "PatternMatchingType": cdn.MATCH_NONE,
+    }
+    assert not [rule for rule in RULES if rule.action == cdn.BLOCK_REQUEST]
+
+
+def test_changed_allowed_ips_update_the_rule(monkeypatch):
+    zone = matching_zone(bunny.STAGING)
+    monkeypatch.setenv("STAGING_ALLOWED_IPS", "198.51.100.7")
+
+    plan = cdn.make_plan(zone, bunny.STAGING)
+
+    assert [rule.patterns for rule, _ in plan.write] == [("198.51.100.7",)]
+    assert not plan.delete
+
+
+def test_staging_needs_its_allowed_ips(monkeypatch):
+    monkeypatch.setenv("STAGING_ALLOWED_IPS", "")
+
+    with pytest.raises(bunny.BunnyError, match="STAGING_ALLOWED_IPS"):
+        cdn.rules(bunny.STAGING)
