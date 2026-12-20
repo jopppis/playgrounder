@@ -80,6 +80,8 @@ SETTINGS: dict[str, Any] = {
     "LogForwardingEnabled": False,
     # Bunny Optimizer is a paid add-on, and it would rewrite the files.
     "OptimizerEnabled": False,
+    # The site serves only files. A new pull zone gets WebSockets on.
+    "EnableWebSockets": False,
     # Once the zone has served this much in a month, it stops until the next month: 100 GB,
     # which costs $1 at bunny.net's European price.
     "MonthlyBandwidthLimit": 100_000_000_000,
