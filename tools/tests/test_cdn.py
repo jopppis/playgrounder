@@ -26,7 +26,7 @@ def matching_zone(site: bunny.Site = bunny.PRODUCTION) -> dict:
     rules = [rule.body(guid=f"guid-{i}") for i, rule in enumerate(cdn.rules(site))]
     hostnames = [hostname(site.cdn_hostname, IsSystemHostname=True, ForceSSL=False)]
     hostnames += [hostname(host) for host in site.hostnames]
-    return {**cdn.SETTINGS, "Hostnames": hostnames, "EdgeRules": rules}
+    return {**cdn.settings(site), "Hostnames": hostnames, "EdgeRules": rules}
 
 
 def test_matching_zone_needs_no_changes():
@@ -188,3 +188,9 @@ def test_shield_zone_is_found_and_none_is_none(monkeypatch):
 
     assert cdn.shield_zone(bunny.PRODUCTION) == 7
     assert cdn.shield_zone(bunny.STAGING) is None
+
+
+def test_staging_has_a_lower_bandwidth_cap():
+    production = cdn.settings(bunny.PRODUCTION)["MonthlyBandwidthLimit"]
+
+    assert cdn.settings(bunny.STAGING)["MonthlyBandwidthLimit"] < production

@@ -83,7 +83,7 @@ SETTINGS: dict[str, Any] = {
     # The site serves only files. A new pull zone gets WebSockets on.
     "EnableWebSockets": False,
     # Once the zone has served this much in a month, it stops until the next month: 100 GB,
-    # which costs $1 at bunny.net's European price.
+    # which costs $1 at bunny.net's European price. Staging's is lower: see settings().
     "MonthlyBandwidthLimit": 100_000_000_000,
     # Requests a second from one IP address, and how many more may wait. Beyond that, the edge
     # answers 429 Too Many Requests. One map session on a 2560×1440 screen sent up to 84
@@ -97,6 +97,16 @@ SETTINGS: dict[str, Any] = {
     "LimitRateAfter": 2000,
     "LimitRatePerSecond": 10,
 }
+
+
+def settings(site: bunny.Site) -> dict[str, Any]:
+    """The site's pull zone settings."""
+    if site.name == bunny.PRODUCTION.name:
+        return SETTINGS
+    # Staging used 0.5 GB in December 2026: it serves only the addresses in STAGING_ALLOWED_IPS.
+    # The 403s it answers everyone else count toward its cap too, so a lower one bounds that.
+    return {**SETTINGS, "MonthlyBandwidthLimit": 10_000_000_000}
+
 
 # bunny.net enum values (EdgeRuleV2Model in the API reference).
 REDIRECT = 1
@@ -274,7 +284,7 @@ def make_plan(zone: dict[str, Any], site: bunny.Site) -> Plan:
         host for host in have if host not in site.hostnames and host not in elsewhere
     ]
 
-    for name, wanted in SETTINGS.items():
+    for name, wanted in settings(site).items():
         if not same(zone.get(name), wanted):
             plan.settings[name] = (zone.get(name), wanted)
 
