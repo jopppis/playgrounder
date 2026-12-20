@@ -61,8 +61,8 @@ class Site:
 
 PRODUCTION = Site(
     name="production",
-    pull_zone_id=7154837,
-    cdn_hostname="playgrounder-web.b-cdn.net",
+    pull_zone_id=7238405,
+    cdn_hostname="playgrounder-production.b-cdn.net",
     storage_zone="playgrounder-web",
     storage_password="BUNNY_STORAGE_PASSWORD",
     hostname="leikkipuistokartta.fi",

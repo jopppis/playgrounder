@@ -10,8 +10,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ### Changed
 
-- `pg cdn-config` also keeps the pull zones' request and bandwidth limits, blocked countries, cache times and log settings, and production's Bunny Shield, as written in `cdn.py`.
-- Bunny Shield's firewall is off. The site has no code on the server for it to protect, and it flagged the playground file as too large to inspect.
+- `pg cdn-config` also keeps the pull zones' request and bandwidth limits, blocked countries, cache times and log settings, as written in `cdn.py`. It reports a pull zone that has Bunny Shield.
+- The site is served from a new pull zone, `playgrounder-production`, without Bunny Shield. Shield bills requests beyond a monthly allowance with no cap, and the old pull zone's Shield couldn't be turned off.
 
 ### Fixed
 
