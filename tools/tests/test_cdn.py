@@ -179,8 +179,23 @@ def test_lists_match_in_any_order():
     assert cdn.make_plan(zone, bunny.PRODUCTION).empty()
 
 
+def bot_categorization() -> list[dict]:
+    """Every category, each with one bot, plus a bot for each name in ALLOWED_BOTS, as wanted."""
+    categories = []
+    for number in range(1, 8):
+        action = cdn.BOT_BLOCK if number in cdn.BLOCKED_BOT_CATEGORIES else 0
+        bots = [{"botId": 100 + number, "userAgentMatch": f"bot{number}", "action": 0}]
+        categories.append({"category": number, "categoryAction": action, "bots": bots})
+    categories[0]["bots"] += [
+        {"botId": i, "userAgentMatch": name, "action": cdn.BOT_ALLOW}
+        for i, name in enumerate(cdn.ALLOWED_BOTS)
+    ]
+    return categories
+
+
 def shield_zone(**fields) -> dict:
-    return {"shieldZoneId": 7, "learningMode": True, **cdn.SHIELD, **cdn.SHIELD_CHECKED} | fields
+    zone = {"shieldZoneId": 7, "learningMode": True, **cdn.SHIELD, **cdn.SHIELD_CHECKED}
+    return zone | {"botCategorization": bot_categorization()} | fields
 
 
 def test_matching_shield_zone_needs_no_changes():
@@ -233,6 +248,7 @@ def test_shield_rules_and_lists_are_left_alone_and_listed(monkeypatch):
         },
         "/shield/rate-limits/7": {"data": [{"ruleName": "api"}]},
         "/shield/waf/custom-rules/7": {"data": None},
+        "/shield/shield-zone/7/bot-categorization": {"categories": bot_categorization()},
         "/shield/shield-zone/7/access-lists": {
             "customLists": [{"name": "mine"}],
             "managedLists": [
@@ -262,3 +278,38 @@ def test_shield_refusal_with_200_is_an_error(monkeypatch):
 
     with pytest.raises(bunny.BunnyError, match="refused"):
         cdn.shield_write("PATCH", "/shield/shield-zone", {})
+
+
+def test_bot_category_and_bot_actions_are_planned_and_written(monkeypatch):
+    zone = shield_zone()
+    seo, scrapers = zone["botCategorization"][0], zone["botCategorization"][1]
+    scrapers["categoryAction"] = 0
+    seo["bots"][0]["action"] = cdn.BOT_BLOCK  # a bot that should have no action
+    seo["bots"][1]["action"] = 0  # the first allowed bot
+    calls = []
+    monkeypatch.setattr(bunny, "api", lambda *args: calls.append(args))
+
+    plan = cdn.make_shield_plan(zone, [], bunny.PRODUCTION)
+    cdn.apply_shield(plan, bunny.PRODUCTION)
+
+    assert plan.bot_categories == {cdn.BOT_AI_SCRAPER: (0, cdn.BOT_BLOCK)}
+    assert plan.bots == {
+        "bot1": (101, cdn.BOT_BLOCK, 0),
+        cdn.ALLOWED_BOTS[0]: (0, 0, cdn.BOT_ALLOW),
+    }
+    path = "/shield/shield-zone/7/bot-categorization"
+    assert calls == [
+        ("PUT", f"{path}/categories/{cdn.BOT_AI_SCRAPER}", {"action": cdn.BOT_BLOCK}),
+        ("PUT", f"{path}/bots/101", {"action": 0}),
+        ("PUT", f"{path}/bots/0", {"action": cdn.BOT_ALLOW}),
+    ]
+
+
+def test_allowed_bot_that_shield_does_not_know_is_reported():
+    zone = shield_zone()
+    zone["botCategorization"][0]["bots"].pop()
+
+    plan = cdn.make_shield_plan(zone, [], bunny.PRODUCTION)
+
+    assert plan.empty()
+    assert plan.unknown_bots == [cdn.ALLOWED_BOTS[-1]]

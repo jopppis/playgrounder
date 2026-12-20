@@ -175,6 +175,54 @@ SHIELD: dict[str, Any] = {
 # An update has no field for this, so the command only checks it.
 SHIELD_CHECKED: dict[str, Any] = {"dDoSExecutionMode": DDOS_BLOCK}
 
+# Shield's bot categorization: known bots, recognised by user agent, in categories
+# (BotCategory and BotCategorizationAction in the Shield API reference).
+BOT_AI_SCRAPER = 2
+BOT_TOOL = 4
+BOT_ADS = 5
+BOT_BLOCK = 1
+BOT_ALLOW = 2
+BLOCKED_BOT_CATEGORIES = (BOT_AI_SCRAPER, BOT_TOOL, BOT_ADS)
+# Allowed even in a blocked category. Every other bot and category has no action of its own.
+ALLOWED_BOTS = (
+    # Search engines
+    "apis-google",
+    "applebot",
+    "baiduspider",
+    "bingbot",
+    "feedfetcher-google",
+    "google-adwords-express",
+    "google-adwords-instant",
+    "google-inspectiontool",
+    "google-site-verification",
+    "googlebot",
+    "googlebot-image",
+    "googlebot-video",
+    "googleproducer",
+    "mojeekbot",
+    "pinterestbot",
+    "prerendergateway",
+    "qwantbot",
+    "storebot-google",
+    "yahoo! slurp",
+    "yandex",
+    "yandexbot",
+    # Ads
+    "adsbot-google",
+    "adsbot-google-mobile",
+    "adsbot-google-mobile-apps",
+    "mediapartners-google",
+    # Link previews
+    "skypeuripreview",
+    "facebookexternalhit",
+    "linkedinbot",
+    "pinterest",
+    "telegrambot",
+    "tumblr",
+    "twitterbot",
+    "whatsapp",
+)
+
 
 @dataclass(frozen=True)
 class Rule:
@@ -417,10 +465,16 @@ class ShieldPlan:
     create: bool = False
     zone_id: int | None = None
     settings: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+    # Category -> (action it has, action wanted)
+    bot_categories: dict[int, tuple[int, int]] = field(default_factory=dict)
+    # Bot -> (its ID, action it has, action wanted)
+    bots: dict[str, tuple[int, int, int]] = field(default_factory=dict)
+    # Bots in ALLOWED_BOTS that Shield doesn't know
+    unknown_bots: list[str] = field(default_factory=list)
     left_alone: list[str] = field(default_factory=list)
 
     def empty(self) -> bool:
-        return not (self.create or self.settings)
+        return not (self.create or self.settings or self.bot_categories or self.bots)
 
 
 def shielded(site: bunny.Site) -> bool:
@@ -446,6 +500,19 @@ def make_shield_plan(
     for name, wanted in {**SHIELD, **SHIELD_CHECKED}.items():
         if not same(zone.get(name), wanted):
             plan.settings[name] = (zone.get(name), wanted)
+    known = set()
+    for category in zone.get("botCategorization") or ():
+        number = category["category"]
+        wanted = BOT_BLOCK if number in BLOCKED_BOT_CATEGORIES else 0
+        if category.get("categoryAction") != wanted:
+            plan.bot_categories[number] = (category.get("categoryAction"), wanted)
+        for bot in category.get("bots") or ():
+            name = bot["userAgentMatch"]
+            known.add(name)
+            wanted = BOT_ALLOW if name in ALLOWED_BOTS else 0
+            if bot.get("action") != wanted:
+                plan.bots[name] = (bot["botId"], bot.get("action"), wanted)
+    plan.unknown_bots = [name for name in ALLOWED_BOTS if name not in known]
     return plan
 
 
@@ -455,6 +522,12 @@ def show_shield(plan: ShieldPlan) -> None:
     for name, (have, wanted) in plan.settings.items():
         note = " (an update can't change it: use the dashboard)" if name in SHIELD_CHECKED else ""
         print(f"Shield {name}: {json.dumps(have)} -> {json.dumps(wanted)}{note}")
+    for category, (have, wanted) in plan.bot_categories.items():
+        print(f"Shield bot category {category}: action {have} -> {wanted}")
+    for name, (_, have, wanted) in plan.bots.items():
+        print(f"Shield bot {name!r}: action {have} -> {wanted}")
+    for name in plan.unknown_bots:
+        print(f"Shield bot {name!r} is in ALLOWED_BOTS but not among Shield's bots")
     for item in plan.left_alone:
         print(f"Shield {item} left alone (not managed by pg)")
 
@@ -474,8 +547,15 @@ def apply_shield(plan: ShieldPlan, site: bunny.Site) -> None:
     if plan.create:
         body = {"pullZoneId": site.pull_zone_id, "shieldZone": SHIELD}
         shield_write("POST", "/shield/shield-zone", body)
-    elif any(name in SHIELD for name in plan.settings):
+        # The new zone's bots are set by the next run, which finds them.
+        return
+    if any(name in SHIELD for name in plan.settings):
         shield_write("PATCH", "/shield/shield-zone", shield_update(plan))
+    path = f"/shield/shield-zone/{plan.zone_id}/bot-categorization"
+    for category, (_, wanted) in plan.bot_categories.items():
+        shield_write("PUT", f"{path}/categories/{category}", {"action": wanted})
+    for bot_id, _, wanted in plan.bots.values():
+        shield_write("PUT", f"{path}/bots/{bot_id}", {"action": wanted})
 
 
 def fetch_shield(site: bunny.Site) -> tuple[dict[str, Any] | None, list[str]]:
@@ -489,6 +569,8 @@ def fetch_shield(site: bunny.Site) -> tuple[dict[str, Any] | None, list[str]]:
     rules = bunny.api("GET", f"/shield/waf/custom-rules/{zone_id}")["data"] or ()
     lists = bunny.api("GET", f"/shield/shield-zone/{zone_id}/access-lists")
     enabled = [a for a in lists.get("managedLists") or () if a.get("isEnabled")]
+    categorization = bunny.api("GET", f"/shield/shield-zone/{zone_id}/bot-categorization")
+    zone = {**zone, "botCategorization": categorization.get("categories") or []}
     return zone, [
         *(f"rate limit {rule.get('ruleName')!r}" for rule in rate_limits),
         *(f"custom WAF rule {rule.get('ruleName')!r}" for rule in rules),
