@@ -16,6 +16,7 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 ### Fixed
 
 - The map loads all its tiles, icons and images again when it asks for many at once. Each IP address could make only 5 requests a second; now it can make 100.
+- `pg cdn-config` exits with 1 for a pull zone with Bunny Shield also when it runs without `--apply` and other settings differ.
 
 ## [2026.12.20] - 2026-12-20
 

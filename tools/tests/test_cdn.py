@@ -194,3 +194,11 @@ def test_staging_has_a_lower_bandwidth_cap():
     production = cdn.settings(bunny.PRODUCTION)["MonthlyBandwidthLimit"]
 
     assert cdn.settings(bunny.STAGING)["MonthlyBandwidthLimit"] < production
+
+
+@pytest.mark.parametrize("zone", [matching_zone(), {**matching_zone(), "RequestLimit": 5}])
+def test_shield_zone_fails_the_check_whether_or_not_the_zone_matches(monkeypatch, zone):
+    monkeypatch.setattr(cdn, "fetch_zone", lambda site: zone)
+    monkeypatch.setattr(cdn, "shield_zone", lambda site: 7)
+
+    assert cdn.configure(bunny.PRODUCTION, apply_changes=False) == 1
