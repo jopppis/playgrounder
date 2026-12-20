@@ -113,7 +113,7 @@ PREFIX = "pg: "
 SHIELD_BASIC = 0
 WAF_LOG = 0
 WAF_PROFILE_GENERAL = 2
-BODY_LIMIT_BLOCK = 0
+BODY_LIMIT_IGNORE = 2
 DDOS_HIGH = 3
 DDOS_BLOCK = 1
 
@@ -159,8 +159,10 @@ SHIELD: dict[str, Any] = {
     ],
     "wafDisabledRules": [],
     "wafLogOnlyRules": [],
-    "wafRequestBodyLimitAction": BODY_LIMIT_BLOCK,
-    "wafResponseBodyLimitAction": BODY_LIMIT_BLOCK,
+    # A body larger than the firewall inspects, 256 KB on the Basic plan, passes unchecked and
+    # unlogged. The playground file is larger: the edge fetches it uncompressed.
+    "wafRequestBodyLimitAction": BODY_LIMIT_IGNORE,
+    "wafResponseBodyLimitAction": BODY_LIMIT_IGNORE,
     # The firewall's log keeps the headers of each request it flags, but not these.
     "wafRequestHeaderLoggingEnabled": True,
     "wafRequestIgnoredHeaders": ["AccessKey", "Authorization", "Cookie", "Credential", "Signature"],
