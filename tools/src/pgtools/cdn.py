@@ -123,7 +123,9 @@ DDOS_BLOCK = 1
 SHIELD: dict[str, Any] = {
     # The free plan.
     "planType": SHIELD_BASIC,
-    "wafEnabled": True,
+    # The firewall is off. It looks for attacks on code that runs on the server, and the site
+    # has none: the edge serves files from storage. The settings below stay as they were.
+    "wafEnabled": False,
     "wafExecutionMode": WAF_LOG,
     "wafProfileId": WAF_PROFILE_GENERAL,
     "wafEngineConfig": [
