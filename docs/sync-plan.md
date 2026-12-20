@@ -14,6 +14,7 @@ Set by the owner on 2026-12-18:
 4. Malicious users can't cause large bills.
 5. Easy to use.
 6. Nothing goes out of Europe.
+7. Every defence possible against unwanted costs, including malicious actors filling storage, and spam requests that run up Edge Scripting and CDN fees.
 
 ## How it works
 
@@ -47,12 +48,13 @@ Set by the owner on 2026-12-18:
 
 - The ETag is the SHA-256 of the stored bytes. Bunny's storage API has no conditional writes, so for a PUT the script reads the current file, checks the condition, then writes. Two writes within the same few tens of milliseconds can still lose one. The browser that lost still has its data, and writes it again at its next sync.
 - A copy's file is its name's first two hex digits as a folder, then the whole name: 256 folders. Creating a copy is refused when its folder holds 200, which caps the store at 51,200 copies, about 50 GB.
+- It refuses a malformed token, or a body over 1 MiB, before it calls storage.
 - CORS allows only the site's, staging's and development's origins (`http://localhost:5173`), and `Access-Control-Max-Age: 7200` spares most preflights. Every answer has `Cache-Control: no-store`.
 - The script loads no code from other hosts when it runs. If it needs the Bunny SDK, the SDK is bundled in at deploy.
 
 ### Staging
 
-- Staging's app uses the same sync host. The app mixes its site into the token, so that the same code gives staging and development copies of their own, and testing there never changes anyone's synced data, as staging never changes anyone's visits today (open decision 8).
+- Staging's app uses the same sync host. The app mixes its site into the token, so that the same code gives staging and development copies of their own, and testing there never changes anyone's synced data, as staging never changes anyone's visits today (open decision 7).
 - After the merge, a change to the script goes live for every site at once, from `main`, without a try on staging first. Its tests have to carry it, and it keeps `/v1/` working for every app version still in use. A change that would break that adds `/v2/` beside it.
 
 ### Merging
@@ -61,6 +63,7 @@ Set by the owner on 2026-12-18:
 - The merge is the backup import's: for each playground the record with the newer `updatedAt` stays, and tombstones keep removed things removed. Only records that change are written, and the other tabs get them.
 - Edits that the published playgrounds have caught up with are dropped from an incoming copy, as an import drops them.
 - A copy from a newer app version, with a higher `version`, stops sync in this browser until the page is reloaded. The browser never writes such a copy back, so an older app can't drop fields it doesn't know. A copy that doesn't decrypt stops sync with an error, and is never overwritten.
+- An answer that isn't the script's, such as an edge rule's block, a 429 from the request limit or a zone stopped at its bandwidth limit, is a failed attempt, never a copy. Only a 200 with the copy's content type and format byte is read as one.
 - A 412 means another browser wrote meanwhile: read, merge and write again, up to three times.
 - One tab at a time syncs, under a Web Lock. The code, the last ETag and the time of the last sync are in a new setting, `sync`, which every tab sees.
 
@@ -72,10 +75,10 @@ Set by the owner on 2026-12-18:
 
 ### Adding a browser
 
-- The sync section shows a QR code of a link to the same site, such as `https://leikkipuistokartta.fi/#sync=<code>`, a button to copy that link, and the code itself.
-- Opening the link, or pasting the code into "Join with a code", asks first. The dialog says that this browser's data will be combined with the synced data, and shared with every browser that uses the code. That also guards against a link from someone else.
-- The app takes `#sync=` out of the address at once, so the code doesn't stay in the history or a bookmark. Browsers never send the part after `#` to a server.
-- On iOS, a Home Screen app doesn't share Safari's data, and links open in Safari. The code is copied in Safari and pasted in the app. The install hint says so, beside the backup.
+- The sync section shows the code, with a button to copy it. Another browser joins by pasting or typing it into "Join with a code" on Omat tiedot. There is no link or QR code (decision 2).
+- Before anything is merged, the browser reads and decrypts the copy and shows what it holds beside what this browser has, such as "The synced data has 37 visits, last changed on 14 December. This browser has 12 visits." A code from someone else then shows data that isn't the user's own. A code with no copy behind it, such as one with a typo, is refused.
+- The dialog says that this browser's data will be combined with the synced data, and that whoever has the code can read it, so join only with a code from one of your own browsers. Cancel is the default.
+- On iOS, a Home Screen app doesn't share Safari's data. The code is pasted in the app as in any other browser. The install hint says so, beside the backup.
 
 ### Turning it off
 
@@ -100,7 +103,6 @@ Set by the owner on 2026-12-18:
 | The sync pull zone | Bunny's European edges only, as the site's |
 | The script | The edge that takes the request |
 | The copies | The storage zone in Stockholm, with no replicas |
-| The QR code | Drawn in the browser |
 
 The server sees the token, the copy's size, when it is read and written, and IP addresses. The logs keep those for 3 days without the IP address's last part, as the site's do.
 
@@ -111,26 +113,34 @@ The server sees the token, the copy's size, when it is read and written, and IP 
 | Optional | Off by default. While it's off, nothing is sent. |
 | Privacy | No account or email. The server sees only what the table above lists. A copy goes when the user deletes it, or after 12 months without use. |
 | No one else can read it | The key is only in the user's browsers. Bunny, or the owner as admin, can't read a copy or forge one. They can delete it or put back an older one, and the merge makes an older one harmless. The limit, as for any web app: a malicious app update could take the code. |
-| No large bills | See "Costs and limits". |
-| Easy to use | One button. Another browser joins with a QR code, a link or a pasted code. No passwords. After that it syncs by itself. |
+| No large bills, and every defence against unwanted costs | See "Costs and limits". |
+| Easy to use | One button. Another browser joins with the code, pasted, typed or filled in by a password manager. No account. After that it syncs by itself. |
 | Europe | See "Where it runs". No third parties. |
 
 ## Costs and limits
 
-What bunny.net offers, from its docs as read on 2026-12-18 and 2026-12-19:
+What bunny.net offers, from its docs and pages as read on 2026-12-18 to 2026-12-20:
 
 - No spending limit, budget or cost cap, on the account or on any product. The only billing alerts are emails when the balance runs low.
 - The prepaid balance doesn't stop usage. At zero, usage goes on and the balance goes negative. The account is disabled after 4 days, or once the debt is larger than the largest single top-up, and that takes the whole site offline. Auto-recharge charges up to every six hours, and the docs mention no total limit.
-- A pull zone's monthly bandwidth limit disables the zone until the next billing cycle. The docs don't say how quickly, and it counts bandwidth only.
-- A pull zone's per-IP request limit slows down an IP address's requests beyond it.
+- A pull zone's monthly bandwidth limit disables the zone until the next billing cycle. The docs don't say how quickly, and it counts bandwidth only. Bunny support, asked on 2026-12-20 about the most an attack could cost, pointed to this limit as what "would prevent any other traffic related bills", and said there are safeguards when the balance is negative, so a massive bill from an attack is "very unlikely". They didn't say how fast the limit acts or what the safeguards are.
+- A pull zone's per-IP request limit holds back an IP address's requests beyond it, up to its burst size, and answers the rest with 429 Too Many Requests.
+- Edge rules run first, at the cache layer, before the cache and before the origin, which for a standalone script is the script. They can block a request by its path, method, headers, country or IP address. A pull zone can have 50, each with up to 5 triggers of up to 5 values. No price is listed for them.
+- Bunny Shield bills each request it lets through beyond 25 million a month, at $0.70 per million, with no cap. Once on, it can't be turned off for a pull zone, by the API or in the dashboard. On 2026-12-20 the site moved to a new pull zone to be rid of it.
+- A new pull zone starts with WebSockets on and every region open. `pg cdn-config` sets what `cdn.py` says, and reports a zone that has Shield.
+- On the site's pull zone, checked on 2026-12-20, a per-IP request limit of 5 a second with no burst refused 2 to 7 of the roughly 120 requests of a map session. It is now 100 with a burst of 100, in `cdn.py`.
 - Edge Scripting costs $0.20 per million requests and $0.02 per 1,000 s of CPU time, and at least $0.22 a month. The docs give no way to cap it.
 - Storage costs $0.01 per GB a month in one region, with no request fees, and traffic from storage to the CDN is free.
 
-Sync has three limits:
+The defences, in the order a request meets them (requirement 7):
 
-1. **Storage, in the script.** At most 1 MiB per copy and 51,200 copies: about 50 GB, $0.50 a month.
-2. **Bunny's, on the sync pull zone.** A monthly bandwidth limit of 10 GB, which costs $0.10, and a limit of 5 requests a second per IP address. A flood stops sync until the next month rather than running up a bill. The map is on its own pull zone, so it stays up. Step 6 finds out whether a disabled zone also stops the script's request fees.
-3. **Ours, outside Bunny: `pg sync-guard`.** A workflow runs it every hour. It reads the script's cost this month from Bunny's API (`MonthlyCost`). Over $5, it blocks the sync pull zone with an edge rule and opens an issue, and `pg sync-guard --resume` lifts the block. The most it lets through is what the traffic costs between two runs, plus any delay in Bunny's figures. It relies on GitHub running the schedule.
+1. **Edge rules on the sync pull zone.** They block any path but `/v1/copy`, any method but GET, PUT, DELETE and OPTIONS, and any request without `Authorization: Bearer` other than a CORS preflight. A blocked request never reaches the script.
+2. **The pull zone's settings.** Countries outside Europe blocked by its blocked-countries list (open decision 8), European edges only, at most 5 requests a second per IP address with a burst of 10, and 10 GB a month, which costs $0.10. Once the 10 GB are used, the zone stops until the next month. No Shield: it would add a per-request fee with no cap, higher than the script's own.
+3. **The script.** It refuses a token that isn't 43 base64url characters, and a body whose `Content-Length` is over 1 MiB, before it calls storage. It caps storage at 1 MiB per copy and 51,200 copies: about 50 GB, $0.50 a month. This is the one limit that holds whatever Bunny does.
+4. **`pg sync-guard`, every 15 minutes.** It reads this month's cost of the script. Over $2 (open decision 3), it blocks the sync pull zone with an edge rule and opens an issue, and `pg sync-guard --resume` lifts the block. It lets through what the traffic costs between two runs, plus any delay in Bunny's figures, and it relies on GitHub running the schedule.
+5. **The account.** With auto-recharge off, Bunny can't charge more than the balance and the largest single top-up, but if the balance runs out, the whole site goes offline (open decision 9).
+
+What it adds up to: storage costs at most $0.50 a month, by the script's limits. Requests have no ceiling that Bunny guarantees. Spam that gets past the edge rules, from many addresses each under the request limit, costs $0.20 per million at the script until the guard blocks it or the bandwidth limit stops the zone. A small answer is a few hundred bytes, so 10 GB is roughly 30 million requests, about $6, if the limit acts at once. Step 6 measures how late it acts, and whether each of these blocks also stops the script's fees. If the overshoot is large, the zone's limit goes down.
 
 In normal use, a few hundred people syncing a few times a day make well under a million requests a month. The script then costs its $0.22 minimum, and storage less than a cent.
 
@@ -138,26 +148,31 @@ In normal use, a few hundred people syncing a few times a day make well under a 
 
 - **Bunny Database:** in preview, and its docs don't say it can be kept in Europe.
 - **A transfer link** (option 1 in decisions.md): it moves data one way, once.
+- **A link or QR code to add a browser:** anyone could send one, or put one on a poster at a playground, and a tap would start joining a stranger's sync, whose owner could then read the browser's visits and notes. Pasting the code is a step that a message or a poster is much less likely to get someone to take.
 - **Google Drive, iCloud and the like:** they take the data out of Europe. remoteStorage, WebDAV and WebRTC stay out for the reasons decisions.md gives.
+- **Bunny Shield**, on any plan: it bills the requests it lets through, with no cap, and can't be removed from a pull zone. The pull zone's own request and bandwidth limits and edge rules are free.
+- **A captcha or proof of work before creating a copy:** storage is capped already, and either would only slow down someone filling it.
 
 ## Decisions
 
-Decided by the owner on 2026-12-19:
+Decided by the owner:
 
-1. **One sync for both sites.** One script, one pull zone, one storage zone and one hostname, `sync.leikkipuistokartta.fi`, serve the site, staging and development, rather than a second set for staging.
+1. **One sync for both sites** (2026-12-19). One script, one pull zone, one storage zone and one hostname, `sync.leikkipuistokartta.fi`, serve the site, staging and development, rather than a second set for staging.
+2. **No link or QR code to add a browser** (2026-12-20). A browser joins with the code, pasted or typed, as "Adding a browser" describes. "Not chosen" says why.
 
 ## Open decisions
 
 Each has a proposal. The owner settles them in step 1.
 
 1. **A server part.** The script is the first code of the app that runs on a server. AGENTS.md's "No backend" would become "No backend, except an Edge Script that stores encrypted sync copies". Proposed: yes.
-2. **Bunny setup.** The API key got 403 on Edge Scripting and DNS on 2026-12-18. Proposed: add Edge Scripting to its scope, which `pg sync-deploy` and `pg sync-guard` need, and create the storage zone, the script and the DNS record once in the dashboard, following RUNBOOK steps.
-3. **The QR code.** A small library, or about 300 lines of our own (decisions.md, "Dependencies"). Proposed: a library, chosen in step 9 for its size and upkeep, and loaded only with the sync section.
-4. **The guard's limit.** Proposed: $5 a month.
-5. **Expiry.** Proposed: 12 months without a write. A copy in use is rewritten at least every 30 days.
-6. **The backup reminder.** Proposed: hidden while sync is on and its last attempt worked, since the data is then in the copy and the other browsers.
-7. **The legal basis** for the synced copies in the privacy notice: the service the user asks for (GDPR Article 6(1)(b)), or consent (6(1)(a)). The owner decides.
-8. **Staging's copies.** Proposed: separate, as "Staging" under "How it works" describes. Shared copies would let the owner try staging with real synced data, but a fault in a pull request could then damage that data in every browser.
+2. **Bunny setup.** The API key got 403 on Edge Scripting and DNS on 2026-12-18. Proposed: add Edge Scripting to its scope, which `pg sync-deploy` and `pg sync-guard` need, and create the storage zone, the script, the pull zone and the DNS record once in the dashboard, following RUNBOOK steps. The key can't create pull zones, and a key's scope can't be changed, so this means a new key.
+3. **The guard's limit.** Proposed: $2 a month, checked every 15 minutes. Normal use costs the $0.22 minimum.
+4. **Expiry.** Proposed: 12 months without a write. A copy in use is rewritten at least every 30 days.
+5. **The backup reminder.** Proposed: hidden while sync is on and its last attempt worked, since the data is then in the copy and the other browsers.
+6. **The legal basis** for the synced copies in the privacy notice: the service the user asks for (GDPR Article 6(1)(b)), or consent (6(1)(a)). The owner decides.
+7. **Staging's copies.** Proposed: separate, as "Staging" under "How it works" describes. Shared copies would let the owner try staging with real synced data, but a fault in a pull request could then damage that data in every browser.
+8. **Requests from outside Europe.** Proposed: blocked by the pull zone's blocked-countries list, which then names every country but the EU, the EEA, Switzerland and the UK, kept in `cdn.py`. An edge rule could allow only 25 countries, too few for those 32. Step 6 checks that the list takes about 220 countries. Someone abroad can't sync until they are back, and their data waits in the browser.
+9. **Auto-recharge.** The owner decides. Off, the balance is the only ceiling that Bunny enforces, but if it runs out the whole site goes offline. On, Bunny can charge again every six hours. Bunny support says negative-balance safeguards make a massive bill from an attack "very unlikely", without saying what they are.
 
 ## How it ships
 
@@ -169,9 +184,9 @@ Each has a proposal. The owner settles them in step 1.
 
 ## Tests
 
-- **Vitest, app:** the code's characters, the derived token for each site and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The merge against a fake server: 304, 404, 412, a newer version, and a copy that doesn't decrypt. Edit tombstones in backups, including that 1.0's reader skips them.
+- **Vitest, app:** the code's characters, the derived token for each site and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The merge against a fake server: 304, 404, 412, a newer version, a copy that doesn't decrypt, and an answer that isn't the script's, such as an HTML page. Edit tombstones in backups, including that 1.0's reader skips them.
 - **Vitest, script:** against a fake storage API: the token, the conditions, the size and count limits, CORS, and unknown paths and methods.
-- **Playwright:** a fake sync server with `page.route`, and two browser contexts. Turning sync on, joining by link and by code, a change in one browser showing in the other once it is visible again, and deleting the synced data stopping the other.
+- **Playwright:** a fake sync server with `page.route`, and two browser contexts. Turning sync on, joining by code with its preview, refusing a code with no copy, a change in one browser showing in the other once it is visible again, and deleting the synced data stopping the other.
 - **pytest:** which copies `pg sync-prune` deletes, when `pg sync-guard` blocks, and the sync zones in `pg cdn-config`.
 
 ## Steps
@@ -206,15 +221,17 @@ Each has a proposal. The owner settles them in step 1.
 
 5. **Deploying and configuring it.**
    - `pg sync-deploy` uploads the code, sets the storage password as a secret and the rest as variables, and publishes.
-   - `pg cdn-config` also manages the sync pull zone, with settings of its own: European edges only, logs without the IP address's last part, the monthly bandwidth limit, the per-IP request limit, no caching, and the hostname with its certificate and HTTPS. The site's 100 GB limit, set today only in the dashboard, moves there too.
+   - `pg cdn-config` also manages the sync pull zone: its settings (European edges only, logs without the IP address's last part, the monthly bandwidth limit, the per-IP request limit, no caching, and the hostname with its certificate and HTTPS), and its edge rules, with the zone's own values in `settings()`, as staging's lower bandwidth limit is. The site's limits are there already (pull request #159).
    - A CI job deploys the script when `web/sync/` changes on `main`.
 
    Done when `pg sync-deploy` and `pg cdn-config --apply` put the script live, and `pg cdn-config` then finds nothing to change.
 
 6. **Find out what Bunny's docs don't say,** while nobody else uses sync:
    - Whether the script runs only at European edges. A manual workflow requests the sync host from GitHub's runners in the US, and reads which edge answered from the `Server` header, such as `BunnyCDN-FI1-1208` for Helsinki. If scripts run elsewhere, the script refuses requests at edges outside Europe, by `request.bunny.pop`.
+   - How fast the monthly bandwidth limit stops a zone, and how far past it traffic gets. Staging's zone gets a limit just above its use that month, is downloaded from as fast as possible until it stops, and gets its 10 GB back.
    - Whether the monthly bandwidth limit also stops the script. A pull zone made for the test, in front of the same script, or of a throwaway one if a script can't have two, gets a limit of 1 GB. Download a 1 MiB copy through it until it stops, check that the script's request count stops too, then delete what the test made, so that the real zone's limit isn't used up.
-   - Whether requests that the guard's edge rule blocks stay away from the script and out of its request count.
+   - Whether requests that edge rules or the blocked-countries list block, such as the guard's, stay away from the script and out of its request count.
+   - Whether an edge rule can match a missing `Authorization` header. If not, the script refuses such a request first.
    - Whether a body over 1 MiB is refused before it is read, and whether response headers count as bandwidth.
    - How soon `MonthlyCost` and `MonthlyRequestCount` follow requests.
 
@@ -230,10 +247,10 @@ Each has a proposal. The owner settles them in step 1.
 
    Done when the Vitest cases under "Tests" pass.
 
-9. **The UI on Omat tiedot,** with the QR code of open decision 3.
+9. **The UI on Omat tiedot.**
    - While off: what sync does and where the data goes, "Turn on sync" and "Join with a code".
-   - While on: when it last synced, or why it couldn't. Adding a browser: the QR code, "Copy link" and the code. "Stop syncing in this browser" and "Delete synced data".
-   - Joining by link and by code, with its dialog. Poista tiedot's dialog, the backup reminder (open decision 6) and the install hint.
+   - While on: when it last synced, or why it couldn't. Adding a browser: the code, with "Copy code". "Stop syncing in this browser" and "Delete synced data".
+   - Joining by code, with its preview and dialog. Poista tiedot's dialog, the backup reminder (open decision 5) and the install hint.
    - Icons from `web/src/icons.ts`, and states that differ by shape or text, not by colour alone (AGENTS.md).
 
    Done when the Playwright cases pass and, on staging, two browsers on each kind of device sync both ways.
@@ -244,9 +261,9 @@ Each has a proposal. The owner settles them in step 1.
 
 ### Phase 4: Limits
 
-11. **`pg sync-guard`,** with `--resume` and an hourly workflow.
+11. **`pg sync-guard`,** with `--resume` and a workflow every 15 minutes.
 
-    Done when, before the merge, a limit of $0.01 blocks sync within the hour and opens an issue, and `--resume` brings sync back.
+    Done when, before the merge, a limit of $0.01 blocks sync within half an hour and opens an issue, and `--resume` brings sync back.
 
 12. **`pg sync-prune [--dry-run]`,** with a monthly workflow. Step 8 has the browsers' 30-day rewrite.
 
@@ -273,7 +290,8 @@ Each has a proposal. The owner settles them in step 1.
 - **A lost code.** Without the code, the copy can't be read. Each browser still has its data, and the app says to keep the code.
 - **Two offline changes to one playground.** The newer record wins whole: if two phones each add a day while offline, only one day stays. Backups merge the same way.
 - **A wrong clock.** A browser whose clock runs ahead wins every merge, as with backups.
-- **Someone else's link** could make a browser join a stranger's sync. The dialog says what joining does.
-- **Stopping sync on purpose.** Anyone can use up the sync zone's bandwidth limit, or trip the guard, and so stop sync until the next month, or until the owner resumes it. The data stays in the browsers, and the map stays up.
+- **Someone else's code.** Someone could talk a person into joining their sync, and then read that browser's data. There is no link or QR code to tap, and before joining, the app shows what the synced data holds and warns that whoever has the code can read it.
+- **A slow bandwidth limit.** If Bunny takes hours to stop a zone, a flood costs script fees and bandwidth for those hours. Step 6 measures it, and the guard and the account balance are the backstops.
+- **Stopping sync on purpose.** Anyone can use up the sync zone's bandwidth limit or trip the guard, which stops sync until the next month or until the owner resumes it. Or they can fill the store, which stops new copies until pruning or a higher cap. The data stays in the browsers, and the map stays up.
 - **GitHub's schedule.** Runs can be late, and GitHub turns off a public repository's schedules after 60 days without activity.
 - **A new fixed cost:** Edge Scripting's minimum of $0.22 a month.
