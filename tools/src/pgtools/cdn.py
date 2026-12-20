@@ -370,15 +370,17 @@ def configure(site: bunny.Site, *, apply_changes: bool) -> int:
     plan = make_plan(fetch_zone(site), site)
     show(plan)
     shield = shield_zone(site)
+    status = 0
     if shield:
         # The API can't remove one: the Bunny dashboard, or bunny.net support, can.
         print(f"Shield zone {shield} found. The pull zone should have none.")
+        status = 1
     if plan.empty():
         print("The pull zone matches.")
-        return 1 if shield else 0
+        return status
     if not apply_changes:
         print("Run with --apply to make these changes.")
-        return 0
+        return status
     apply(plan, site)
     remaining = make_plan(fetch_zone(site), site)
     if not remaining.empty():
@@ -386,7 +388,7 @@ def configure(site: bunny.Site, *, apply_changes: bool) -> int:
         show(remaining)
         return 1
     print("Applied. The pull zone matches.")
-    return 1 if shield else 0
+    return status
 
 
 def run(args: argparse.Namespace) -> int:
