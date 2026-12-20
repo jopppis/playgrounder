@@ -7,6 +7,9 @@ left alone and listed. Edge rules whose description starts with `pg: ` belong to
 command: it rewrites them to match and deletes the ones no longer listed. Other edge rules
 are left alone and listed. A site with `allowed_ips` (staging) blocks every other IP address,
 and the command stops if that environment variable is not set.
+
+A pull zone with a Bunny Shield zone is reported, and the command exits with 1: Shield
+bills requests with no cap, and the API can't remove it.
 """
 
 import argparse
@@ -64,7 +67,46 @@ SETTINGS: dict[str, Any] = {
     "EnableGeoZoneASIA": False,
     "EnableGeoZoneSA": False,
     "EnableGeoZoneAF": False,
+    "RoutingFilters": ["eu"],
+    # Requests from Belarus and Russia are refused.
+    "BlockedCountries": ["BY", "RU"],
+    # The edge keeps a file for 30 days. The rule "pg: edge does not cache other files" makes
+    # that 0 for all but the hashed and dated files.
+    "CacheControlMaxAgeOverride": 30 * 24 * 60 * 60,
+    # -1: browsers get the Cache-Control header that the edge rules set.
+    "CacheControlPublicMaxAgeOverride": -1,
+    # The logs stay with bunny.net for 3 days, as the privacy notice says.
+    "LoggingSaveToStorage": False,
+    "LogForwardingEnabled": False,
+    # Bunny Optimizer is a paid add-on, and it would rewrite the files.
+    "OptimizerEnabled": False,
+    # The site serves only files. A new pull zone gets WebSockets on.
+    "EnableWebSockets": False,
+    # Once the zone has served this much in a month, it stops until the next month: 100 GB,
+    # which costs $1 at bunny.net's European price. Staging's is lower: see settings().
+    "MonthlyBandwidthLimit": 100_000_000_000,
+    # Requests a second from one IP address, and how many more may wait. Beyond that, the edge
+    # answers 429 Too Many Requests. One map session on a 2560×1440 screen sent up to 84
+    # requests in a second, 50 of them within 0.2 s, measured on 2026-12-20.
+    "RequestLimit": 100,
+    "BurstSize": 100,
+    "ConnectionLimitPerIPCount": 0,
+    # A response slows down after its first 2000 kB: to about 55 kB/s, measured on 2026-12-20,
+    # although the setting says 10. No map request is that big, and nobody can copy a whole
+    # base map file quickly.
+    "LimitRateAfter": 2000,
+    "LimitRatePerSecond": 10,
 }
+
+
+def settings(site: bunny.Site) -> dict[str, Any]:
+    """The site's pull zone settings."""
+    if site.name == bunny.PRODUCTION.name:
+        return SETTINGS
+    # Staging used 0.5 GB in December 2026: it serves only the addresses in STAGING_ALLOWED_IPS.
+    # The 403s it answers everyone else count toward its cap too, so a lower one bounds that.
+    return {**SETTINGS, "MonthlyBandwidthLimit": 10_000_000_000}
+
 
 # bunny.net enum values (EdgeRuleV2Model in the API reference).
 REDIRECT = 1
@@ -191,6 +233,15 @@ def current_key(rule: dict[str, Any]) -> tuple:
     ) + (("extra actions",) if rule.get("ExtraActions") else ())
 
 
+def same(have: Any, wanted: Any) -> bool:
+    """Whether bunny.net has the wanted value. Lists match in any order; a missing one is empty."""
+    if isinstance(wanted, list):
+        return sorted(json.dumps(v, sort_keys=True) for v in have or ()) == sorted(
+            json.dumps(v, sort_keys=True) for v in wanted
+        )
+    return have == wanted
+
+
 @dataclass
 class Plan:
     hostnames: list[str] = field(default_factory=list)
@@ -233,10 +284,9 @@ def make_plan(zone: dict[str, Any], site: bunny.Site) -> Plan:
         host for host in have if host not in site.hostnames and host not in elsewhere
     ]
 
-    for name, wanted in SETTINGS.items():
-        have = zone.get(name)
-        if have != wanted and not (have is None and wanted == []):
-            plan.settings[name] = (have, wanted)
+    for name, wanted in settings(site).items():
+        if not same(zone.get(name), wanted):
+            plan.settings[name] = (zone.get(name), wanted)
 
     existing: dict[str, dict[str, Any]] = {}
     for rule in zone.get("EdgeRules") or ():
@@ -307,13 +357,25 @@ def fetch_zone(site: bunny.Site) -> dict[str, Any]:
     return bunny.api("GET", f"/pullzone/{site.pull_zone_id}")
 
 
+def shield_zone(site: bunny.Site) -> int | None:
+    """The ID of the pull zone's Bunny Shield zone, if it has one."""
+    # Shield bills each request it lets through beyond a monthly allowance, with no cap, so the
+    # pull zones have none. A pull zone without one gets 200, with no data.
+    found = bunny.api("GET", f"/shield/shield-zone/get-by-pullzone/{site.pull_zone_id}")
+    return (found.get("data") or {}).get("shieldZoneId")
+
+
 def configure(site: bunny.Site, *, apply_changes: bool) -> int:
     print(f"{site.name} ({site.hostname}):")
     plan = make_plan(fetch_zone(site), site)
     show(plan)
+    shield = shield_zone(site)
+    if shield:
+        # The API can't remove one: the Bunny dashboard, or bunny.net support, can.
+        print(f"Shield zone {shield} found. The pull zone should have none.")
     if plan.empty():
         print("The pull zone matches.")
-        return 0
+        return 1 if shield else 0
     if not apply_changes:
         print("Run with --apply to make these changes.")
         return 0
@@ -324,7 +386,7 @@ def configure(site: bunny.Site, *, apply_changes: bool) -> int:
         show(remaining)
         return 1
     print("Applied. The pull zone matches.")
-    return 0
+    return 1 if shield else 0
 
 
 def run(args: argparse.Namespace) -> int:

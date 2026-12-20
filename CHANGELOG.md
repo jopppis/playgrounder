@@ -8,6 +8,15 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- `pg cdn-config` also keeps the pull zones' request and bandwidth limits, blocked countries, cache times and log settings, as written in `cdn.py`. It reports a pull zone that has Bunny Shield.
+- The site is served from a new pull zone, `playgrounder-production`, without Bunny Shield. Shield bills requests beyond a monthly allowance with no cap, and the old pull zone's Shield couldn't be turned off.
+
+### Fixed
+
+- The map loads all its tiles, icons and images again when it asks for many at once. Each IP address could make only 5 requests a second; now it can make 100.
+
 ## [2026.12.20] - 2026-12-20
 
 ### Changed

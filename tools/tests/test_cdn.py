@@ -26,7 +26,7 @@ def matching_zone(site: bunny.Site = bunny.PRODUCTION) -> dict:
     rules = [rule.body(guid=f"guid-{i}") for i, rule in enumerate(cdn.rules(site))]
     hostnames = [hostname(site.cdn_hostname, IsSystemHostname=True, ForceSSL=False)]
     hostnames += [hostname(host) for host in site.hostnames]
-    return {**cdn.SETTINGS, "Hostnames": hostnames, "EdgeRules": rules}
+    return {**cdn.settings(site), "Hostnames": hostnames, "EdgeRules": rules}
 
 
 def test_matching_zone_needs_no_changes():
@@ -171,3 +171,26 @@ def test_staging_needs_its_allowed_ips(monkeypatch):
 
     with pytest.raises(bunny.BunnyError, match="STAGING_ALLOWED_IPS"):
         cdn.rules(bunny.STAGING)
+
+
+def test_lists_match_in_any_order():
+    zone = {**matching_zone(), "BlockedCountries": list(reversed(cdn.SETTINGS["BlockedCountries"]))}
+
+    assert cdn.make_plan(zone, bunny.PRODUCTION).empty()
+
+
+def test_shield_zone_is_found_and_none_is_none(monkeypatch):
+    answers = {
+        bunny.PRODUCTION.pull_zone_id: {"data": {"shieldZoneId": 7}},
+        bunny.STAGING.pull_zone_id: {"data": None, "error": {"success": False}},
+    }
+    monkeypatch.setattr(bunny, "api", lambda method, path: answers[int(path.rsplit("/", 1)[1])])
+
+    assert cdn.shield_zone(bunny.PRODUCTION) == 7
+    assert cdn.shield_zone(bunny.STAGING) is None
+
+
+def test_staging_has_a_lower_bandwidth_cap():
+    production = cdn.settings(bunny.PRODUCTION)["MonthlyBandwidthLimit"]
+
+    assert cdn.settings(bunny.STAGING)["MonthlyBandwidthLimit"] < production
