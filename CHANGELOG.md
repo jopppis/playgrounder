@@ -8,6 +8,8 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+## [2026.12.20] - 2026-12-20
+
 ### Changed
 
 - Staging (next.leikkipuistokartta.fi) answers only the IP addresses in `STAGING_ALLOWED_IPS`, set in `.env` and applied with `pg cdn-config --apply`.
