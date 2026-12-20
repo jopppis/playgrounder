@@ -163,8 +163,8 @@ SHIELD: dict[str, Any] = {
     # unlogged. The playground file is larger: the edge fetches it uncompressed.
     "wafRequestBodyLimitAction": BODY_LIMIT_IGNORE,
     "wafResponseBodyLimitAction": BODY_LIMIT_IGNORE,
-    # The firewall's log keeps the headers of each request it flags, but not these.
-    "wafRequestHeaderLoggingEnabled": True,
+    # The firewall's log keeps no request headers. If it did, it would leave out these.
+    "wafRequestHeaderLoggingEnabled": False,
     "wafRequestIgnoredHeaders": ["AccessKey", "Authorization", "Cookie", "Credential", "Signature"],
     "requestBodyLoggingEnabled": False,
     "wafRealtimeThreatIntelligenceEnabled": False,
