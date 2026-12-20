@@ -5,7 +5,8 @@ prints what differs. Each hostname of a site is added with a free certificate an
 forced. A hostname of another site is removed, so that it can move. Other hostnames are
 left alone and listed. Edge rules whose description starts with `pg: ` belong to this
 command: it rewrites them to match and deletes the ones no longer listed. Other edge rules
-are left alone and listed.
+are left alone and listed. A site with `allowed_ips` (staging) blocks every other IP address,
+and the command stops if that environment variable is not set.
 """
 
 import argparse
@@ -68,8 +69,10 @@ SETTINGS: dict[str, Any] = {
 # bunny.net enum values (EdgeRuleV2Model in the API reference).
 REDIRECT = 1
 OVERRIDE_CACHE_TIME = 3
+BLOCK_REQUEST = 4
 SET_RESPONSE_HEADER = 5
 URL_TRIGGER = 0
+REMOTE_IP_TRIGGER = 5
 MATCH_ANY = 0
 MATCH_NONE = 2
 
@@ -84,9 +87,10 @@ class Rule:
     param2: str = ""
     patterns: tuple[str, ...] = ("*",)
     match_none: bool = False
+    trigger: int = URL_TRIGGER
 
     def key(self) -> tuple:
-        trigger = (URL_TRIGGER, self.patterns, MATCH_NONE if self.match_none else MATCH_ANY)
+        trigger = (self.trigger, self.patterns, MATCH_NONE if self.match_none else MATCH_ANY)
         return (self.action, self.param1, self.param2, (trigger,), MATCH_ANY, True)
 
     def body(self, guid: str | None) -> dict[str, Any]:
@@ -96,7 +100,7 @@ class Rule:
             "ActionParameter2": self.param2,
             "Triggers": [
                 {
-                    "Type": URL_TRIGGER,
+                    "Type": self.trigger,
                     "PatternMatches": list(self.patterns),
                     "PatternMatchingType": MATCH_NONE if self.match_none else MATCH_ANY,
                 }
@@ -113,6 +117,18 @@ class Rule:
 def rules(site: bunny.Site) -> tuple[Rule, ...]:
     """The site's edge rules."""
     own: list[Rule] = []
+    if site.allowed_ips:
+        ips = tuple(ip.strip() for ip in bunny.secret(site.allowed_ips).split(",") if ip.strip())
+        own.append(
+            Rule(
+                f"{PREFIX}block other IP addresses",
+                BLOCK_REQUEST,
+                "",
+                patterns=ips,
+                match_none=True,
+                trigger=REMOTE_IP_TRIGGER,
+            )
+        )
     if site.redirected:
         own.append(
             Rule(
