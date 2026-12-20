@@ -22,7 +22,3 @@
      - In flight mode, the app opens with the map's playgrounds.
 
    Done when nothing needs fixing, or each fix is a new step here.
-
-Finding more open playground data, which was step 2, was done on 2026-12-17. [data.md](data.md) has the rules for merging OSM with the cities' data, and the cities it covers.
-
-Deleting the old pull zone, `playgrounder-web` (ID 7154837), which was step 3, was done on 2026-12-20. It had a Bunny Shield zone, which bills requests beyond a monthly allowance with no cap. Its storage zone, also `playgrounder-web`, still holds production's files.
