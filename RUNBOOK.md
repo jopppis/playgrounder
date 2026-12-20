@@ -95,8 +95,8 @@ Done once, in this order:
 2. Put the pull zone's ID in `bunny.STAGING.pull_zone_id`, and check that `cdn_hostname` matches its `b-cdn.net` name. Merge that.
 3. Let the scoped API key (`BUNNY_API_KEY`) manage the new pull zone too, if it is limited to certain zones.
 4. In DNS, point `next` at `playgrounder-staging.b-cdn.net` (see [DNS](#dns)).
-5. Run `uv run pg cdn-config`, then `uv run pg cdn-config --apply`. It removes `next.leikkipuistokartta.fi` from production's pull zone, which no longer redirects it, and adds it to staging's with a certificate.
-6. Put the IP addresses allowed to use staging in `.env` as `STAGING_ALLOWED_IPS`. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to deploy by hand.
+5. Put the IP addresses allowed to use staging in `.env` as `STAGING_ALLOWED_IPS`. In GitHub, add an environment `staging` (Settings → Environments) with the secret `BUNNY_STAGING_STORAGE_PASSWORD`, the new storage zone's password. Leave it open to all branches. Put the same in `.env` to deploy by hand.
+6. Run `uv run pg cdn-config`, then `uv run pg cdn-config --apply`. It removes `next.leikkipuistokartta.fi` from production's pull zone, which no longer redirects it, and adds it to staging's with a certificate.
 7. Deploy `main`'s app, playgrounds and base map to staging, as above, and open `https://next.leikkipuistokartta.fi/`: the map, playgrounds and base map should show with no console errors.
 
 ## Releases
