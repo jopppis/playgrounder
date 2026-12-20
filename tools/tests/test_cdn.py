@@ -171,3 +171,94 @@ def test_staging_needs_its_allowed_ips(monkeypatch):
 
     with pytest.raises(bunny.BunnyError, match="STAGING_ALLOWED_IPS"):
         cdn.rules(bunny.STAGING)
+
+
+def test_lists_match_in_any_order():
+    zone = {**matching_zone(), "BlockedCountries": list(reversed(cdn.SETTINGS["BlockedCountries"]))}
+
+    assert cdn.make_plan(zone, bunny.PRODUCTION).empty()
+
+
+def shield_zone(**fields) -> dict:
+    return {"shieldZoneId": 7, "learningMode": True, **cdn.SHIELD, **cdn.SHIELD_CHECKED} | fields
+
+
+def test_matching_shield_zone_needs_no_changes():
+    zone = shield_zone(wafEngineConfig=list(reversed(cdn.SHIELD["wafEngineConfig"])))
+
+    plan = cdn.make_shield_plan(zone, [], bunny.PRODUCTION)
+
+    assert plan.empty()
+    assert not plan.left_alone
+
+
+def test_changed_shield_setting_is_planned_and_an_update_sends_them_all():
+    plan = cdn.make_shield_plan(shield_zone(dDoSShieldSensitivity=0), [], bunny.PRODUCTION)
+
+    assert plan.settings == {"dDoSShieldSensitivity": (0, cdn.DDOS_HIGH)}
+    assert cdn.shield_update(plan) == {"shieldZoneId": 7, "shieldZone": cdn.SHIELD}
+
+
+def test_ddos_execution_mode_is_checked_but_not_sent(monkeypatch):
+    calls = []
+    monkeypatch.setattr(bunny, "api", lambda *args: calls.append(args))
+    plan = cdn.make_shield_plan(shield_zone(dDoSExecutionMode=0), [], bunny.PRODUCTION)
+
+    cdn.apply_shield(plan, bunny.PRODUCTION)
+
+    assert plan.settings == {"dDoSExecutionMode": (0, cdn.DDOS_BLOCK)}
+    assert not calls
+
+
+def test_missing_shield_zone_is_created():
+    plan = cdn.make_shield_plan(None, [], bunny.PRODUCTION)
+
+    assert plan.create
+    assert not plan.empty()
+
+
+def test_staging_gets_no_shield_and_one_made_there_is_left_alone():
+    assert cdn.make_shield_plan(None, [], bunny.STAGING).empty()
+
+    plan = cdn.make_shield_plan(shield_zone(), [], bunny.STAGING)
+
+    assert plan.empty()
+    assert plan.left_alone == ["zone 7"]
+
+
+def test_shield_rules_and_lists_are_left_alone_and_listed(monkeypatch):
+    answers = {
+        f"/shield/shield-zone/get-by-pullzone/{bunny.PRODUCTION.pull_zone_id}": {
+            "data": shield_zone()
+        },
+        "/shield/rate-limits/7": {"data": [{"ruleName": "api"}]},
+        "/shield/waf/custom-rules/7": {"data": None},
+        "/shield/shield-zone/7/access-lists": {
+            "customLists": [{"name": "mine"}],
+            "managedLists": [
+                {"name": "Tor", "isEnabled": False},
+                {"name": "VPN", "isEnabled": True},
+            ],
+        },
+    }
+    monkeypatch.setattr(bunny, "api", lambda method, path, body=None: answers[path])
+
+    plan = cdn.make_shield_plan(*cdn.fetch_shield(bunny.PRODUCTION), bunny.PRODUCTION)
+
+    assert plan.empty()
+    assert plan.left_alone == ["rate limit 'api'", "access list 'mine'", "access list 'VPN'"]
+
+
+def test_pull_zone_without_shield_gets_200_with_no_data(monkeypatch):
+    answer = {"data": None, "error": {"statusCode": 202, "success": False, "message": "not found"}}
+    monkeypatch.setattr(bunny, "api", lambda *args: answer)
+
+    assert cdn.fetch_shield(bunny.STAGING) == (None, [])
+
+
+def test_shield_refusal_with_200_is_an_error(monkeypatch):
+    answer = {"data": None, "error": {"statusCode": 400, "success": False, "message": "refused"}}
+    monkeypatch.setattr(bunny, "api", lambda *args: answer)
+
+    with pytest.raises(bunny.BunnyError, match="refused"):
+        cdn.shield_write("PATCH", "/shield/shield-zone", {})

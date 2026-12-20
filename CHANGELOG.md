@@ -8,6 +8,14 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Changed
+
+- `pg cdn-config` also keeps the pull zones' request and bandwidth limits, blocked countries, cache times and log settings, and production's Bunny Shield, as written in `cdn.py`.
+
+### Fixed
+
+- The map loads all its tiles, icons and images again when it asks for many at once. Each IP address could make only 5 requests a second; now it can make 100.
+
 ## [2026.12.20] - 2026-12-20
 
 ### Changed

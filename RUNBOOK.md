@@ -310,7 +310,7 @@ The command then exits with status 1 and says why.
 
 ## CDN settings
 
-The pull zones' hostnames, settings and edge rules are code in `tools/src/pgtools/cdn.py`, and the hostnames are listed in `tools/src/pgtools/bunny.py`. Change them there, not in the Bunny dashboard:
+The pull zones' hostnames, settings and edge rules, and production's Bunny Shield, are code in `tools/src/pgtools/cdn.py`, and the hostnames are listed in `tools/src/pgtools/bunny.py`. Change them there, not in the Bunny dashboard:
 
 ```sh
 uv run pg cdn-config          # show what differs
@@ -319,6 +319,8 @@ uv run pg cdn-config --apply  # make the pull zones match
 
 - **Hostnames:** `leikkipuistokartta.fi` is the site. `www.leikkipuistokartta.fi` redirects to it with 301, keeping the path. `next.leikkipuistokartta.fi` is [staging](#staging), on its own pull zone. A hostname listed for one site is removed from the other's pull zone. The command adds a missing hostname, gets it a free certificate and forces HTTPS. The domain's DNS is on Bunny DNS, so the certificate is validated through DNS, and works before the hostname points at the pull zone. It leaves hostnames it doesn't list alone.
 - **Edge rules** whose description starts with `pg: ` belong to the command: it rewrites them, and deletes the ones it no longer lists. It leaves other edge rules alone and lists them.
+- **Limits**, the same on both pull zones: each IP address may send 100 requests a second, and 100 more may wait. Beyond that the edge answers 429 Too Many Requests. One map session on a large screen sends up to 84 requests in a second. A response slows down after its first 2000 kB. A pull zone stops serving for the rest of the month once it has served 100 GB.
+- **Shield:** production has a Shield zone on the free Basic plan, with the settings in `SHIELD`. The command creates it if it's missing. It leaves Shield's rate limits, custom WAF rules and access lists alone and lists them. An update can't change the DDoS mode (block or log), so the command only checks that one. Staging has no Shield zone.
 
 Changes reach the edge servers within about a minute, a new certificate within a few. If a hostname still gets the `*.b-cdn.net` certificate after 15 minutes although the pull zone lists one (`HasCertificate`), ask for it again: `GET /pullzone/loadFreeCertificate?hostname=<host>&useOnlyHttp01=false`, as `cdn.apply` does. That fixed `next.` when it moved to staging on 2026-12-13.
 
@@ -340,7 +342,7 @@ Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads 
 
 | Variable | What it is | How to rotate |
 | --- | --- | --- |
-| `BUNNY_API_KEY` | Scoped API key: pull zone settings, hostnames, purges | Account → Scoped API keys: create a new key, put it in `.env`, then delete the old one. A key can't be edited once made. |
+| `BUNNY_API_KEY` | Scoped API key: pull zone and Shield settings, hostnames, purges | Account → Scoped API keys: create a new key, put it in `.env`, then delete the old one. A key can't be edited once made. |
 | `BUNNY_STORAGE_PASSWORD` | Storage zone password for the HTTP storage API | Storage → `playgrounder-web` → API/HTTP: reset the password. |
 | `BUNNY_S3_SECRET` | Storage zone secret for the S3 API, used by rclone | Storage → `playgrounder-web` → S3. |
 | `BUNNY_STAGING_STORAGE_PASSWORD` | Staging's storage zone password | Storage → `playgrounder-staging` → API/HTTP: reset the password. |
