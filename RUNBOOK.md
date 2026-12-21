@@ -351,7 +351,7 @@ A closed pull zone has the edge rule `guard: closed, costs over the limit`, whic
 
 It runs as your own user, with systemd's user manager. The server needs `uv`, in `~/.local/bin` or on the system's path. uv downloads Python 3.14 if the server doesn't have it.
 
-1. In the Bunny dashboard, Account → Scoped API keys, create a key for the guard alone, with the permissions `Billing.Read` and `PullZone.Update`, for every pull zone.
+1. In the Bunny dashboard, Account → Scoped API keys, create a key for the guard alone, with the permissions `Billing.Read` and `PullZone.Update`, for every pull zone. The guard sees and closes only the pull zones its key covers, and doesn't know of any other. If the key names its pull zones rather than covering them all, make a new key each time a pull zone is added, such as sync's, and put it in the override.
 2. Copy `tools/bunny-guard/` to the server. In it:
 
    ```sh

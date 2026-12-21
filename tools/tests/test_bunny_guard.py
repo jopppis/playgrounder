@@ -104,6 +104,25 @@ def test_one_zone_failing_does_not_leave_the_others_open(fake):
     assert fake.closed() == {SYNC}
 
 
+def test_a_malformed_zone_does_not_leave_the_others_open(fake):
+    fake.billing["ThisMonthCharges"] = 6
+    del fake.zones[0]["Name"]
+    fake.zones[0]["EdgeRules"].append({"Description": guard.RULE, "Enabled": False})
+
+    assert guard.run("check") == 1
+    assert fake.closed() == {SYNC}
+
+
+@pytest.mark.parametrize("answer", [None, [], {}, {"Items": None}])
+def test_an_unclear_list_of_zones_is_an_error(fake, monkeypatch, answer):
+    monkeypatch.setattr(
+        guard, "api", lambda method, path, body=None: answer if "?" in path else fake.billing
+    )
+
+    with pytest.raises(guard.GuardError):
+        guard.run("check")
+
+
 def test_script_costs_without_a_script_zone_fail(fake):
     fake.billing["MonthlyChargesScripting"] = 3
     fake.zones.pop()
@@ -142,6 +161,13 @@ def test_resume_keeps_a_zone_closed_until_its_limit_is_raised(fake, monkeypatch)
     monkeypatch.setenv("SCRIPT_LIMIT_USD", "4")
     assert guard.run("resume") == 0
     assert fake.closed() == set()
+
+
+def test_an_unclear_bill_is_an_error(fake):
+    fake.billing = None
+
+    with pytest.raises(guard.GuardError):
+        guard.run("check")
 
 
 @pytest.mark.parametrize("value", [None, "", "nan", -1])

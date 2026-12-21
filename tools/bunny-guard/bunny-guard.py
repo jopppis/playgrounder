@@ -102,7 +102,9 @@ def read_limits() -> Limits:
 
 
 def read_costs() -> Costs:
-    billing = api("GET", "/billing") or {}
+    billing = api("GET", "/billing")
+    if not isinstance(billing, dict):
+        raise GuardError(f"GET /billing: not an object: {billing!r:.300}")
     return Costs(
         scripts=amount(billing.get("MonthlyChargesScripting"), "MonthlyChargesScripting"),
         total=amount(billing.get("ThisMonthCharges"), "ThisMonthCharges"),
@@ -113,9 +115,13 @@ def read_zones() -> list[dict[str, Any]]:
     zones: list[dict[str, Any]] = []
     page = 1
     while True:
-        found = api("GET", f"/pullzone?page={page}&perPage=1000")
-        zones += found["Items"]
-        if not found["HasMoreItems"]:
+        path = f"/pullzone?page={page}&perPage=1000"
+        found = api("GET", path)
+        items = found.get("Items") if isinstance(found, dict) else None
+        if not isinstance(items, list):
+            raise GuardError(f"GET {path}: no list of pull zones: {found!r:.300}")
+        zones += items
+        if not found.get("HasMoreItems"):
             break
         page += 1
     if not zones:
@@ -125,7 +131,10 @@ def read_zones() -> list[dict[str, Any]]:
 
 def runs_script(zone: dict[str, Any]) -> bool:
     # A pull zone without a script has -1 or null.
-    return any((zone.get(name) or 0) > 0 for name in ("EdgeScriptId", "MiddlewareScriptId"))
+    return isinstance(zone, dict) and any(
+        isinstance(script := zone.get(name), int) and script > 0
+        for name in ("EdgeScriptId", "MiddlewareScriptId")
+    )
 
 
 def guard_rule(zone: dict[str, Any]) -> dict[str, Any] | None:
@@ -185,20 +194,20 @@ def run(action: str) -> int:
     print(f"Whole bill this month: ${costs.total:.2f}, limit ${limits.total:.2f}")
     zones = read_zones()
     to_close, problems = over_limit(zones, costs, limits)
-    over = {zone["Id"] for zone in to_close}
 
     for zone in zones:
-        name = f"{zone['Name']} ({zone['Id']})"
-        closed = is_closed(zone)
-        # One pull zone's failure must not leave the others open.
+        name = f"{zone.get('Name')} ({zone.get('Id')})" if isinstance(zone, dict) else repr(zone)
+        # One pull zone's failure, even an answer that isn't what it should be, must not leave
+        # the others open.
         try:
-            if zone["Id"] in over and not closed:
+            closed = is_closed(zone)
+            if zone in to_close and not closed:
                 if action == "check":
                     close(zone)
                     problems.append(f"{name}: closed now")
                 else:
                     problems.append(f"{name}: over the limit, the next check closes it")
-            elif zone["Id"] in over:
+            elif zone in to_close:
                 problems.append(f"{name}: closed, still over the limit")
             elif closed and action == "resume":
                 reopen(zone)
@@ -209,8 +218,10 @@ def run(action: str) -> int:
                 print(f"{name}: open")
         except GuardError as error:
             problems.append(f"{name}: {error}")
+        except Exception as error:
+            problems.append(f"{name}: unexpected pull zone: {type(error).__name__}: {error}")
 
-    if action == "resume" and over:
+    if action == "resume" and to_close:
         problems.append("raise SCRIPT_LIMIT_USD or TOTAL_LIMIT_USD, then resume again")
     for problem in problems:
         print(f"bunny-guard: {problem}", file=sys.stderr)
