@@ -17,6 +17,7 @@ The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a re
 
 - `web/`: the app. Preact, TypeScript, Vite and plain CSS, checked with Biome, Vitest and Playwright.
 - `tools/`: the `pg` Python command (package `pgtools`), with uv, ruff and pytest.
+- `tools/bunny-guard/`: the billing guard, a standalone script that runs under systemd on the owner's own server, not part of `pg` (RUNBOOK, "Billing guard").
 - `data/`: master data.
 - `fixtures/`: test cases that `web/` and `tools/` share.
 - `docs/`: design decisions, follow-ups and data documentation.

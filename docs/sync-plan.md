@@ -1,6 +1,6 @@
 # Sync plan
 
-Status: proposed 2026-12-19. Nothing is built yet. Each step says when it's done, as in the 1.0 plan.
+Status: proposed 2026-12-19. Only the billing guard (step 11) is written. Each step says when it's done, as in the 1.0 plan.
 
 This plan adds sync between browsers: a person's visits, ratings, notes and edits stay the same in every browser they use. It builds option 2 of "Sync between browsers, if it comes" in [decisions.md](decisions.md). Once every step is done, this file is deleted, and decisions.md keeps what was decided.
 
@@ -137,7 +137,7 @@ The defences, in the order a request meets them (requirement 7):
 1. **Edge rules on the sync pull zone.** They block any path but `/v1/copy`, any method but GET, PUT, DELETE and OPTIONS, and any request without `Authorization: Bearer` other than a CORS preflight. A blocked request never reaches the script.
 2. **The pull zone's settings.** Countries outside Europe blocked by its blocked-countries list (open decision 8), European edges only, at most 5 requests a second per IP address with a burst of 10, and 10 GB a month, which costs $0.10. Once the 10 GB are used, the zone stops until the next month. No Shield: it would add a per-request fee with no cap, higher than the script's own.
 3. **The script.** It refuses a token that isn't 43 base64url characters, and a body whose `Content-Length` is over 1 MiB, before it calls storage. It caps storage at 1 MiB per copy and 51,200 copies: about 50 GB, $0.50 a month. This is the one limit that holds whatever Bunny does.
-4. **`pg sync-guard`, every 15 minutes.** It reads this month's cost of the script. Over $2 (open decision 3), it blocks the sync pull zone with an edge rule and opens an issue, and `pg sync-guard --resume` lifts the block. It lets through what the traffic costs between two runs, plus any delay in Bunny's figures, and it relies on GitHub running the schedule.
+4. **The billing guard, every 15 minutes,** `tools/bunny-guard/`: a script that stands alone and runs from a systemd timer on the owner's own server (decision 3). It reads the month's charges from Bunny's billing API. Edge Scripting over $2, before tax, closes the pull zones that run a script, which is sync's. The whole bill over $5, with tax, closes every pull zone, so the site and staging go offline too. An edge rule that blocks every request does the closing, and the owner lifts it with `resume` (RUNBOOK, "Billing guard"). It lets through what the traffic costs between two runs, plus any delay in Bunny's figures, and it relies on that server being up. Its failed systemd unit is the only alert so far.
 5. **The account.** With auto-recharge off, Bunny can't charge more than the balance and the largest single top-up, but if the balance runs out, the whole site goes offline (open decision 9).
 
 What it adds up to: storage costs at most $0.50 a month, by the script's limits. Requests have no ceiling that Bunny guarantees. Spam that gets past the edge rules, from many addresses each under the request limit, costs $0.20 per million at the script until the guard blocks it or the bandwidth limit stops the zone. A small answer is a few hundred bytes, so 10 GB is roughly 30 million requests, about $6, if the limit acts at once. Step 6 measures how late it acts, and whether each of these blocks also stops the script's fees. If the overshoot is large, the zone's limit goes down.
@@ -159,20 +159,21 @@ Decided by the owner:
 
 1. **One sync for both sites** (2026-12-19). One script, one pull zone, one storage zone and one hostname, `sync.leikkipuistokartta.fi`, serve the site, staging and development, rather than a second set for staging.
 2. **No link or QR code to add a browser** (2026-12-20). A browser joins with the code, pasted or typed, as "Adding a browser" describes. "Not chosen" says why.
+3. **The guard runs on the owner's own server** (2026-12-21), as a standalone script under systemd, apart from `pg` and GitHub. Besides the script's costs it watches the whole bill, and over $5 it closes the whole CDN. No GitHub workflow for now.
 
 ## Open decisions
 
 Each has a proposal. The owner settles them in step 1.
 
 1. **A server part.** The script is the first code of the app that runs on a server. AGENTS.md's "No backend" would become "No backend, except an Edge Script that stores encrypted sync copies". Proposed: yes.
-2. **Bunny setup.** The API key got 403 on Edge Scripting and DNS on 2026-12-18. Proposed: add Edge Scripting to its scope, which `pg sync-deploy` and `pg sync-guard` need, and create the storage zone, the script, the pull zone and the DNS record once in the dashboard, following RUNBOOK steps. The key can't create pull zones, and a key's scope can't be changed, so this means a new key.
-3. **The guard's limit.** Proposed: $2 a month, checked every 15 minutes. Normal use costs the $0.22 minimum.
+2. **Bunny setup.** The API key got 403 on Edge Scripting and DNS on 2026-12-18. Proposed: add Edge Scripting to its scope, which `pg sync-deploy` needs, and create the storage zone, the script, the pull zone and the DNS record once in the dashboard, following RUNBOOK steps. The key can't create pull zones, and a key's scope can't be changed, so this means a new key. The guard has a key of its own, with only Billing.Read and PullZone.Update.
+3. **The guard's limit for the script.** Proposed: $2 a month, the script's default. Normal use costs the $0.22 minimum.
 4. **Expiry.** Proposed: 12 months without a write. A copy in use is rewritten at least every 30 days.
 5. **The backup reminder.** Proposed: hidden while sync is on and its last attempt worked, since the data is then in the copy and the other browsers.
 6. **The legal basis** for the synced copies in the privacy notice: the service the user asks for (GDPR Article 6(1)(b)), or consent (6(1)(a)). The owner decides.
 7. **Staging's copies.** Proposed: separate, as "Staging" under "How it works" describes. Shared copies would let the owner try staging with real synced data, but a fault in a pull request could then damage that data in every browser.
 8. **Requests from outside Europe.** Proposed: blocked by the pull zone's blocked-countries list, which then names every country but the EU, the EEA, Switzerland and the UK, kept in `cdn.py`. An edge rule could allow only 25 countries, too few for those 32. Step 6 checks that the list takes about 220 countries. Someone abroad can't sync until they are back, and their data waits in the browser.
-9. **Auto-recharge.** The owner decides. Off, the balance is the only ceiling that Bunny enforces, but if it runs out the whole site goes offline. On, Bunny can charge again every six hours. Bunny support says negative-balance safeguards make a massive bill from an attack "very unlikely", without saying what they are.
+9. **Auto-recharge.** The owner decides. Off, the balance is the only ceiling that Bunny enforces, but if it runs out the whole site goes offline. On, Bunny can charge again every six hours. While it's off, keep the balance above the guard's $5, or it can run out before the guard closes the CDN. Bunny support says negative-balance safeguards make a massive bill from an attack "very unlikely", without saying what they are.
 
 ## How it ships
 
@@ -187,7 +188,7 @@ Each has a proposal. The owner settles them in step 1.
 - **Vitest, app:** the code's characters, the derived token for each site and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The merge against a fake server: 304, 404, 412, a newer version, a copy that doesn't decrypt, and an answer that isn't the script's, such as an HTML page. Edit tombstones in backups, including that 1.0's reader skips them.
 - **Vitest, script:** against a fake storage API: the token, the conditions, the size and count limits, CORS, and unknown paths and methods.
 - **Playwright:** a fake sync server with `page.route`, and two browser contexts. Turning sync on, joining by code with its preview, refusing a code with no copy, a change in one browser showing in the other once it is visible again, and deleting the synced data stopping the other.
-- **pytest:** which copies `pg sync-prune` deletes, when `pg sync-guard` blocks, and the sync zones in `pg cdn-config`.
+- **pytest:** which copies `pg sync-prune` deletes, when the billing guard closes and opens pull zones, and the sync zones in `pg cdn-config`.
 
 ## Steps
 
@@ -233,7 +234,8 @@ Each has a proposal. The owner settles them in step 1.
    - Whether requests that edge rules or the blocked-countries list block, such as the guard's, stay away from the script and out of its request count.
    - Whether an edge rule can match a missing `Authorization` header. If not, the script refuses such a request first.
    - Whether a body over 1 MiB is refused before it is read, and whether response headers count as bandwidth.
-   - How soon `MonthlyCost` and `MonthlyRequestCount` follow requests.
+   - How soon the billing API's `MonthlyChargesScripting` and `ThisMonthCharges` follow requests.
+   - Whether the sync pull zone has its script's ID in `EdgeScriptId`, which is how the billing guard finds it.
 
    Done when each is answered here. Where Bunny falls short, this plan changes before step 7.
 
@@ -261,9 +263,9 @@ Each has a proposal. The owner settles them in step 1.
 
 ### Phase 4: Limits
 
-11. **`pg sync-guard`,** with `--resume` and a workflow every 15 minutes.
+11. **The billing guard,** installed on the owner's server as RUNBOOK's "Billing guard" describes. It doesn't wait for the other steps: the whole bill's limit protects the site already, and it should run before the sync server goes live in step 5.
 
-    Done when, before the merge, a limit of $0.01 blocks sync within half an hour and opens an issue, and `--resume` brings sync back.
+    Done when, before the merge, `SCRIPT_LIMIT_USD=0.01` closes sync, and only sync, within half an hour, the unit shows as failed, and `resume` brings sync back once the limit is raised.
 
 12. **`pg sync-prune [--dry-run]`,** with a monthly workflow. Step 8 has the browsers' 30-day rewrite.
 
@@ -293,5 +295,7 @@ Each has a proposal. The owner settles them in step 1.
 - **Someone else's code.** Someone could talk a person into joining their sync, and then read that browser's data. There is no link or QR code to tap, and before joining, the app shows what the synced data holds and warns that whoever has the code can read it.
 - **A slow bandwidth limit.** If Bunny takes hours to stop a zone, a flood costs script fees and bandwidth for those hours. Step 6 measures it, and the guard and the account balance are the backstops.
 - **Stopping sync on purpose.** Anyone can use up the sync zone's bandwidth limit or trip the guard, which stops sync until the next month or until the owner resumes it. Or they can fill the store, which stops new copies until pruning or a higher cap. The data stays in the browsers, and the map stays up.
-- **GitHub's schedule.** Runs can be late, and GitHub turns off a public repository's schedules after 60 days without activity.
+- **The guard's server.** If it is down, or its API key stops working, nothing watches the costs, and only that server's own monitoring can tell.
+- **The guard closes the whole site.** Over $5, the map goes offline until the owner resumes it, so someone who can run up the bill can take the site down.
+- **GitHub's schedule,** for `pg sync-prune`. Runs can be late, and GitHub turns off a public repository's schedules after 60 days without activity.
 - **A new fixed cost:** Edge Scripting's minimum of $0.22 a month.
