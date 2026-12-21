@@ -107,6 +107,39 @@ def test_parse_turku_reads_the_places_with_a_page():
     ]
 
 
+def test_parse_pientensuomi_reads_the_published_places():
+    answer = """{"type": "FeatureCollection", "features": [
+      {"properties": {"slug": "leikkipuisto-seppa", "name": "Leikkipuisto  Seppä",
+                      "category": "leikkipaikat", "lat": 60.19, "lng": 24.95,
+                      "status": "published"}},
+      {"properties": {"slug": "maretarium", "name": "Maretarium", "category": "elaimet",
+                      "lat": 60.46, "lng": 26.95, "status": "published"}},
+      {"properties": {"slug": "suljettu", "name": "Suljettu", "category": "leikkipaikat",
+                      "lat": 60.0, "lng": 25.0, "status": "closed"}}
+    ]}"""
+
+    assert reviews.parse_pientensuomi(answer) == [
+        Entry(
+            "pientensuomi",
+            "https://pientensuomi.fi/kohde/leikkipuisto-seppa",
+            "Leikkipuisto Seppä",
+            "leikkipaikat",
+            24.95,
+            60.19,
+        ),
+        Entry(
+            "pientensuomi",
+            "https://pientensuomi.fi/kohde/maretarium",
+            "Maretarium",
+            "elaimet",
+            26.95,
+            60.46,
+        ),
+    ]
+    with pytest.raises(reviews.SyncError, match="isn't a list of places"):
+        reviews.parse_pientensuomi('{"error": "x"}')
+
+
 def test_parse_helsinki_reads_the_posts_and_the_next_page():
     page = """
     <h2 class="post-card__title">

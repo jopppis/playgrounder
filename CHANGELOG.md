@@ -8,6 +8,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Added
+
+- Playgrounds link to their pages on Pienten Suomi (pientensuomi.fi), 128 of them all over Finland. `pg reviews-sync` reads its places from the API its map uses.
+
 ## [2026.12.20.2] - 2026-12-20
 
 ### Changed

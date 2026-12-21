@@ -663,6 +663,7 @@ export function t<K extends keyof Strings>(key: K): Strings[K] {
  */
 const SITE_NAMES: Record<string, string> = {
   pientenhelsinki: 'Pienten Helsinki',
+  pientensuomi: 'Pienten Suomi',
   sandis: 'Sandis',
   tampereenleikkipaikat: 'Tampereen leikkipaikat',
   turunseudunleikkipaikat: 'Turun seudun leikkipaikat',

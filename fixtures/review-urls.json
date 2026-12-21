@@ -10,6 +10,10 @@
       "link": { "site": "tampereenleikkipaikat", "url": "https://tampereenleikkipaikat.fi/leikkipaikat/a/" }
     },
     {
+      "text": "https://www.pientensuomi.fi/kohde/leikkipuisto-seppa/?lang=en",
+      "link": { "site": "pientensuomi", "url": "https://pientensuomi.fi/kohde/leikkipuisto-seppa" }
+    },
+    {
       "text": "https://sandis.co/location/1/a",
       "link": { "site": "sandis", "url": "https://www.sandis.co/location/1/a" }
     },
