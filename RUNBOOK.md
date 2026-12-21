@@ -336,6 +336,62 @@ The domain's DNS is in the Bunny dashboard, under DNS → `leikkipuistokartta.fi
 
 Leave the other records, such as MX and TXT, as they are.
 
+## Billing guard
+
+bunny.net has no strongly guaranteed spending limit. `tools/bunny-guard/bunny-guard.py` checks the month's charges every 15 minutes, from a systemd timer on the owner's own server. It uses nothing else from this repo.
+
+| Over the limit | Setting | Default | What closes |
+| --- | --- | --- | --- |
+| Edge Scripting, before tax | `SCRIPT_LIMIT_USD` | 2 | The pull zones that run a script |
+| The whole bill, with tax | `TOTAL_LIMIT_USD` | 5 | Every pull zone the API key sees: the site and staging go offline |
+
+A closed pull zone has the edge rule `guard: closed, costs over the limit`, which blocks every request. `pg cdn-config` lists that rule and leaves it alone.
+
+### Install it
+
+It runs as your own user, with systemd's user manager. The server needs `uv`, in `~/.local/bin` or on the system's path. uv downloads Python 3.14 if the server doesn't have it.
+
+1. In the Bunny dashboard, Account → Scoped API keys, create a key for the guard alone, with the permissions `Billing.Read` and `PullZone.Update`, for every pull zone. The guard sees and closes only the pull zones its key covers, and doesn't know of any other. If the key names its pull zones rather than covering them all, make a new key each time a pull zone is added, such as sync's, and put it in the override.
+2. Copy `tools/bunny-guard/` to the server. In it:
+
+   ```sh
+   install -D -m 755 bunny-guard.py ~/.local/lib/bunny-guard/bunny-guard.py
+   install -D -m 644 -t ~/.config/systemd/user bunny-guard@.service bunny-guard.timer
+   install -d -m 700 ~/.config/systemd/user/bunny-guard@.service.d
+   systemctl --user daemon-reload
+   systemctl --user edit bunny-guard@.service
+   ```
+
+   Only you can open the folder that the last command writes its override to. The override holds the key and, to change them, the limits:
+
+   ```ini
+   [Service]
+   Environment=BUNNY_API_KEY=<key>
+   Environment=TOTAL_LIMIT_USD=5
+   Environment=SCRIPT_LIMIT_USD=2
+   ```
+3. Try it, then start the timer. Without lingering, it would run only while you are logged in:
+
+   ```sh
+   systemctl --user start bunny-guard@status   # shows the costs, changes nothing
+   journalctl --user -u bunny-guard@status -n 20
+   systemctl --user enable --now bunny-guard.timer
+   sudo loginctl enable-linger $USER
+   ```
+
+To update the script or the units, copy them again and run `systemctl --user daemon-reload`. The override stays.
+
+### When it closes something
+
+`bunny-guard@check` fails on each run while anything is closed, or when it can't check. `systemctl --user --failed` shows it, and `journalctl --user -u bunny-guard@check` says why. It sends no message by itself: `OnFailure=` in the unit is the place for one.
+
+Nothing opens again by itself, not even in a new month. Find out what cost so much first. Then:
+
+1. If the month's costs are still over the limit, raise the limit with `systemctl --user edit bunny-guard@.service`. Otherwise `resume` leaves the pull zone closed.
+2. `systemctl --user start bunny-guard@resume`
+
+Without the server, delete the edge rule in the Bunny dashboard. If the guard still runs and the costs are over the limit, it closes the pull zone again.
+
 ## Rotate keys
 
 Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD` and `BUNNY_S3_SECRET` for the base map workflow. The `staging` environment holds `BUNNY_STAGING_STORAGE_PASSWORD`, and staging has no S3 secret ([Staging](#staging)). After rotating a key, update it there too (Settings → Environments).
@@ -343,6 +399,7 @@ Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads 
 | Variable | What it is | How to rotate |
 | --- | --- | --- |
 | `BUNNY_API_KEY` | Scoped API key: pull zone settings, hostnames, purges | Account → Scoped API keys: create a new key, put it in `.env`, then delete the old one. A key can't be edited once made. |
+| `BUNNY_API_KEY` in the guard's override, on its server | The [billing guard](#billing-guard)'s own scoped key: reads billing, changes pull zones | As above, but put it in with `systemctl --user edit bunny-guard@.service`. |
 | `BUNNY_STORAGE_PASSWORD` | Storage zone password for the HTTP storage API | Storage → `playgrounder-web` → API/HTTP: reset the password. |
 | `BUNNY_S3_SECRET` | Storage zone secret for the S3 API, used by rclone | Storage → `playgrounder-web` → S3. |
 | `BUNNY_STAGING_STORAGE_PASSWORD` | Staging's storage zone password | Storage → `playgrounder-staging` → API/HTTP: reset the password. |

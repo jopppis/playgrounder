@@ -17,6 +17,7 @@ The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a re
 
 - `web/`: the app. Preact, TypeScript, Vite and plain CSS, checked with Biome, Vitest and Playwright.
 - `tools/`: the `pg` Python command (package `pgtools`), with uv, ruff and pytest.
+- `tools/bunny-guard/`: the billing guard, a standalone script that runs under systemd on the owner's own server, not part of `pg` (RUNBOOK, "Billing guard").
 - `data/`: master data.
 - `fixtures/`: test cases that `web/` and `tools/` share.
 - `docs/`: design decisions, follow-ups and data documentation.
@@ -62,7 +63,7 @@ Staging holds one deploy at a time: the last one. The label leaves the base map 
 - Pin every GitHub Action to a full commit SHA, with its exact version in a comment, such as `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. Renovate updates both. The repo's Actions settings refuse an action that isn't pinned.
 - Renovate merges dev dependency updates by itself once CI passes, and a merge to `main` deploys. A package that runs in `npm run build` or ships in the app goes in `dependencies`, or in the hand-merged rule in `renovate.json`.
 - Bunny secrets live in `.env` at the repo root, which git ignores, and `pg` loads them. Never print their values. Zone IDs and hostnames are not secret and live in `tools/src/pgtools/bunny.py`.
-- Change the pull zones' settings and edge rules in `tools/src/pgtools/cdn.py`, then run `pg cdn-config --apply`. Don't change them in the Bunny dashboard.
+- Change the pull zones' settings and edge rules in `tools/src/pgtools/cdn.py`, then run `pg cdn-config --apply`. Don't change them in the Bunny dashboard. The billing guard's edge rule is the exception: the guard adds and deletes it, and without the guard's server the owner deletes it in the dashboard (RUNBOOK, "Billing guard").
 - Playground IDs are never reused. Deleted playgrounds stay as tombstones (`status = deleted`).
 - Only `tools/src/pgtools/schema.py` reads and writes the files in `data/`. `docs/data.md` describes them, and `pg validate` checks them.
 - The UI follows https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb:

@@ -1,0 +1,29 @@
+# A user unit, for `systemctl --user`. bunny-guard@check runs from bunny-guard.timer.
+# bunny-guard@resume and bunny-guard@status are started by hand.
+#
+# BUNNY_API_KEY, and the limits if they aren't the script's defaults, come from an override:
+# `systemctl --user edit bunny-guard@.service`. RUNBOOK.md, "Billing guard", has the setup.
+[Unit]
+Description=bunny.net billing guard (%i)
+# The unit fails when a pull zone is closed or a check fails. To be told, name a unit of your
+# own that sends the message:
+#OnFailure=notify@%n.service
+
+[Service]
+Type=oneshot
+# uv installs itself in ~/.local/bin, which the user manager's PATH may lack.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/lib/bunny-guard/bunny-guard.py %i
+TimeoutStartSec=5min
+
+UMask=0077
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
