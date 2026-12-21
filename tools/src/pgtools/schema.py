@@ -49,11 +49,12 @@ MUNICIPAL_REF = re.compile(rf"({'|'.join(MUNICIPAL_DATASETS)}):\S.*")
 # same list.
 REVIEW_SITES = {
     "pientenhelsinki": "www.pientenhelsinki.fi",
+    "pientensuomi": "pientensuomi.fi",
     "sandis": "www.sandis.co",
     "tampereenleikkipaikat": "tampereenleikkipaikat.fi",
     "turunseudunleikkipaikat": "turunseudunleikkipaikat.fi",
 }
-# The sites whose addresses end in a slash. Sandis's don't.
+# The sites whose addresses end in a slash. Pienten Suomi's and Sandis's don't.
 REVIEW_SLASHED = frozenset({"pientenhelsinki", "tampereenleikkipaikat", "turunseudunleikkipaikat"})
 
 

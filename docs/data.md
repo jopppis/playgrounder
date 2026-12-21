@@ -139,7 +139,7 @@ Links to reviews of playgrounds on other sites, one row per review. Only the lin
 | column          | type    | notes |
 | --------------- | ------- | ----- |
 | `url`           | string  | The review's page. Unique. |
-| `site`          | string  | `pientenhelsinki`, `sandis`, `tampereenleikkipaikat` or `turunseudunleikkipaikat`. |
+| `site`          | string  | `pientenhelsinki`, `pientensuomi`, `sandis`, `tampereenleikkipaikat` or `turunseudunleikkipaikat`. |
 | `playground_id` | int64, nullable | The playground it reviews. Null when a person unlinked the review: it's about no playground on the map, or about another than the sync thought. |
 | `title`         | string, nullable | The review's title on the site, for reports and diffs. Null for a review a person added that no sync has read yet. |
 | `manual`        | bool    | A person paired or unlinked the review, in the app or with `pg reviews-sync --add`. `pg reviews-sync` keeps what they chose. |
@@ -153,6 +153,7 @@ Links to reviews of playgrounds on other sites, one row per review. Only the lin
 | `tampereenleikkipaikat` | tampereenleikkipaikat.fi's front page, which lists every reviewed place with a point | Tampere and the municipalities around it. Only the places of type *Yleinen leikkipuisto* are linked, not schools or daycare centres. |
 | `turunseudunleikkipaikat` | The JSON-LD on turunseudunleikkipaikat.fi/leikkipaikat/, which lists every place with a point. Only reviewed places have a page. | Turku and the municipalities around it. Only playgrounds and traffic parks are linked. |
 | `pientenhelsinki` | The category *Leikkipuistot ja leikkipaikat* on pientenhelsinki.fi, a page at a time | Posts without a point, some of them about playgrounds in general. |
+| `pientensuomi` | The places on pientensuomi.fi's map, all at once, from `/api/destinations?map=1`, which answers GeoJSON | All of Finland, with a few places in Estonia and Sweden. Pienten Suomi lists places for families of every kind, with a point and a category. Only the published places in the category `leikkipaikat` are linked. Their pages are `/kohde/<slug>`. |
 | `sandis` | sandis.co's sitemap of places, the points from its map's Astro action `browse.getPois` (answered in the devalue format), and each candidate's page | All of Finland. Sandis lists places of every kind, and has no category for playgrounds, so only the places whose address has *leikki*, *puisto*, *kentta* or *park* are read, but not zoos, amusement parks or water parks. Only those with at least one family's review are linked: most say *Ei vielä arvioita*. The pages are read half a second apart, about 400 of them. |
 
 - **Pairs made by hand** stay while the playground isn't a tombstone, even when no site's list has the review, as for a page in another category. The report lists those under "Kept by hand", to check now and then. `--add URL=ID` makes a pair, and so does an edit in the app.
