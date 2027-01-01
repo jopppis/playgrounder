@@ -7,7 +7,7 @@
 Description=bunny.net billing guard (%i)
 # The unit fails when a pull zone is closed or a check fails. To be told, name a unit of your
 # own that sends the message:
-#OnFailure=notify@%n.service
+#OnFailure=notify@%N.service
 
 [Service]
 Type=oneshot
