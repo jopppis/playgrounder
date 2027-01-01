@@ -54,7 +54,7 @@ Set by the owner on 2026-12-18:
 
 ### Staging
 
-- Staging's app uses the same sync host. The app mixes its site into the token, so that the same code gives staging and development copies of their own, and testing there never changes anyone's synced data, as staging never changes anyone's visits today (open decision 7).
+- Staging's app uses the same sync host. A code opens the same copy on the site, staging and development (decision 10). A fault in a pull request can then damage real synced data, and sync spreads it to the other browsers. Try risky changes, such as to the merge or the copy's format, with a code made for the test, and export a backup before using your own code there.
 - After the merge, a change to the script goes live for every site at once, from `main`, without a try on staging first. Its tests have to carry it, and it keeps `/v1/` working for every app version still in use. A change that would break that adds `/v2/` beside it.
 
 ### Merging
@@ -134,11 +134,11 @@ What bunny.net offers, from its docs and pages as read on 2026-12-18 to 2026-12-
 
 The defences, in the order a request meets them (requirement 7):
 
-1. **Edge rules on the sync pull zone.** They block any path but `/v1/copy`, any method but GET, PUT, DELETE and OPTIONS, and any request without `Authorization: Bearer` other than a CORS preflight. A blocked request never reaches the script.
-2. **The pull zone's settings.** Countries outside Europe blocked by its blocked-countries list (open decision 8), European edges only, at most 5 requests a second per IP address with a burst of 10, and 10 GB a month, which costs $0.10. Once the 10 GB are used, the zone stops until the next month. No Shield: it would add a per-request fee with no cap, higher than the script's own.
+1. **Edge rules on the sync pull zone.** They block every request from outside Finland (decision 11), any path but `/v1/copy`, any method but GET, PUT, DELETE and OPTIONS, and any request without `Authorization: Bearer` other than a CORS preflight. A blocked request never reaches the script.
+2. **The pull zone's settings.** European edges only, at most 5 requests a second per IP address with a burst of 10, and 10 GB a month, which costs $0.10. Once the 10 GB are used, the zone stops until the next month. No Shield: it would add a per-request fee with no cap, higher than the script's own.
 3. **The script.** It refuses a token that isn't 43 base64url characters, and a body whose `Content-Length` is over 1 MiB, before it calls storage. It caps storage at 1 MiB per copy and 51,200 copies: about 50 GB, $0.50 a month. This is the one limit that holds whatever Bunny does.
 4. **The billing guard, every 15 minutes,** `tools/bunny-guard/`: a script that stands alone and runs from a systemd timer on the owner's own server (decision 3). It reads the month's charges from Bunny's billing API. Edge Scripting over $0.50, before tax, closes the pull zones that run a script, which is sync's. The whole bill over $1.50, with tax, closes every pull zone, so the site and staging go offline too. An edge rule that blocks every request does the closing, and the owner lifts it with `resume` (RUNBOOK, "Billing guard"). It lets through what the traffic costs between two runs, plus any delay in Bunny's figures, and it relies on that server being up. Its failed systemd unit is the only alert so far.
-5. **The account.** With auto-recharge off, Bunny can't charge more than the balance and the largest single top-up, but if the balance runs out, the whole site goes offline (open decision 9).
+5. **The account.** With auto-recharge off, Bunny can't charge more than the balance and the largest single top-up, but if the balance runs out, the whole site goes offline (decision 12).
 
 What it adds up to: storage costs at most $0.50 a month, by the script's limits. Requests have no ceiling that Bunny guarantees. Spam that gets past the edge rules, from many addresses each under the request limit, costs $0.20 per million at the script until the guard blocks it or the bandwidth limit stops the zone. A small answer is a few hundred bytes, so 10 GB is roughly 30 million requests, about $6, if the limit acts at once. Step 6 measures how late it acts, and whether each of these blocks also stops the script's fees. If the overshoot is large, the zone's limit goes down.
 
@@ -160,20 +160,15 @@ Decided by the owner:
 1. **One sync for both sites** (2026-12-19). One script, one pull zone, one storage zone and one hostname, `sync.leikkipuistokartta.fi`, serve the site, staging and development, rather than a second set for staging.
 2. **No link or QR code to add a browser** (2026-12-20). A browser joins with the code, pasted or typed, as "Adding a browser" describes. "Not chosen" says why.
 3. **The guard runs on the owner's own server** (2026-12-21), as a standalone script under systemd, apart from `pg` and GitHub. Besides the script's costs it watches the whole bill, and over $1.50 it closes the whole CDN. No GitHub workflow for now.
-
-## Open decisions
-
-Each has a proposal. The owner settles them in step 1.
-
-1. **A server part.** The script is the first code of the app that runs on a server. AGENTS.md's "No backend" would become "No backend, except an Edge Script that stores encrypted sync copies". Proposed: yes.
-2. **Bunny setup.** The API key got 403 on Edge Scripting and DNS on 2026-12-18. Proposed: add Edge Scripting to its scope, which `pg sync-deploy` needs, and create the storage zone, the script, the pull zone and the DNS record once in the dashboard, following RUNBOOK steps. The key can't create pull zones, and a key's scope can't be changed, so this means a new key. The guard has a key of its own, with only Billing.Read and PullZone.Update.
-3. **The guard's limit for the script.** Settled by the owner on 2027-01-01: $0.50 a month, the script's default. Normal use costs the $0.22 minimum.
-4. **Expiry.** Proposed: 12 months without a write. A copy in use is rewritten at least every 30 days.
-5. **The backup reminder.** Proposed: hidden while sync is on and its last attempt worked, since the data is then in the copy and the other browsers.
-6. **The legal basis** for the synced copies in the privacy notice: the service the user asks for (GDPR Article 6(1)(b)), or consent (6(1)(a)). The owner decides.
-7. **Staging's copies.** Proposed: separate, as "Staging" under "How it works" describes. Shared copies would let the owner try staging with real synced data, but a fault in a pull request could then damage that data in every browser.
-8. **Requests from outside Europe.** Proposed: blocked by the pull zone's blocked-countries list, which then names every country but the EU, the EEA, Switzerland and the UK, kept in `cdn.py`. An edge rule could allow only 25 countries, too few for those 32. Step 6 checks that the list takes about 220 countries. Someone abroad can't sync until they are back, and their data waits in the browser.
-9. **Auto-recharge.** The owner decides. Off, the balance is the only ceiling that Bunny enforces, but if it runs out the whole site goes offline. On, Bunny can charge again every six hours. While it's off, keep the balance above the guard's $1.50, or it can run out before the guard closes the CDN. Bunny support says negative-balance safeguards make a massive bill from an attack "very unlikely", without saying what they are.
+4. **A server part** (2027-01-01). The script is the first code of the app that runs on a server. AGENTS.md's "No backend" becomes "No backend, except an Edge Script that stores encrypted sync copies".
+5. **Bunny setup** (2027-01-01). The API key got 403 on Edge Scripting and DNS on 2026-12-18. A new key adds Edge Scripting to its scope, which `pg sync-deploy` needs, as a key's scope can't be changed. The owner creates the storage zone, the script, the pull zone and the DNS record once in the dashboard, following RUNBOOK steps, as the key can't create pull zones. The guard has a key of its own, with only Billing.Read and PullZone.Update.
+6. **The guard's limit for the script** (2027-01-01). $0.50 a month, the guard's default. Normal use costs the $0.22 minimum.
+7. **Expiry** (2027-01-01). 12 months without a write. A copy in use is rewritten at least every 30 days.
+8. **The backup reminder** (2027-01-01). Hidden while sync is on and its last attempt worked, since the data is then in the copy and the other browsers.
+9. **The legal basis** (2027-01-01). The privacy notice names the service the user asks for (GDPR Article 6(1)(b)) for the synced copies. The request logs stay under legitimate interest (6(1)(f)).
+10. **Staging's copies** (2027-01-01). The same as the site's, so that one code works on the site, staging and development. "Staging" under "How it works" has the risk and how to test.
+11. **Requests from outside Finland** (2027-01-01). Blocked by an edge rule on the sync pull zone, kept in `cdn.py`. It is there against costs: the map works everywhere, and the copies stay in Stockholm. Someone abroad, or on a VPN through another country, can't sync until they are back, and their data waits in the browser. A block has no CORS headers, so the app can't tell it from a failed connection: its message for both says that sync works only in Finland and that the data is safe in the browser.
+12. **Auto-recharge** (2027-01-01). Off. The balance is then the only ceiling that Bunny enforces, but if it runs out the whole site goes offline. Keep it above the guard's $1.50, or it can run out before the guard closes the CDN. Bunny support says negative-balance safeguards make a massive bill from an attack "very unlikely", without saying what they are.
 
 ## How it ships
 
@@ -185,7 +180,7 @@ Each has a proposal. The owner settles them in step 1.
 
 ## Tests
 
-- **Vitest, app:** the code's characters, the derived token for each site and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The merge against a fake server: 304, 404, 412, a newer version, a copy that doesn't decrypt, and an answer that isn't the script's, such as an HTML page. Edit tombstones in backups, including that 1.0's reader skips them.
+- **Vitest, app:** the code's characters, the derived token and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The merge against a fake server: 304, 404, 412, a newer version, a copy that doesn't decrypt, and an answer that isn't the script's, such as an HTML page. Edit tombstones in backups, including that 1.0's reader skips them.
 - **Vitest, script:** against a fake storage API: the token, the conditions, the size and count limits, CORS, and unknown paths and methods.
 - **Playwright:** a fake sync server with `page.route`, and two browser contexts. Turning sync on, joining by code with its preview, refusing a code with no copy, a change in one browser showing in the other once it is visible again, and deleting the synced data stopping the other.
 - **pytest:** which copies `pg sync-prune` deletes, when the billing guard closes and opens pull zones, and the sync zones in `pg cdn-config`.
@@ -194,7 +189,7 @@ Each has a proposal. The owner settles them in step 1.
 
 ### Phase 0: Prepare
 
-1. **Settle the open decisions,** then commit this plan to the branch `sync`, with a line about it in AGENTS.md, and open the draft pull request.
+1. **Settle the open decisions** (done 2027-01-01), then commit this plan to the branch `sync`, with a line about it in AGENTS.md, and open the draft pull request.
 
    Done when every open decision is settled and the draft pull request is open.
 
@@ -202,7 +197,7 @@ Each has a proposal. The owner settles them in step 1.
    - the storage zone `playgrounder-sync`, in Stockholm, Standard tier, with no replication;
    - the standalone script `playgrounder-sync`, with a pull zone of its own;
    - the DNS record for `sync.leikkipuistokartta.fi`;
-   - the API key's scope (open decision 2).
+   - the API key's scope (decision 5).
 
    The IDs go in `tools/src/pgtools/bunny.py`. The storage password goes in `.env` and in the production environment's secrets, beside the workflows that use it.
 
@@ -228,10 +223,10 @@ Each has a proposal. The owner settles them in step 1.
    Done when `pg sync-deploy` and `pg cdn-config --apply` put the script live, and `pg cdn-config` then finds nothing to change.
 
 6. **Find out what Bunny's docs don't say,** while nobody else uses sync:
-   - Whether the script runs only at European edges. A manual workflow requests the sync host from GitHub's runners in the US, and reads which edge answered from the `Server` header, such as `BunnyCDN-FI1-1208` for Helsinki. If scripts run elsewhere, the script refuses requests at edges outside Europe, by `request.bunny.pop`.
+   - Whether the script runs only at European edges. A manual workflow requests the sync host from GitHub's runners in the US, and reads which edge answered from the `Server` header, such as `BunnyCDN-FI1-1208` for Helsinki. The rule that blocks other countries is off for this check, or it would stop the runners' requests, and goes on right after it. If scripts run elsewhere, the script refuses requests at edges outside Europe, by `request.bunny.pop`.
    - How fast the monthly bandwidth limit stops a zone, and how far past it traffic gets. Staging's zone gets a limit just above its use that month, is downloaded from as fast as possible until it stops, and gets its 10 GB back.
    - Whether the monthly bandwidth limit also stops the script. A pull zone made for the test, in front of the same script, or of a throwaway one if a script can't have two, gets a limit of 1 GB. Download a 1 MiB copy through it until it stops, check that the script's request count stops too, then delete what the test made, so that the real zone's limit isn't used up.
-   - Whether requests that edge rules or the blocked-countries list block, such as the guard's, stay away from the script and out of its request count.
+   - Whether requests that edge rules block, such as the guard's and those from outside Finland, stay away from the script and out of its request count.
    - Whether an edge rule can match a missing `Authorization` header. If not, the script refuses such a request first.
    - Whether a body over 1 MiB is refused before it is read, and whether response headers count as bandwidth.
    - How soon the billing API's `MonthlyChargesScripting` and `ThisMonthCharges` follow requests.
@@ -253,7 +248,7 @@ Each has a proposal. The owner settles them in step 1.
 9. **The UI on Omat tiedot.**
    - While off: what sync does and where the data goes, "Turn on sync" and "Join with a code".
    - While on: when it last synced, or why it couldn't. Adding a browser: the code, with "Copy code". "Stop syncing in this browser" and "Delete synced data".
-   - Joining by code, with its preview and dialog. Poista tiedot's dialog, the backup reminder (open decision 5) and the install hint.
+   - Joining by code, with its preview and dialog. Poista tiedot's dialog, the backup reminder (decision 8) and the install hint.
    - Icons from `web/src/icons.ts`, and states that differ by shape or text, not by colour alone (AGENTS.md).
 
    Done when the Playwright cases pass and, on staging, two browsers on each kind of device sync both ways.
