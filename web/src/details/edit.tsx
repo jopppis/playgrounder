@@ -20,7 +20,7 @@ import {
   cleanName,
   type Fields,
   fieldsOf,
-  isSettled,
+  isPending,
   NAME_MAX_LENGTH,
   reviewUrls,
 } from '../store/edits';
@@ -61,7 +61,7 @@ export function EditActions({
 }) {
   const published = masterById.value.get(playground.id);
   const edit = edits.value.get(playground.id);
-  const changed = edit !== undefined && !isSettled(edit, published);
+  const changed = edit !== undefined && isPending(edit, published);
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <div class="edit-actions">

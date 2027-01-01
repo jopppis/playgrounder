@@ -294,7 +294,7 @@ The app exports a user's own data as `leikkipuistokartta-backup-YYYY-MM-DD.json`
 - `dates` are the days of the visits in Finnish time, sorted, without repeats. A visit has at least one: the app removes the last day only with the visit.
 - `rating` (1–5) and `note` are left out when not set. The app trims the note and keeps it to 1,000 characters.
 - A removed visit stays as a tombstone, `{ "playgroundId": 9, "dates": [], "updatedAt": "…", "deleted": true }`, so a merge removes it from the other copy too.
-- `edits` holds the user's changes to the playgrounds, sorted by `playgroundId`, as described in [Edits](#edits).
+- `edits` holds the user's changes to the playgrounds, sorted by `playgroundId`, as described in [Edits](#edits), with the tombstones of discarded ones.
 - `settings` is empty. The filters, the base map, the map view and the language belong to the browser, and import leaves them as they are.
 - `version` goes up only for a change that older versions of the app can't read. The app refuses a file with a newer version and asks the user to reload the page.
 
@@ -314,7 +314,7 @@ The app keeps the user's own data in the browser's IndexedDB, in a database call
 | store      | key              | records |
 | ---------- | ---------------- | ------- |
 | `visits`   | `playgroundId`   | One per playground, as in the backup file, tombstones included. |
-| `edits`    | `playgroundId`   | One per playground: the user's changes to it, as in [Edits](#edits). Version 1 of the database keyed them by an `id` of their own. Nothing stored edits before version 2 replaced the store. |
+| `edits`    | `playgroundId`   | One per playground: the user's changes to it, as in [Edits](#edits), tombstones included. Version 1 of the database keyed them by an `id` of their own. Nothing stored edits before version 2 replaced the store. |
 | `settings` | the setting's name | `base` (`map` or `aerial`), `view` (`{ zoom, lat, lon }`, the last map view), `filters` (the map's filters, see `web/src/sidebar/filters.ts`), `lastBackupAt` (when the user last exported a backup), `language` (`fi` or `en`, once the user has chosen one; until then the app follows the browser) and `installHintHidden` (`true` once the user has hidden the hint to add the app to the Home Screen of an iPhone or iPad). |
 
 - Every change to the schema is a migration added to the end of `MIGRATIONS`, which takes the database up one version. A migration that has shipped is never changed, because browsers that ran it don't run it again.
@@ -353,6 +353,7 @@ A playground has at most one edit, which holds all of the user's changes to it:
 | `updatedAt`    | When the edit last changed. |
 
 - Changing a playground back to how it is published discards its edit. Deleting an added playground discards its add.
+- A discarded edit stays as a tombstone, `{ "playgroundId": 42, "op": "update", "baseRev": 3, "patch": {}, "updatedAt": "…", "deleted": true }`, so a merge discards it from the other copy too. It is never settled, and the app shows it nowhere. Versions of the app from before tombstones read it in a backup as an update that changes nothing, and skip it.
 - An edit is settled once the published playgrounds have caught up with it: an added playground is in them, and a changed or deleted one is gone from them or has a `rev` above the edit's `baseRev`. The app then deletes the edit. A higher `rev` means that the edit was merged, or that another change got there first, which `pg apply-changes` would report as a conflict. Either way the edit is done, so an edit nobody exported is lost when its playground changes.
 - Until `pg build` places an added playground, the app gives it the municipality of the nearest playground.
 - A review's address is stored as `schema.review_url` and the app's `reviewLink` write it: on one of the four review sites, https, the site's own host with or without `www`, no query or fragment, a trailing slash on the sites whose addresses have one and none on the others, and the path percent-encoded as browsers do, with upper-case hex. `fixtures/review-urls.json` holds the cases both run, and `pg reviews-sync` compares the sites' addresses in this form too, so a pasted link matches the one a site lists. The form refuses any other address.

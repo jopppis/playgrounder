@@ -9,7 +9,7 @@ import {
   reminderClosed,
   summarizeImport,
 } from './backup';
-import { type Edit, FIRST_ADDED_ID } from './edits';
+import { type Edit, editTombstone, FIRST_ADDED_ID } from './edits';
 import { tombstone, type Visit } from './visits';
 
 const T1 = '2026-01-01T09:00:00.000Z';
@@ -331,6 +331,29 @@ describe('edits in a backup', () => {
     expect(read).toMatchObject({ edits: [unlink, relink] });
   });
 
+  it('keep their tombstones, as 1.0 can read them', () => {
+    const discarded = editTombstone(4, 1, T2);
+    const backup = makeBackup([], [discarded, move], T3);
+    expect(backup.version).toBe(1);
+    expect(readBackup(JSON.stringify(backup))).toMatchObject({ edits: [move, discarded] });
+    // 1.0 knows no `deleted`. It reads an update that changes nothing, and skips it.
+    const { deleted: _, ...as1_0 } = discarded;
+    expect(readBackup(file([], { edits: [as1_0, move] }))).toMatchObject({ edits: [move] });
+    // A tombstone holds nothing else.
+    const withPatch = { ...move, playgroundId: 4, baseRev: 1, updatedAt: T2, deleted: true };
+    expect(readBackup(file([], { edits: [withPatch] }))).toMatchObject({ edits: [discarded] });
+  });
+
+  it('count for an import when it discards one', () => {
+    const own = new Map([move, editTombstone(2, 1, T1)].map((e) => [e.playgroundId, e]));
+    const count = (edit: Edit) =>
+      summarizeImport(new Map(), own, { visits: [], edits: [edit] }).edits;
+    expect(count(editTombstone(3, 2, T2))).toBe(1);
+    // Nothing to discard: already discarded here, or never here.
+    expect(count(editTombstone(2, 1, T2))).toBe(0);
+    expect(count(editTombstone(9, 1, T2))).toBe(0);
+  });
+
   it('must be in the file', () => {
     expect(readBackup(file([], { edits: undefined }))).toBe('invalid');
   });
@@ -351,6 +374,8 @@ describe('edits in a backup', () => {
       unsaved: 2,
       due: false,
     });
+    // Discarded ones don't.
+    expect(backupState([], [editTombstone(4, 1, T2)], T1, now).unsaved).toBe(0);
   });
 });
 

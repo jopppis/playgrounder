@@ -8,6 +8,10 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ## [Unreleased]
 
+### Fixed
+
+- A change to the map that you discarded no longer comes back when you import an older backup.
+
 ## [2027.01.01] - 2027-01-01
 
 ### Added

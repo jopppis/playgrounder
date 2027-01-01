@@ -10,6 +10,7 @@ import {
   cleanName,
   deleteEdit,
   type Edit,
+  editTombstone,
   FIRST_ADDED_ID,
   fieldsOf,
   isSettled,
@@ -351,5 +352,20 @@ describe('the cases shared with pg apply-changes', () => {
       const byPlayground = new Map(published.map((p) => [p.id, p]));
       expect(makeChanges(edits.values(), byPlayground, changes.exportedAt)).toEqual(changes);
     });
+  });
+});
+
+describe('editTombstone', () => {
+  const one = playground(1, [24.93, 60.17], { rev: 3 });
+
+  it('shows nowhere and is never settled', () => {
+    const edits = byId(editTombstone(1, 2, T1), editTombstone(FIRST_ADDED_ID, 0, T1));
+    const published = new Map([[1, one]]);
+    expect(applyEdits(data(one), edits)).toEqual([one]);
+    expect(pendingEdits(edits.values(), published)).toEqual([]);
+    expect(makeChanges(edits.values(), published, T2).features).toEqual([]);
+    for (const edit of edits.values()) {
+      expect(isSettled(edit, published.get(edit.playgroundId))).toBe(false);
+    }
   });
 });
