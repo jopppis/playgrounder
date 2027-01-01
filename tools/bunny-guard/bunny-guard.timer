@@ -1,0 +1,12 @@
+[Unit]
+Description=Check bunny.net costs every 15 minutes
+
+[Timer]
+Unit=bunny-guard@check.service
+OnCalendar=*:0/15
+RandomizedDelaySec=1min
+# After downtime, check at once.
+Persistent=yes
+
+[Install]
+WantedBy=timers.target
