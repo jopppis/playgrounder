@@ -1,3 +1,4 @@
+import http.client
 import importlib.util
 from pathlib import Path
 
@@ -113,7 +114,7 @@ def test_a_malformed_zone_does_not_leave_the_others_open(fake):
     assert fake.closed() == {SYNC}
 
 
-@pytest.mark.parametrize("answer", [None, [], {}, {"Items": None}])
+@pytest.mark.parametrize("answer", [None, [], {}, {"Items": None}, {"Items": [{"Id": SITE}]}])
 def test_an_unclear_list_of_zones_is_an_error(fake, monkeypatch, answer):
     monkeypatch.setattr(
         guard, "api", lambda method, path, body=None: answer if "?" in path else fake.billing
@@ -121,6 +122,17 @@ def test_an_unclear_list_of_zones_is_an_error(fake, monkeypatch, answer):
 
     with pytest.raises(guard.GuardError):
         guard.run("check")
+
+
+def test_a_response_cut_short_is_a_guard_error(monkeypatch):
+    def cut_short(*args, **kwargs):
+        raise http.client.IncompleteRead(b"{")
+
+    monkeypatch.setenv("BUNNY_API_KEY", "key")
+    monkeypatch.setattr(guard.urllib.request, "urlopen", cut_short)
+
+    with pytest.raises(guard.GuardError, match="GET /billing"):
+        guard.api("GET", "/billing")
 
 
 def test_script_costs_without_a_script_zone_fail(fake):

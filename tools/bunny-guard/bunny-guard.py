@@ -29,6 +29,7 @@ This is a fully standalone script.
 """
 
 import argparse
+import http.client
 import json
 import math
 import os
@@ -80,7 +81,7 @@ def api(method: str, path: str, body: Any = None) -> Any:
     except urllib.error.HTTPError as error:
         detail = error.read()[:300].decode(errors="replace")
         raise GuardError(f"{method} {path}: HTTP {error.code} {detail}") from None
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
         raise GuardError(f"{method} {path}: {error}") from None
 
 
@@ -121,8 +122,11 @@ def read_zones() -> list[dict[str, Any]]:
         items = found.get("Items") if isinstance(found, dict) else None
         if not isinstance(items, list):
             raise GuardError(f"GET {path}: no list of pull zones: {found!r:.300}")
+        more = found.get("HasMoreItems")
+        if not isinstance(more, bool):
+            raise GuardError(f"GET {path}: HasMoreItems is not true or false: {more!r:.300}")
         zones += items
-        if not found.get("HasMoreItems"):
+        if not more:
             break
         page += 1
     if not zones:

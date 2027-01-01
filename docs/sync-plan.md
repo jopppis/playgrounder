@@ -295,7 +295,7 @@ Each has a proposal. The owner settles them in step 1.
 - **A wrong clock.** A browser whose clock runs ahead wins every merge, as with backups.
 - **Someone else's code.** Someone could talk a person into joining their sync, and then read that browser's data. There is no link or QR code to tap, and before joining, the app shows what the synced data holds and warns that whoever has the code can read it.
 - **A slow bandwidth limit.** If Bunny takes hours to stop a zone, a flood costs script fees and bandwidth for those hours. Step 6 measures it, and the guard and the account balance are the backstops.
-- **Stopping sync on purpose.** Anyone can use up the sync zone's bandwidth limit or trip the guard, which stops sync until the next month or until the owner resumes it. Or they can fill the store, which stops new copies until pruning or a higher cap. The data stays in the browsers, and the map stays up.
+- **Stopping sync on purpose.** Anyone can use up the sync zone's bandwidth limit or trip the guard, which stops sync until the next month or until the owner resumes it. Or they can fill the store, which stops new copies until pruning or a higher cap. The data stays in the browsers, and the map stays up unless the whole bill passes the guard's $1.50 (below).
 - **The guard's server.** If it is down, or its API key stops working, nothing watches the costs, and only that server's own monitoring can tell.
 - **The guard closes the whole site.** Over $1.50, the map goes offline until the owner resumes it, so someone who can run up the bill can take the site down.
 - **GitHub's schedule,** for `pg sync-prune`. Runs can be late, and GitHub turns off a public repository's schedules after 60 days without activity.
