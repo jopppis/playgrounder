@@ -235,7 +235,8 @@ Each has a proposal. The owner settles them in step 1.
    - Whether an edge rule can match a missing `Authorization` header. If not, the script refuses such a request first.
    - Whether a body over 1 MiB is refused before it is read, and whether response headers count as bandwidth.
    - How soon the billing API's `MonthlyChargesScripting` and `ThisMonthCharges` follow requests.
-   - Whether the sync pull zone has its script's ID in `EdgeScriptId`, which is how the billing guard finds it.
+   - Whether every pull zone in front of the script has the script's ID in `EdgeScriptId`, which is how the billing guard finds it. That includes the one Bunny makes by itself for the script's `bunny.run` address.
+   - Whether the guard closes every address of the script. With sync closed by the guard, requests to `sync.leikkipuistokartta.fi`, the pull zone's `b-cdn.net` name and the script's `bunny.run` address are all blocked, and the script's request count doesn't rise.
 
    Done when each is answered here. Where Bunny falls short, this plan changes before step 7.
 
