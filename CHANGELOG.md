@@ -10,7 +10,7 @@ Versions before 1.0.0 are the 0.x app, which 1.0 replaced. Their changes are in 
 
 ### Added
 
-- A billing guard, `tools/bunny-guard/`, for a server with systemd. Every 15 minutes it checks the month's bunny.net costs. It closes the pull zones that run an Edge Script when scripting costs over $2, and every pull zone when the whole bill is over $5.
+- A billing guard, `tools/bunny-guard/`, for a server with systemd. Every 15 minutes it checks the month's bunny.net costs. It closes the pull zones that run an Edge Script when scripting costs over $0.50, and every pull zone when the whole bill is over $1.50.
 
 ## [2026.12.20.2] - 2026-12-20
 

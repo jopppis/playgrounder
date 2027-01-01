@@ -56,28 +56,28 @@ def fake(monkeypatch):
 
 
 def test_within_the_limits_nothing_changes(fake):
-    fake.billing = {"MonthlyChargesScripting": 2, "ThisMonthCharges": 5}
+    fake.billing = {"MonthlyChargesScripting": 0.5, "ThisMonthCharges": 1.5}
 
     assert guard.run("check") == 0
     assert fake.writes == 0
 
 
 def test_script_costs_close_only_the_zones_that_run_a_script(fake):
-    fake.billing["MonthlyChargesScripting"] = 2.01
+    fake.billing["MonthlyChargesScripting"] = 0.51
 
     assert guard.run("check") == 1
     assert fake.closed() == {SYNC}
 
 
 def test_the_whole_bill_closes_every_zone(fake):
-    fake.billing["ThisMonthCharges"] = 5.01
+    fake.billing["ThisMonthCharges"] = 1.51
 
     assert guard.run("check") == 1
     assert fake.closed() == {SITE, SYNC}
 
 
 def test_a_closed_zone_is_not_closed_again(fake):
-    fake.billing["ThisMonthCharges"] = 5.01
+    fake.billing["ThisMonthCharges"] = 1.51
     guard.run("check")
     writes = fake.writes
 

@@ -7,9 +7,9 @@
 
 bunny.net has no spending limit. This reads the month's charges and compares two of them:
 
-- Edge Scripting over SCRIPT_LIMIT_USD (default 2, before tax) closes the pull zones that run
+- Edge Scripting over SCRIPT_LIMIT_USD (default 0.5, before tax) closes the pull zones that run
   a script.
-- The whole bill over TOTAL_LIMIT_USD (default 5, with tax) closes every pull zone on the
+- The whole bill over TOTAL_LIMIT_USD (default 1.5, with tax) closes every pull zone on the
   account, which takes the sites offline.
 
 A closed pull zone has an edge rule that blocks every request. Nothing opens it again but
@@ -96,8 +96,8 @@ def amount(value: Any, name: str) -> float:
 
 def read_limits() -> Limits:
     return Limits(
-        scripts=amount(os.environ.get("SCRIPT_LIMIT_USD", "2"), "SCRIPT_LIMIT_USD"),
-        total=amount(os.environ.get("TOTAL_LIMIT_USD", "5"), "TOTAL_LIMIT_USD"),
+        scripts=amount(os.environ.get("SCRIPT_LIMIT_USD", "0.5"), "SCRIPT_LIMIT_USD"),
+        total=amount(os.environ.get("TOTAL_LIMIT_USD", "1.5"), "TOTAL_LIMIT_USD"),
     )
 
 

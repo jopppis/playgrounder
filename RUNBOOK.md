@@ -342,8 +342,8 @@ bunny.net has no strongly guaranteed spending limit. `tools/bunny-guard/bunny-gu
 
 | Over the limit | Setting | Default | What closes |
 | --- | --- | --- | --- |
-| Edge Scripting, before tax | `SCRIPT_LIMIT_USD` | 2 | The pull zones that run a script |
-| The whole bill, with tax | `TOTAL_LIMIT_USD` | 5 | Every pull zone the API key sees: the site and staging go offline |
+| Edge Scripting, before tax | `SCRIPT_LIMIT_USD` | 0.5 | The pull zones that run a script |
+| The whole bill, with tax | `TOTAL_LIMIT_USD` | 1.5 | Every pull zone the API key sees: the site and staging go offline |
 
 A closed pull zone has the edge rule `guard: closed, costs over the limit`, which blocks every request. `pg cdn-config` lists that rule and leaves it alone.
 
@@ -367,8 +367,8 @@ It runs as your own user, with systemd's user manager. The server needs `uv`, in
    ```ini
    [Service]
    Environment=BUNNY_API_KEY=<key>
-   Environment=TOTAL_LIMIT_USD=5
-   Environment=SCRIPT_LIMIT_USD=2
+   Environment=TOTAL_LIMIT_USD=1.5
+   Environment=SCRIPT_LIMIT_USD=0.5
    ```
 3. Try it, then start the timer. Without lingering, it would run only while you are logged in:
 
