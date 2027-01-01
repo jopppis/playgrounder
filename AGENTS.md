@@ -2,7 +2,7 @@
 
 A map of playgrounds in Finland, where people mark the ones they have visited. The Finnish name is Leikkipuistokartta.
 
-The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/decisions.md` says why it is built as it is, and `docs/follow-ups.md` holds what's left to do. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows deploy to with `--staging` or the `staging` target: the app, playgrounds and base map from any branch, by hand, or from a pull request with its `staging` label or "Deploy to staging" box (RUNBOOK, "Staging").
+The site is https://leikkipuistokartta.fi, served from `main`. Version 1.0, a rewrite, replaced the 0.x app on 2026-12-11. `docs/decisions.md` says why it is built as it is, and `docs/follow-ups.md` holds what's left to do. `docs/sync-plan.md` is the plan for sync between browsers, which is being built on the branch `sync`. Each push to `main` that passes CI goes live. https://next.leikkipuistokartta.fi is staging, a separate site that `pg` and the workflows deploy to with `--staging` or the `staging` target: the app, playgrounds and base map from any branch, by hand, or from a pull request with its `staging` label or "Deploy to staging" box (RUNBOOK, "Staging").
 
 ## Architecture
 
