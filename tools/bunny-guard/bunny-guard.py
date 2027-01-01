@@ -24,7 +24,8 @@ Actions:
 It exits with 1 if anything is closed or over a limit, or if something failed.
 
 BUNNY_API_KEY holds a scoped API key with the permissions Billing.Read and PullZone.Update.
-This script stands alone: it uses nothing else from the repository it is kept in.
+
+This is a fully standalone script.
 """
 
 import argparse
