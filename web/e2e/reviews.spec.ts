@@ -1,6 +1,6 @@
 import { details, expect, openPage, storedEdit, test } from './fixtures.ts';
 
-test('a playground links its reviews on other sites, and a filter keeps those', async ({
+test('a playground links its reviews on other sites, and a filter keeps those on a site', async ({
   page,
 }) => {
   // Siltalanpuisto has a review on Pienten Helsinki. It opens in a new tab.
@@ -21,8 +21,19 @@ test('a playground links its reviews on other sites, and a filter keeps those', 
   await panel.getByRole('button', { name: 'Sulje' }).click();
 
   const filters = await openPage(page, 'Suodattimet');
-  await filters.getByText('Arvio toisella sivustolla', { exact: true }).click();
+  const reviewed = filters.getByLabel('Arvio toisella sivustolla');
+  await reviewed.selectOption({ label: 'Millä tahansa sivustolla' });
   await expect(filters.getByText('Kartalla 1 / 3 leikkipaikkaa')).toBeVisible();
+  // The sites to choose from are those some playground has a review on.
+  await expect(reviewed.getByRole('option')).toHaveText([
+    'Kaikki leikkipaikat',
+    'Millä tahansa sivustolla',
+    'Pienten Helsinki',
+  ]);
+  await reviewed.selectOption({ label: 'Pienten Helsinki' });
+  await expect(filters.getByText('Kartalla 1 / 3 leikkipaikkaa')).toBeVisible();
+  await reviewed.selectOption({ label: 'Kaikki leikkipaikat' });
+  await expect(filters.getByText('Kartalla 3 leikkipaikkaa')).toBeVisible();
 });
 
 test('the review links can be changed in edit mode', async ({ page }) => {

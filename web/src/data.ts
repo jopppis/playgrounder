@@ -29,12 +29,13 @@ export interface ReviewLink {
  */
 export const REVIEW_SITES: Readonly<Record<string, string>> = {
   pientenhelsinki: 'www.pientenhelsinki.fi',
+  pientensuomi: 'pientensuomi.fi',
   sandis: 'www.sandis.co',
   tampereenleikkipaikat: 'tampereenleikkipaikat.fi',
   turunseudunleikkipaikat: 'turunseudunleikkipaikat.fi',
 };
 
-/** The sites whose addresses end in a slash. Sandis's don't. */
+/** The sites whose addresses end in a slash. Pienten Suomi's and Sandis's don't. */
 const SLASHED = new Set(['pientenhelsinki', 'tampereenleikkipaikat', 'turunseudunleikkipaikat']);
 
 /**

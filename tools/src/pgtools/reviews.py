@@ -1,10 +1,10 @@
 """`pg reviews-sync`: link the playgrounds in data/ to reviews of them on other sites.
 
-Four sites review playgrounds: tampereenleikkipaikat.fi around Tampere,
-turunseudunleikkipaikat.fi around Turku, pientenhelsinki.fi in Helsinki, and sandis.co,
-where parents review places for families all over Finland. Their reviews and ratings are
-their own, so only the links are kept: the app shows them on a playground's details. The
-command reads each site's list of reviews, then:
+Five sites review playgrounds: tampereenleikkipaikat.fi around Tampere,
+turunseudunleikkipaikat.fi around Turku, pientenhelsinki.fi in Helsinki, and pientensuomi.fi
+and sandis.co, where parents describe and review places for families all over Finland. Their
+reviews and ratings are their own, so only the links are kept: the app shows them on a
+playground's details. The command reads each site's list of reviews, then:
 
 - keeps a link a person paired with --add, while the review is still on the site and the
   playground isn't a tombstone;
@@ -197,6 +197,38 @@ def fetch_helsinki() -> list[Entry]:
     raise SyncError(f"{HELSINKI}: more than {MAX_PAGES} pages")
 
 
+# Pienten Suomi, all over Finland. Its map's API lists every place at once, with its point and
+# category, and the place's page is /kohde/<slug>.
+PIENTEN_SUOMI = "https://pientensuomi.fi"
+PIENTEN_SUOMI_PLACES = PIENTEN_SUOMI + "/api/destinations?map=1"
+
+
+def parse_pientensuomi(answer: str) -> list[Entry]:
+    """The published places in the API's answer, a GeoJSON FeatureCollection."""
+    try:
+        places = [f["properties"] for f in json.loads(answer)["features"]]
+        return [
+            Entry(
+                "pientensuomi",
+                f"{PIENTEN_SUOMI}/kohde/{urllib.parse.quote(p['slug'])}",
+                schema.tidy_name(p["name"]) or "",
+                p.get("category"),
+                float(p["lng"]),
+                float(p["lat"]),
+            )
+            for p in places
+            if p.get("status") == "published" and p.get("slug")
+        ]
+    except (ValueError, TypeError, KeyError) as error:
+        raise SyncError(
+            f"{PIENTEN_SUOMI_PLACES}: the answer isn't a list of places: {error!r}"
+        ) from None
+
+
+def fetch_pientensuomi() -> list[Entry]:
+    return parse_pientensuomi(_read(PIENTEN_SUOMI_PLACES))
+
+
 # Sandis, all over Finland. Its places are of every kind, and most have no review yet. The
 # sitemap lists every place, and the map's Astro action browse.getPois gives their points.
 # A place's page has its name, and says "Ei vielä arvioita" until a family reviews it. Only
@@ -289,6 +321,7 @@ class Site:
 
 SITES = (
     Site("pientenhelsinki", fetch_helsinki, cities=frozenset({"091", "049", "092", "235"})),
+    Site("pientensuomi", fetch_pientensuomi, kinds=frozenset({"leikkipaikat"})),
     Site("sandis", fetch_sandis),
     Site("tampereenleikkipaikat", fetch_tampere, kinds=frozenset({"Yleinen leikkipuisto"})),
     Site(

@@ -47,6 +47,17 @@ describe('matchesPlace', () => {
     expect(matchesPlace(playground(3), filters)).toBe(false);
   });
 
+  it('keeps playgrounds with a review on the chosen site', () => {
+    const reviews = [
+      { site: 'pientensuomi', url: 'https://pientensuomi.fi/kohde/a' },
+      { site: 'sandis', url: 'https://www.sandis.co/location/1/a' },
+    ];
+    expect(matchesPlace(playground(1, { reviews }), { reviewed: 'pientensuomi' })).toBe(true);
+    expect(matchesPlace(playground(1, { reviews }), { reviewed: 'sandis' })).toBe(true);
+    expect(matchesPlace(playground(1, { reviews }), { reviewed: 'pientenhelsinki' })).toBe(false);
+    expect(matchesPlace(playground(2), { reviewed: 'sandis' })).toBe(false);
+  });
+
   it('filters by municipality, source and name', () => {
     expect(matchesPlace(playground(1), { municipality: '049' })).toBe(false);
     expect(matchesPlace(playground(1), { municipality: '091' })).toBe(true);
@@ -199,6 +210,7 @@ describe('readFilters', () => {
     };
     expect(readFilters(filters)).toEqual(filters);
     expect(readFilters({ rating: 3 })).toEqual({ rating: 3 });
+    expect(readFilters({ reviewed: 'pientensuomi' })).toEqual({ reviewed: 'pientensuomi' });
   });
 
   it('reads the old filter that hid unnamed playgrounds', () => {
@@ -231,6 +243,8 @@ describe('readFilters', () => {
   it('drops what it does not know', () => {
     expect(readFilters(null)).toEqual({});
     expect(readFilters('x')).toEqual({});
+    expect(readFilters({ reviewed: 'uusisivusto' })).toEqual({});
+    expect(readFilters({ reviewed: 'toString' })).toEqual({});
     expect(
       readFilters({
         visited: 'yes',

@@ -111,6 +111,8 @@ const fi = {
   'filter.noRating': 'Ei arviota',
   'filter.has': 'Leikkipaikalla on',
   'filter.reviewed': 'Arvio toisella sivustolla',
+  'filter.reviewed.all': 'Kaikki leikkipaikat',
+  'filter.reviewed.any': 'Millä tahansa sivustolla',
   'filter.allMunicipalities': 'Kaikki kunnat',
   'filter.source': 'Lähde',
   'filter.allSources': 'Kaikki lähteet',
@@ -416,6 +418,8 @@ const en: Strings = {
   'filter.noRating': 'No rating',
   'filter.has': 'The playground has',
   'filter.reviewed': 'A review on another site',
+  'filter.reviewed.all': 'All playgrounds',
+  'filter.reviewed.any': 'On any site',
   'filter.allMunicipalities': 'All municipalities',
   'filter.source': 'Source',
   'filter.allSources': 'All sources',
@@ -663,6 +667,7 @@ export function t<K extends keyof Strings>(key: K): Strings[K] {
  */
 const SITE_NAMES: Record<string, string> = {
   pientenhelsinki: 'Pienten Helsinki',
+  pientensuomi: 'Pienten Suomi',
   sandis: 'Sandis',
   tampereenleikkipaikat: 'Tampereen leikkipaikat',
   turunseudunleikkipaikat: 'Turun seudun leikkipaikat',

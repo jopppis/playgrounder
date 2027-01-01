@@ -1,7 +1,7 @@
 // The map's filters. They hide playgrounds from the map and are saved in the
 // browser. Some look at the playground, others at the user's own visit.
 
-import type { Playground, Source } from '../data';
+import { type Playground, REVIEW_SITES, type Source } from '../data';
 import { isVisited, type Visit } from '../store/visits';
 
 /** Every filter is left out when it is off. */
@@ -12,8 +12,8 @@ export interface Filters {
   rating?: number | 'none';
   /** Only those with supervised activities. */
   supervised?: true;
-  /** Only those with a review on another site. */
-  reviewed?: true;
+  /** Only those with a review on another site (true), or on this one, such as pientensuomi. */
+  reviewed?: true | string;
   /** Only those in this municipality, by code. */
   municipality?: string;
   source?: Source;
@@ -32,7 +32,8 @@ export function matchesPlace(playground: Playground, filters: Filters): boolean 
   const p = playground.properties;
   return (
     (!filters.supervised || p.supervised === true) &&
-    (!filters.reviewed || (p.reviews?.length ?? 0) > 0) &&
+    (filters.reviewed === undefined ||
+      (p.reviews ?? []).some((r) => filters.reviewed === true || r.site === filters.reviewed)) &&
     (filters.municipality === undefined || p.municipality === filters.municipality) &&
     (filters.source === undefined || p.source === filters.source)
   );
@@ -147,7 +148,12 @@ export function readFilters(value: unknown): Filters {
     filters.rating = v.rating as number | 'none';
   }
   if (v.supervised === true) filters.supervised = true;
-  if (v.reviewed === true) filters.reviewed = true;
+  if (
+    v.reviewed === true ||
+    (typeof v.reviewed === 'string' && Object.hasOwn(REVIEW_SITES, v.reviewed))
+  ) {
+    filters.reviewed = v.reviewed;
+  }
   if (typeof v.municipality === 'string' && /^\d{3}$/.test(v.municipality)) {
     filters.municipality = v.municipality;
   }

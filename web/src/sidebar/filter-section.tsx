@@ -1,7 +1,7 @@
 import type { TargetedEvent } from 'preact';
 import { useId, useMemo } from 'preact/hooks';
-import type { PlaygroundData } from '../data';
-import { t } from '../i18n';
+import { type PlaygroundData, REVIEW_SITES } from '../data';
+import { siteName, t } from '../i18n';
 import { Icon } from '../icon';
 import { FunnelX } from '../icons';
 import { counted, filters, mapTarget, shown } from '../state';
@@ -10,6 +10,8 @@ import { baseFilters, type Filters, isFiltered, readFilters, SOURCES } from './f
 
 const RATINGS = [5, 4, 3, 2, 1];
 const VISITED = [undefined, false, true] as const;
+/** The review filter's choice of any site. No site is named so. */
+const ANY_SITE = '*';
 
 /** Sets the filters and saves them. */
 export function setFilters(next: Filters): void {
@@ -106,11 +108,18 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         .map((code) => ({ code, name: data.municipalities[code]?.fi ?? code }))
         .sort((a, b) => a.name.localeCompare(b.name, 'fi')),
       supervised: data.features.some((p) => p.properties.supervised === true),
-      reviewed: data.features.some((p) => (p.properties.reviews?.length ?? 0) > 0),
+      sites: [
+        ...new Set(data.features.flatMap((p) => (p.properties.reviews ?? []).map((r) => r.site))),
+      ],
     };
   }, [data]);
   const supervised = options.supervised || current.supervised;
-  const reviewed = options.reviewed || current.reviewed;
+  const saved = typeof current.reviewed === 'string' ? [current.reviewed] : [];
+  const sites = [...new Set([...options.sites, ...saved])]
+    .filter((site) => Object.hasOwn(REVIEW_SITES, site))
+    .map((site) => ({ site, name: siteName(site, '') }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fi'));
+  const reviewed = sites.length > 0 || current.reviewed !== undefined;
 
   return (
     <div class="filters">
@@ -180,29 +189,38 @@ export function FilterSection({ data }: { data: PlaygroundData }) {
         </select>
       </label>
 
-      {(supervised || reviewed) && (
+      {reviewed && (
+        <label class="field">
+          {t('filter.reviewed')}
+          <select
+            value={current.reviewed === true ? ANY_SITE : (current.reviewed ?? '')}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setSome({ reviewed: value === ANY_SITE ? true : value || undefined });
+            }}
+          >
+            <option value="">{t('filter.reviewed.all')}</option>
+            <option value={ANY_SITE}>{t('filter.reviewed.any')}</option>
+            {sites.map(({ site, name }) => (
+              <option key={site} value={site}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {supervised && (
         <fieldset class="options">
           <legend>{t('filter.has')}</legend>
-          {supervised && (
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={current.supervised === true}
-                onChange={(event) => setSome({ supervised: checked(event) || undefined })}
-              />
-              {t('supervised.yes')}
-            </label>
-          )}
-          {reviewed && (
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={current.reviewed === true}
-                onChange={(event) => setSome({ reviewed: checked(event) || undefined })}
-              />
-              {t('filter.reviewed')}
-            </label>
-          )}
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={current.supervised === true}
+              onChange={(event) => setSome({ supervised: checked(event) || undefined })}
+            />
+            {t('supervised.yes')}
+          </label>
         </fieldset>
       )}
 
