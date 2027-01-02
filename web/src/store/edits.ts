@@ -6,6 +6,9 @@
 // A playground has at most one edit, which holds all of the user's changes to it. An edit to
 // a published playground records the rev it started from, so that the merge can tell whether
 // the playground changed meanwhile.
+//
+// Discarding an edit leaves a tombstone, so a merge with an older copy, such as a backup or
+// another device, doesn't bring it back.
 
 import {
   type Playground,
@@ -52,6 +55,11 @@ export interface Edit {
   patch: Patch;
   /** When the edit last changed, as an ISO 8601 time in UTC. */
   updatedAt: string;
+  /**
+   * A tombstone: the edit was discarded. It is then an update with an empty patch, which
+   * versions of the app that don't know tombstones skip in a backup.
+   */
+  deleted?: true;
 }
 
 /** What the user sets on a playground. */
@@ -171,24 +179,35 @@ export function deleteEdit(published: Playground, updatedAt: string): Edit {
   return { playgroundId: published.id, op: 'delete', baseRev, patch: {}, updatedAt };
 }
 
+/** The tombstone of a discarded edit. */
+export function editTombstone(playgroundId: number, baseRev: number, updatedAt: string): Edit {
+  return { playgroundId, op: 'update', baseRev, patch: {}, updatedAt, deleted: true };
+}
+
 /**
  * Whether the published playgrounds have caught up with an edit, which can then go. An added
  * playground is in them. A deleted or changed one is gone from them, or has a rev above the
  * edit's baseRev: the edit was merged, or another change got there first, which the merge
- * would report as a conflict.
+ * would report as a conflict. A tombstone is never settled: it stays for good, as a visit's does.
  */
 export function isSettled(edit: Edit, published: Playground | undefined): boolean {
+  if (edit.deleted) return false;
   if (edit.op === 'add') return published !== undefined;
   return published === undefined || published.properties.rev > edit.baseRev;
 }
 
-/** The edits the published playgrounds haven't caught up with, the newest first. */
+/** Whether an edit changes what the app shows: it is neither discarded nor settled. */
+export function isPending(edit: Edit, published: Playground | undefined): boolean {
+  return !edit.deleted && !isSettled(edit, published);
+}
+
+/** The edits that are neither discarded nor settled, the newest first. */
 export function pendingEdits(
   edits: Iterable<Edit>,
   published: ReadonlyMap<number, Playground>,
 ): Edit[] {
   return [...edits]
-    .filter((edit) => !isSettled(edit, published.get(edit.playgroundId)))
+    .filter((edit) => isPending(edit, published.get(edit.playgroundId)))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -199,7 +218,7 @@ export function changedFields(edit: Edit): Field[] {
 
 /**
  * The playgrounds as this browser shows them: the published ones with the user's edits, and
- * the added ones at the end. Settled edits are left out.
+ * the added ones at the end. Settled and discarded edits are left out.
  */
 export function applyEdits(data: PlaygroundData, edits: ReadonlyMap<number, Edit>): Playground[] {
   if (edits.size === 0) return data.features;
@@ -207,7 +226,7 @@ export function applyEdits(data: PlaygroundData, edits: ReadonlyMap<number, Edit
   const published = new Set<number>();
   for (const playground of data.features) {
     const edit = edits.get(playground.id);
-    if (!edit) {
+    if (!edit || edit.deleted) {
       features.push(playground);
       continue;
     }
@@ -289,7 +308,7 @@ export interface ChangeFeature {
   id: number;
   /** Where the playground is after the change. */
   geometry: Point;
-  properties: Omit<Edit, 'playgroundId'>;
+  properties: Omit<Edit, 'playgroundId' | 'deleted'>;
 }
 
 /** The changes file (docs/data.md): a GeoJSON FeatureCollection, the input of pg apply-changes. */

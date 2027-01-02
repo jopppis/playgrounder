@@ -10,7 +10,7 @@ import { downloadJson } from '../download';
 import { t } from '../i18n';
 import { Icon } from '../icon';
 import { DownloadSimple, Trash, UploadSimple, X } from '../icons';
-import { edits, lastBackupAt, master, masterById, visits } from '../state';
+import { edits, hasData, lastBackupAt, master, masterById, visits } from '../state';
 import {
   backupName,
   backupState,
@@ -87,7 +87,9 @@ export function MyDataSection() {
   const { unsaved } = backup.value;
   // Until the visits load, a backup would miss them.
   const loading = storage.value === 'loading';
-  const any = visits.value.size > 0 || edits.value.size > 0;
+  const any = hasData.value;
+  // The tombstones of discarded edits are stored too, and only deleting the data removes them.
+  const stored = any || edits.value.size > 0;
   const shown = notice.value;
   // Deleting gets a section of its own, so that the backup's two buttons share a row.
   const cleared = shown === 'cleared';
@@ -127,11 +129,11 @@ export function MyDataSection() {
           </p>
         )}
       </section>
-      {(any || cleared) && (
+      {(stored || cleared) && (
         <section aria-labelledby="delete-title">
           <h2 id="delete-title">{t('deleteSection')}</h2>
           <p>{t('deleteSectionText')}</p>
-          {any && (
+          {stored && (
             <div class="actions">
               <ClearButton disabled={loading} />
             </div>
@@ -195,7 +197,7 @@ function ImportButton({ disabled }: { disabled: boolean }) {
     if (!confirmed || !pending) return;
     // A browser with nothing of its own now holds just what the file does: the file is its
     // backup. Not later than now, or this browser's next changes would count as in the file.
-    const restored = visits.peek().size === 0 && edits.peek().size === 0;
+    const restored = !hasData.peek();
     const at = new Date(Math.min(Date.parse(pending.file.exportedAt), Date.now())).toISOString();
     // Before the visits show, so that the reminder doesn't count them while they are stored.
     if (restored) lastBackupAt.value = at;
