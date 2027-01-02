@@ -5,8 +5,16 @@
 // changed. Other tabs of the app get each change too.
 
 import { signal } from '@preact/signals';
-import { edits, lastBackupAt, master, masterById, playgroundsById, visits } from '../state';
-import { type Database, openDatabase, type Settings } from './db';
+import type { IDBPTransaction } from 'idb';
+import { edits, lastBackupAt, master, masterById, playgroundsById, sync, visits } from '../state';
+import {
+  type Database,
+  openDatabase,
+  type Schema,
+  type Settings,
+  type SyncGone,
+  type SyncOn,
+} from './db';
 import {
   addEdit,
   deleteEdit,
@@ -29,6 +37,9 @@ import {
   withRating,
 } from './visits';
 
+/** A transaction that can write visits and edits, and maybe settings. */
+type Transaction = IDBPTransaction<Schema, ('visits' | 'edits' | 'settings')[], 'readwrite'>;
+
 /** 'failed' when the browser can't store data, so changes last only until the page closes. */
 export const storage = signal<'loading' | 'ready' | 'failed'>('loading');
 
@@ -42,6 +53,13 @@ channel?.addEventListener('message', (event: MessageEvent<Visit>) => takeVisits(
 const clearChannel =
   typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-cleared') : undefined;
 clearChannel?.addEventListener('message', forgetAll);
+/** How many times this tab has forgotten everything. */
+let clears = 0;
+const syncChannel =
+  typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-sync') : undefined;
+syncChannel?.addEventListener('message', (event: MessageEvent<unknown>) => {
+  sync.value = toSync(event.data);
+});
 
 /**
  * A playground's edit, or none when the edit is deleted without a tombstone, as a settled one is.
@@ -82,6 +100,7 @@ export async function loadLocal(): Promise<Settings> {
     if (typeof backedUp === 'string' && backedUp > (lastBackupAt.peek() ?? '')) {
       lastBackupAt.value = backedUp;
     }
+    sync.value = toSync(settings.sync);
     storage.value = 'ready';
     return settings;
   } catch (error) {
@@ -133,51 +152,175 @@ export async function importBackup(incoming: {
   takeVisits(incoming.visits);
   takeEdits(incoming.edits.map((edit) => ({ playgroundId: edit.playgroundId, edit })));
   try {
-    const [kept, written, keptEdits, writtenEdits] = await withDatabase(async (db) => {
+    const merged = await withDatabase(async (db) => {
       const transaction = db.transaction(['visits', 'edits'], 'readwrite');
-      const visitStore = transaction.objectStore('visits');
-      const editStore = transaction.objectStore('edits');
-      const kept: Visit[] = [];
-      const written: Visit[] = [];
-      const keptEdits: Edit[] = [];
-      const writtenEdits: Edit[] = [];
-      await Promise.all([
-        ...incoming.visits.map(async (visit) => {
-          const stored = await visitStore.get(visit.playgroundId);
-          // With nothing stored, this tab's copy is one an earlier write failed to store.
-          const newest = newer(stored ?? own.get(visit.playgroundId), visit);
-          kept.push(newest);
-          // Also unchanged when the same file is imported again.
-          if (stored && stored.updatedAt === newest.updatedAt && sameVisit(stored, newest)) {
-            return;
-          }
-          written.push(newest);
-          await visitStore.put(newest);
-        }),
-        ...incoming.edits.map(async (edit) => {
-          const stored = await editStore.get(edit.playgroundId);
-          const newest = newer(stored ?? ownEdits.get(edit.playgroundId), edit);
-          keptEdits.push(newest);
-          if (stored && stored.updatedAt === newest.updatedAt) return;
-          writtenEdits.push(newest);
-          await editStore.put(newest);
-        }),
+      const [merged] = await Promise.all([
+        mergeRecords(transaction, incoming, own, ownEdits),
         transaction.done,
       ]);
-      return [kept, written, keptEdits, writtenEdits];
+      return merged;
     });
-    // A stored copy newer than the backup's, such as one another tab wrote, shows instead.
-    takeVisits(kept);
-    takeEdits(keptEdits.map((edit) => ({ playgroundId: edit.playgroundId, edit })));
-    for (const visit of written) channel?.postMessage(visit);
-    for (const edit of writtenEdits) {
-      editChannel?.postMessage({ playgroundId: edit.playgroundId, edit });
-    }
+    takeMerged(merged);
     if (storage.peek() === 'failed') await loadLocal();
   } catch (error) {
     console.error(error);
     storage.value = 'failed';
   }
+}
+
+interface Merged {
+  /** For each incoming record, the copy that stayed. */
+  visits: Visit[];
+  edits: Edit[];
+  /** Those of them that were written. */
+  writtenVisits: Visit[];
+  writtenEdits: Edit[];
+}
+
+/**
+ * Merges visits and edits into the stored ones, keeping the newer of the two copies of each.
+ * With nothing stored, `own` and `ownEdits` are this tab's copies, which an earlier write
+ * failed to store.
+ */
+async function mergeRecords(
+  transaction: Transaction,
+  incoming: { visits: readonly Visit[]; edits: readonly Edit[] },
+  own?: ReadonlyMap<number, Visit>,
+  ownEdits?: ReadonlyMap<number, Edit>,
+): Promise<Merged> {
+  const visitStore = transaction.objectStore('visits');
+  const editStore = transaction.objectStore('edits');
+  const merged: Merged = { visits: [], edits: [], writtenVisits: [], writtenEdits: [] };
+  await Promise.all([
+    ...incoming.visits.map(async (visit) => {
+      const stored = await visitStore.get(visit.playgroundId);
+      const newest = newer(stored ?? own?.get(visit.playgroundId), visit);
+      merged.visits.push(newest);
+      // Also unchanged when the same file is imported again.
+      if (stored && stored.updatedAt === newest.updatedAt && sameVisit(stored, newest)) return;
+      merged.writtenVisits.push(newest);
+      await visitStore.put(newest);
+    }),
+    ...incoming.edits.map(async (edit) => {
+      const stored = await editStore.get(edit.playgroundId);
+      const newest = newer(stored ?? ownEdits?.get(edit.playgroundId), edit);
+      merged.edits.push(newest);
+      if (stored && stored.updatedAt === newest.updatedAt) return;
+      merged.writtenEdits.push(newest);
+      await editStore.put(newest);
+    }),
+  ]);
+  return merged;
+}
+
+/** Shows what a merge kept, and tells the other tabs what it wrote. */
+function takeMerged(merged: Merged): void {
+  // A stored copy newer than the incoming one, such as one another tab wrote, shows instead.
+  takeVisits(merged.visits);
+  takeEdits(merged.edits.map((edit) => ({ playgroundId: edit.playgroundId, edit })));
+  for (const visit of merged.writtenVisits) channel?.postMessage(visit);
+  for (const edit of merged.writtenEdits) {
+    editChannel?.postMessage({ playgroundId: edit.playgroundId, edit });
+  }
+}
+
+/** Everything stored that a copy holds. */
+export interface Stored {
+  visits: Visit[];
+  edits: Edit[];
+}
+
+/** The stored visits and edits, tombstones included. */
+export function readStored(): Promise<Stored> {
+  return withDatabase(async (db) => {
+    const transaction = db.transaction(['visits', 'edits']);
+    const [visits, edits] = await Promise.all([
+      transaction.objectStore('visits').getAll(),
+      transaction.objectStore('edits').getAll(),
+      transaction.done,
+    ]);
+    return { visits, edits };
+  });
+}
+
+/**
+ * Merges the synced copy with this code into the stored visits and edits, and returns all that
+ * is stored then. Undefined, with nothing merged, once sync with this code is off. One
+ * transaction does it all, so that what the user deletes from this browser meanwhile neither
+ * comes back nor goes missing from what sync writes to the copy.
+ */
+export async function mergeSynced(
+  code: string,
+  incoming: { visits: readonly Visit[]; edits: readonly Edit[] },
+): Promise<Stored | undefined> {
+  const published = masterById.peek();
+  // Edits the published playgrounds have caught up with would only go again.
+  const pending = master.peek()
+    ? incoming.edits.filter((edit) => !isSettled(edit, published.get(edit.playgroundId)))
+    : incoming.edits;
+  const before = clears;
+  const result = await withDatabase(async (db) => {
+    const transaction = db.transaction(['visits', 'edits', 'settings'], 'readwrite');
+    const work = async () => {
+      const setting = await transaction.objectStore('settings').get('sync');
+      if (!isSyncWith(setting, code)) return undefined;
+      const merged = await mergeRecords(transaction, { visits: incoming.visits, edits: pending });
+      const visits = await transaction.objectStore('visits').getAll();
+      const edits = await transaction.objectStore('edits').getAll();
+      return { merged, stored: { visits, edits } };
+    };
+    const [result] = await Promise.all([work(), transaction.done]);
+    return result;
+  });
+  // Cleared since the transaction: the merged records are gone again.
+  if (result && clears === before) takeMerged(result.merged);
+  return result?.stored;
+}
+
+/** The stored sync setting. Another tab may have changed it since this one heard. */
+export async function readSync(): Promise<SyncOn | SyncGone | undefined> {
+  return toSync(await withDatabase((db) => db.get('settings', 'sync')));
+}
+
+/** Turns sync on in this browser, and off with undefined. */
+export async function saveSync(value: SyncOn | undefined): Promise<void> {
+  if (value) void persist();
+  await withDatabase(async (db) => {
+    if (value) await db.put('settings', value, 'sync');
+    else await db.delete('settings', 'sync');
+  });
+  takeSync(value);
+}
+
+/** Replaces the sync setting, unless sync with this code is off or has another code by now. */
+export async function updateSync(code: string, value: SyncOn | SyncGone): Promise<void> {
+  const done = await withDatabase(async (db) => {
+    const transaction = db.transaction('settings', 'readwrite');
+    const work = async () => {
+      if (!isSyncWith(await transaction.store.get('sync'), code)) return false;
+      await transaction.store.put(value, 'sync');
+      return true;
+    };
+    const [done] = await Promise.all([work(), transaction.done]);
+    return done;
+  });
+  if (done) takeSync(value);
+}
+
+function takeSync(value: SyncOn | SyncGone | undefined): void {
+  sync.value = value;
+  syncChannel?.postMessage(value);
+}
+
+/** A stored sync setting, or undefined when it isn't one. */
+function toSync(value: unknown): SyncOn | SyncGone | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  return 'code' in value || 'gone' in value ? (value as SyncOn | SyncGone) : undefined;
+}
+
+function isSyncWith(value: unknown, code: string): boolean {
+  const setting = toSync(value);
+  return setting !== undefined && 'code' in setting && setting.code === code;
 }
 
 /**
@@ -239,7 +382,8 @@ export function dropSettledEdits(): Promise<void> | undefined {
 
 /**
  * Deletes the user's data from this browser: the visits with their tombstones, the edits and
- * the time of the last backup. The other settings stay. Other tabs forget it too, so they
+ * the time of the last backup. Sync stops in this browser, or it would bring everything back.
+ * The other settings stay. Other tabs forget it too, so they
  * don't store a visit again with its next change.
  */
 export async function clearLocal(): Promise<void> {
@@ -251,6 +395,7 @@ export async function clearLocal(): Promise<void> {
         transaction.objectStore('visits').clear(),
         transaction.objectStore('edits').clear(),
         transaction.objectStore('settings').delete('lastBackupAt'),
+        transaction.objectStore('settings').delete('sync'),
         transaction.done,
       ]);
     });
@@ -263,9 +408,11 @@ export async function clearLocal(): Promise<void> {
 }
 
 function forgetAll(): void {
+  clears += 1;
   visits.value = new Map();
   edits.value = new Map();
   lastBackupAt.value = undefined;
+  sync.value = undefined;
 }
 
 /** Records that the user's data is in a backup made at this time. */

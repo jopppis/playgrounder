@@ -4,15 +4,16 @@ How to operate Playgrounder 1.0.
 
 ## Deploys
 
-Three things are deployed, each on its own, with its own workflow and `pg` command:
+Four things are deployed, each on its own, with its own workflow and `pg` command:
 
 | What | Goes live | Workflow | By hand |
 | --- | --- | --- | --- |
 | [The app](#deploy-the-app), from `web/` | On each push to `main` that changes `web/` or makes a release, once the checks pass and the release is made | Deploy app | `uv run pg deploy-app` |
 | [The playgrounds](#deploy-the-playgrounds), from `data/` | On each push to `main` that changes `data/` or the code that builds it | Deploy playgrounds | `uv run pg deploy-playgrounds` |
 | [The base map](#deploy-the-base-map), from Protomaps | On the 2nd of January, April, July and October | Deploy base map | `uv run pg deploy-basemap` |
+| [The sync server](#sync-server), from `web/sync/sync.ts` | On each push to `main` that changes it, once the web checks pass | Deploy sync server | `uv run pg sync-deploy` |
 
-Each command deploys to production, or with `--staging` to [staging](#staging), and `--dry-run` shows what it would change. Run by hand from Actions → Run workflow, each workflow takes the same choice, with `staging` as the default, and takes production from `main` only.
+The sync server is one for production and staging alike. Each of the other commands deploys to production, or with `--staging` to [staging](#staging), and `--dry-run` shows what it would change. Run by hand from Actions → Run workflow, each workflow takes the same choice, with `staging` as the default, and takes production from `main` only.
 
 ## Deploy the app
 
@@ -319,7 +320,7 @@ uv run pg cdn-config --apply  # make the pull zones match
 
 - **Hostnames:** `leikkipuistokartta.fi` is the site. `www.leikkipuistokartta.fi` redirects to it with 301, keeping the path. `next.leikkipuistokartta.fi` is [staging](#staging), on its own pull zone. A hostname listed for one site is removed from the other's pull zone. The command adds a missing hostname, gets it a free certificate and forces HTTPS. The domain's DNS is on Bunny DNS, so the certificate is validated through DNS, and works before the hostname points at the pull zone. It leaves hostnames it doesn't list alone.
 - **Edge rules** whose description starts with `pg: ` belong to the command: it rewrites them, and deletes the ones it no longer lists. It leaves other edge rules alone and lists them.
-- **Limits**, the same on both pull zones: each IP address may send 100 requests a second, and 100 more may wait. Beyond that the edge answers 429 Too Many Requests. One map session on a large screen sends up to 84 requests in a second. A response slows down after its first 2000 kB. A pull zone stops serving for the rest of the month once it has served 100 GB, or staging's 10 GB.
+- **Limits**, the same on the site's and staging's pull zones (the [sync server](#sync-server) has its own): each IP address may send 100 requests a second, and 100 more may wait. Beyond that the edge answers 429 Too Many Requests. One map session on a large screen sends up to 84 requests in a second. A response slows down after its first 2000 kB. A pull zone stops serving for the rest of the month once it has served 100 GB, or staging's 10 GB.
 - **No Bunny Shield:** Shield bills each request it lets through beyond a monthly allowance, with no cap, while a pull zone's own costs stop at its bandwidth limit. The command reports a Shield zone on a pull zone and exits with 1. The API can't remove one. On 2026-12-20 production moved to a new pull zone, `playgrounder-production`, because the dashboard couldn't turn Shield off on the old one either.
 
 Changes reach the edge servers within about a minute, a new certificate within a few. If a hostname still gets the `*.b-cdn.net` certificate after 15 minutes although the pull zone lists one (`HasCertificate`), ask for it again: `GET /pullzone/loadFreeCertificate?hostname=<host>&useOnlyHttp01=false`, as `cdn.apply` does. That fixed `next.` when it moved to staging on 2026-12-13.
@@ -333,8 +334,51 @@ The domain's DNS is in the Bunny dashboard, under DNS → `leikkipuistokartta.fi
 | (the apex) | Pull Zone | `playgrounder-production` |
 | `www` | CNAME | `playgrounder-production.b-cdn.net` |
 | `next` | CNAME | `playgrounder-staging.b-cdn.net` |
+| `sync` | CNAME | `playgrounder-sync.b-cdn.net`, once the [sync server](#sync-server) is set up |
 
 Leave the other records, such as MX and TXT, as they are.
+
+## Sync server
+
+`https://sync.leikkipuistokartta.fi` stores the encrypted copies that browsers sync through. It is one Edge Script, `web/sync/sync.ts`, with its own pull zone and storage zone, and the site, staging and development all use it. `bunny.SYNC` in `tools/src/pgtools/bunny.py` describes it, and `docs/sync-plan.md` has the design.
+
+CI deploys the script when it changes on `main`. By hand:
+
+```sh
+uv run pg sync-deploy --dry-run
+uv run pg sync-deploy
+```
+
+It changes the script for everyone's sync, whichever branch it runs from. It sets the storage zone's address and password in the script, uploads the file, publishes it and checks that it is live.
+
+`pg cdn-config` keeps the pull zone's settings and edge rules. They block every request from outside Finland, to any address but `/v1/copy`, with any other method than the script's four, or without a token. One IP address may send 5 requests a second, and 10 more may wait. The pull zone stops for the rest of the month after 10 GB.
+
+### Setting the sync server up
+
+Done once, in this order. Keep the passwords and keys out of chats and commits. The IDs are not secret.
+
+1. In the Bunny dashboard, add a storage zone: name `playgrounder-sync`, Standard tier, main region Stockholm, no replication regions. Don't connect a pull zone to it: that would serve the copies to anyone.
+2. Under Edge Scripting, add a standalone script `playgrounder-sync`, with its default code and a pull zone of its own, named `playgrounder-sync` too. Don't connect it to GitHub.
+3. Note two IDs, which are in the addresses of their dashboard pages: the script's and its pull zone's. Check that the pull zone's `b-cdn.net` name is `playgrounder-sync.b-cdn.net`. Bunny may have given it another.
+4. In DNS → `leikkipuistokartta.fi`, add `sync` as a CNAME to that name (see [DNS](#dns)).
+5. In Account → Scoped API keys, create two keys. In the list of permissions, look for the one that changes Edge Scripts. Bunny's docs don't name it. If there is none, stop here: the script then has to be deployed another way.
+   - **Yours:** what the current key has (its menu → Details), plus changing Edge Scripts and reading Shield, which `pg cdn-config` needs. If the current key names its pull zones, add the new one. Put it in `.env` as `BUNNY_API_KEY`, in place of the old one.
+   - **CI's:** only changing Edge Scripts, for this script alone. In GitHub, add it to the `production` environment as `BUNNY_API_KEY`.
+6. Put the new storage zone's password (Storage → `playgrounder-sync` → API/HTTP, not the read-only one) in `.env` and in the `production` environment as `BUNNY_SYNC_STORAGE_PASSWORD`.
+7. Check that the [billing guard](#billing-guard)'s key covers every pull zone. `systemctl --user start bunny-guard@status` on its server should list `playgrounder-sync`. If not, give the guard a new key.
+8. Put the IDs in `bunny.SYNC` as `pull_zone_id` and `script_id`, and correct `cdn_hostname` if it differs.
+9. Run `uv run pg cdn-config` and `uv run pg sync-deploy --dry-run`. Neither changes anything. Once both work, delete the old API key.
+10. Run `uv run pg cdn-config --apply`, then `uv run pg sync-deploy`. In this order, the limits are on before the script is.
+11. From Finland, check that it answers and that other addresses are blocked:
+
+    ```sh
+    # 404 and "No copy"
+    curl -i -H 'Origin: https://leikkipuistokartta.fi' \
+      -H "Authorization: Bearer $(head -c 32 /dev/urandom | basenc --base64url | tr -d '=')" \
+      https://sync.leikkipuistokartta.fi/v1/copy
+    # 403
+    curl -i https://sync.leikkipuistokartta.fi/
+    ```
 
 ## Billing guard
 
@@ -394,15 +438,18 @@ Without the server, delete the edge rule in the Bunny dashboard. If the guard st
 
 ## Rotate keys
 
-Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD` and `BUNNY_S3_SECRET` for the base map workflow. The `staging` environment holds `BUNNY_STAGING_STORAGE_PASSWORD`, and staging has no S3 secret ([Staging](#staging)). After rotating a key, update it there too (Settings → Environments).
+Locally the keys live in `.env` at the repo root, which git ignores. `pg` reads it. The GitHub `production` environment holds copies for the workflows: `BUNNY_STORAGE_PASSWORD`, `BUNNY_S3_SECRET` for the base map workflow, and `BUNNY_SYNC_STORAGE_PASSWORD` and a `BUNNY_API_KEY` of its own for the sync server's. The `staging` environment holds `BUNNY_STAGING_STORAGE_PASSWORD`, and staging has no S3 secret ([Staging](#staging)). After rotating a key, update it there too (Settings → Environments).
 
 | Variable | What it is | How to rotate |
 | --- | --- | --- |
-| `BUNNY_API_KEY` | Scoped API key: pull zone settings, hostnames, purges | Account → Scoped API keys: create a new key, put it in `.env`, then delete the old one. A key can't be edited once made. |
+| `BUNNY_API_KEY` in `.env` | Scoped API key: pull zone settings, hostnames, purges, the sync server's script | Account → Scoped API keys: create a new key, put it in `.env`, then delete the old one. A key can't be edited once made. |
 | `BUNNY_API_KEY` in the guard's override, on its server | The [billing guard](#billing-guard)'s own scoped key: reads billing, changes pull zones | As above, but put it in with `systemctl --user edit bunny-guard@.service`. |
+| `BUNNY_API_KEY` in the `production` environment | CI's own scoped key: changes the sync server's script, and nothing else | As above, but put it in the environment. |
 | `BUNNY_STORAGE_PASSWORD` | Storage zone password for the HTTP storage API | Storage → `playgrounder-web` → API/HTTP: reset the password. |
 | `BUNNY_S3_SECRET` | Storage zone secret for the S3 API, used by rclone | Storage → `playgrounder-web` → S3. |
 | `BUNNY_STAGING_STORAGE_PASSWORD` | Staging's storage zone password | Storage → `playgrounder-staging` → API/HTTP: reset the password. |
+
+| `BUNNY_SYNC_STORAGE_PASSWORD` | The sync server's storage zone password | Storage → `playgrounder-sync` → API/HTTP: reset the password, then run `uv run pg sync-deploy` at once. Sync fails until the script has the new one. |
 
 After rotating, `uv run pg cdn-config` checks the API key.
 

@@ -40,7 +40,8 @@ class Site:
     """
 
     name: str
-    pull_zone_id: int
+    # None until the pull zone exists (RUNBOOK, "Setting the sync server up").
+    pull_zone_id: int | None
     cdn_hostname: str
     storage_zone: str
     # The environment variables that hold the storage zone's password and its S3 secret.
@@ -53,6 +54,8 @@ class Site:
     # The environment variable that lists, comma-separated, the only IP addresses the pull
     # zone serves. The repository is public, so the addresses stay out of it.
     allowed_ips: str | None = None
+    # The Edge Script that answers the pull zone's requests, instead of the storage zone.
+    script_id: int | None = None
 
     @property
     def hostnames(self) -> tuple[str, ...]:
@@ -82,6 +85,19 @@ STAGING = Site(
     allowed_ips="STAGING_ALLOWED_IPS",
 )
 SITES = (PRODUCTION, STAGING)
+# The sync server, which the site, staging and development all use (docs/sync-plan.md). Its
+# pull zone serves nothing from the storage zone: the script in web/sync/ keeps the encrypted
+# copies there.
+SYNC = Site(
+    name="sync",
+    pull_zone_id=None,
+    cdn_hostname="playgrounder-sync.b-cdn.net",
+    storage_zone="playgrounder-sync",
+    storage_password="BUNNY_SYNC_STORAGE_PASSWORD",
+    hostname="sync.leikkipuistokartta.fi",
+)
+# Every pull zone that `pg cdn-config` keeps.
+ZONES = (*SITES, SYNC)
 
 
 def add_site_option(parser: argparse.ArgumentParser, what: str) -> None:

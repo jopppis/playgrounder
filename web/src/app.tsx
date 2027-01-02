@@ -19,6 +19,7 @@ import { WidePanel } from './sidebar/panel';
 import { base, edits, filters, mapApp, master, placing, sidebarOpen, wide } from './state';
 import type { Settings } from './store/db';
 import { dropSettledEdits, loadLocal, storage } from './store/local';
+import { startSyncing } from './store/sync';
 
 // The app: the map, which fills the screen, and over it the search field and the panel. On a
 // wide screen the panel lies at the map's top left (src/sidebar/panel.tsx), and on a phone it
@@ -70,7 +71,9 @@ export function App() {
       .catch((error: unknown) => {
         console.error(error);
         setFailed(true);
-      });
+      })
+      // With or without the playgrounds.
+      .finally(startSyncing);
   }, []);
 
   // Edits the published playgrounds have caught up with go, once both have loaded.

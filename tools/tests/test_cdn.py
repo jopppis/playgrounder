@@ -1,3 +1,5 @@
+import dataclasses
+
 import pytest
 
 from pgtools import bunny, cdn
@@ -130,7 +132,7 @@ def test_staging_is_kept_out_of_search_engines_and_redirects_nothing():
 
 
 def test_sites_share_no_hostnames():
-    hosts = [host for site in bunny.SITES for host in (site.cdn_hostname, *site.hostnames)]
+    hosts = [host for site in bunny.ZONES for host in (site.cdn_hostname, *site.hostnames)]
     assert len(hosts) == len(set(hosts))
 
 
@@ -202,3 +204,84 @@ def test_shield_zone_fails_the_check_whether_or_not_the_zone_matches(monkeypatch
     monkeypatch.setattr(cdn, "shield_zone", lambda site: 7)
 
     assert cdn.configure(bunny.PRODUCTION, apply_changes=False) == 1
+
+
+def test_matching_sync_zone_needs_no_changes():
+    assert cdn.make_plan(matching_zone(bunny.SYNC), bunny.SYNC).empty()
+
+
+def test_sync_answers_are_never_cached_or_shared():
+    settings = cdn.settings(bunny.SYNC)
+
+    assert settings["CacheControlMaxAgeOverride"] == 0
+    for name in ("EnableRequestCoalescing", "EnableSmartCache", "EnableCacheSlice"):
+        assert settings[name] is False
+
+
+def test_sync_keeps_the_sites_privacy_settings_and_has_lower_limits():
+    site, sync = cdn.settings(bunny.PRODUCTION), cdn.settings(bunny.SYNC)
+
+    for name in ("RoutingFilters", "EnableGeoZoneUS", "LoggingIPAnonymizationEnabled"):
+        assert sync[name] == site[name]
+    for name in ("MonthlyBandwidthLimit", "RequestLimit", "BurstSize"):
+        assert sync[name] < site[name]
+
+
+def test_sync_only_blocks():
+    rules = {rule.description: rule.body(None) for rule in cdn.rules(bunny.SYNC)}
+    none = cdn.MATCH_NONE
+
+    assert {rule["ActionType"] for rule in rules.values()} == {cdn.BLOCK_REQUEST}
+    assert {name: rule["Triggers"] for name, rule in rules.items()} == {
+        "pg: block requests from outside Finland": [
+            {"Type": 4, "PatternMatches": ["FI"], "PatternMatchingType": none}
+        ],
+        "pg: block other addresses": [
+            {
+                "Type": 0,
+                "PatternMatches": ["*://sync.leikkipuistokartta.fi/v1/copy"],
+                "PatternMatchingType": none,
+            }
+        ],
+        "pg: block other methods": [
+            {
+                "Type": 9,
+                "PatternMatches": ["GET", "PUT", "DELETE", "OPTIONS"],
+                "PatternMatchingType": none,
+            }
+        ],
+        "pg: block requests without a token": [
+            {"Type": 9, "PatternMatches": ["OPTIONS"], "PatternMatchingType": none},
+            {
+                "Type": 1,
+                "PatternMatches": ["Bearer *"],
+                "PatternMatchingType": none,
+                "Parameter1": "Authorization",
+            },
+        ],
+    }
+
+
+def test_rule_with_two_triggers_needs_both():
+    rules = {rule.description: rule.body(None) for rule in cdn.rules(bunny.SYNC)}
+    token = rules.pop("pg: block requests without a token")
+
+    assert token["TriggerMatchingType"] == cdn.MATCH_ALL
+    assert {rule["TriggerMatchingType"] for rule in rules.values()} == {cdn.MATCH_ANY}
+
+
+def test_changed_header_name_updates_the_rule():
+    zone = matching_zone(bunny.SYNC)
+    zone["EdgeRules"][-1]["Triggers"][1]["Parameter1"] = "X-Other"
+
+    plan = cdn.make_plan(zone, bunny.SYNC)
+
+    assert [rule.description for rule, _ in plan.write] == ["pg: block requests without a token"]
+
+
+def test_zone_that_is_not_set_up_is_skipped(monkeypatch, capsys):
+    monkeypatch.setattr(bunny, "api", lambda *args: pytest.fail("called bunny.net"))
+    site = dataclasses.replace(bunny.SYNC, pull_zone_id=None)
+
+    assert cdn.configure(site, apply_changes=True) == 0
+    assert "not set up yet" in capsys.readouterr().out
