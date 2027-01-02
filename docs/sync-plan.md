@@ -88,7 +88,8 @@ Set by the owner on 2026-12-18:
 - "Stop syncing in this browser" forgets the code. The data stays in the browser, and the copy stays for the other browsers.
 - "Delete synced data" deletes the copy, then stops syncing in this browser. The other browsers find the copy gone at their next sync.
 - A 404 after a sync that worked means that the copy was deleted in another browser, or expired. The browser stops syncing and says so. Its data stays, and turning sync on again makes a new code.
-- Poista tiedot on Omat tiedot also stops syncing in that browser, or the next sync would bring everything back. Its dialog says so.
+- Poista tiedot on Omat tiedot also stops syncing in that browser, or the next sync would bring everything back. While sync is on, its dialog says so, and that the synced data stays on the server. A checkbox, "Delete the synced data too", deletes that as well. It starts unticked, because other browsers may still use the copy. Ticked, the copy goes first: if that fails, nothing is deleted and the dialog says why, as the browser would otherwise forget the code that deleting the copy needs.
+- Without the code, nobody can tell which copy is whose, so a copy whose code is lost can't be deleted on request. It goes once it expires.
 - `pg sync-prune`, run monthly by a workflow, deletes copies not written for 12 months.
 
 ### Edits get tombstones
@@ -185,7 +186,7 @@ Decided by the owner:
 
 - **Vitest, app:** the code's characters, the derived token and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The sync, in `web/sync/app.test.ts`, against the real script on a fake storage zone: 304, 404, 412, a newer version, a copy that doesn't decrypt, and an answer that isn't the script's, such as an HTML page. Edit tombstones in backups, including that 1.0's reader skips them.
 - **Vitest, script:** against a fake storage API: the token, the conditions, the size and count limits, CORS, and unknown paths and methods.
-- **Playwright:** a fake sync server with `page.route`, and two browser contexts. Turning sync on, joining by code with its preview, refusing a code with no copy, a change in one browser showing in the other once it is visible again, and deleting the synced data stopping the other.
+- **Playwright:** a fake sync server with `page.route`, and two browser contexts. Turning sync on, joining by code with its preview, refusing a code with no copy, a change in one browser showing in the other once it is visible again, deleting the synced data stopping the other, and Poista tiedot with its checkbox ticked, unticked, and ticked while the server can't be reached.
 - **pytest:** which copies `pg sync-prune` deletes, when the billing guard closes and opens pull zones, and the sync zones in `pg cdn-config`.
 
 ## Steps
@@ -251,12 +252,12 @@ Decided by the owner:
 9. **The UI on Omat tiedot.**
    - While off: what sync does and where the data goes, "Turn on sync" and "Join with a code".
    - While on: when it last synced, or why it couldn't. Adding a browser: the code, with "Copy code". "Stop syncing in this browser" and "Delete synced data".
-   - Joining by code, with its preview and dialog. Poista tiedot's dialog, the backup reminder (decision 8) and the install hint.
+   - Joining by code, with its preview and dialog. Poista tiedot's dialog with its checkbox, the backup reminder (decision 8) and the install hint.
    - Icons from `web/src/icons.ts`, and states that differ by shape or text, not by colour alone (AGENTS.md).
 
    Done when the Playwright cases pass and, on staging, two browsers on each kind of device sync both ways.
 
-10. **The privacy notice and the CSP.** The notice gets a section on sync, with where the copies are, what the server sees, how long the copies stay and the legal basis, and a new date. The CSP's `connect-src` in `tools/src/pgtools/cdn.py` names `https://sync.leikkipuistokartta.fi`, for both sites.
+10. **The privacy notice and the CSP.** The notice gets a section on sync, with where the copies are, what the server sees, how long the copies stay, how to delete one, that one whose code is lost can't be deleted on request but expires 12 months after its last write, the legal basis, and a new date. The CSP's `connect-src` in `tools/src/pgtools/cdn.py` names `https://sync.leikkipuistokartta.fi`, for both sites.
 
     Done when staging serves the new notice and CSP, and the browser's console reports nothing that the CSP refused.
 
