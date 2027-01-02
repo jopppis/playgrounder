@@ -8,7 +8,7 @@
 
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
-import { edits, visits } from '../state';
+import { hasData } from '../state';
 import { saveSetting } from '../store/local';
 
 /** Whether the user hid the hint at the top of the sidebar. The app loads it from the settings. */
@@ -46,12 +46,11 @@ export function InstallNote() {
 }
 
 function InstallText() {
-  const any = visits.value.size > 0 || edits.value.size > 0;
   return (
     <>
       <p>{t('installHint')}</p>
       <p>{t('installHow')}</p>
-      {any && <p>{t('installMove')}</p>}
+      {hasData.value && <p>{t('installMove')}</p>}
     </>
   );
 }
