@@ -1,6 +1,6 @@
 # Sync plan
 
-Status: proposed 2026-12-19. Step 1, the edit tombstones (step 3), the server's script (step 4) and the code, keys and copy (step 7) are done, and the billing guard (step 11) is installed but not yet tested on sync. Each step says when it's done, as in the 1.0 plan.
+Status: proposed 2026-12-19. Step 1, the edit tombstones (step 3), the server's script (step 4), the code, keys and copy (step 7) and the sync itself (step 8) are done, and the billing guard (step 11) is installed but not yet tested on sync. Each step says when it's done, as in the 1.0 plan.
 
 This plan adds sync between browsers: a person's visits, ratings, notes and edits stay the same in every browser they use. It builds option 2 of "Sync between browsers, if it comes" in [decisions.md](decisions.md). Once every step is done, this file is deleted, and decisions.md keeps what was decided.
 
@@ -60,16 +60,19 @@ Set by the owner on 2026-12-18:
 ### Merging
 
 - A sync reads the copy, merges it into the browser record by record, and writes the merged copy back if the browser has anything newer than the copy or missing from it. The read sends the last ETag, so it is usually a 304 with no body.
+- The browser remembers the last copy it matched: its ETag, its `exportedAt`, a hash of the browser's visits and edits then, and how many visits there were. When the hash has changed, the browser writes first, with the ETag in `If-Match`, and reads only if that gets a 412. So a change usually takes one request, which can still go out as the page closes.
+- What it writes comes from one database transaction, which also merges what was read and checks that sync is still on with the same code. Deleting this browser's data during a sync then neither brings the data back nor empties the copy.
+- Visits never go from the browser, as a removed one leaves a tombstone. If there are fewer than at the last sync, the browser reads the whole copy again before it may write.
 - The merge is the backup import's: for each playground the record with the newer `updatedAt` stays, and tombstones keep removed things removed. Only records that change are written, and the other tabs get them.
 - Edits that the published playgrounds have caught up with are dropped from an incoming copy, as an import drops them.
 - A copy from a newer app version, with a higher `version`, stops sync in this browser until the page is reloaded. The browser never writes such a copy back, so an older app can't drop fields it doesn't know. A copy that doesn't decrypt stops sync with an error, and is never overwritten.
-- An answer that isn't the script's, such as an edge rule's block, a 429 from the request limit or a zone stopped at its bandwidth limit, is a failed attempt, never a copy. Only a 200 with the copy's content type and format byte is read as one.
-- A 412 means another browser wrote meanwhile: read, merge and write again, up to three times.
-- One tab at a time syncs, under a Web Lock. The code, the last ETag and the time of the last sync are in a new setting, `sync`, which every tab sees.
+- An answer that isn't the script's, such as an edge rule's block, a 429 from the request limit or a zone stopped at its bandwidth limit, is a failed attempt, never a copy. Only a 200 with the copy's content type and format byte is read as one. Only a 404 with the script's own text, `No copy`, means that the copy is gone, and only an ETag that is the hash of the bytes sent means that a write worked.
+- A 412 means another browser wrote meanwhile: read, merge and write again, up to four rounds. After that, the next sync tries again.
+- One tab at a time syncs, under a Web Lock. The code, the last copy matched and the time of the last sync are in a new setting, `sync`, which every tab sees. It is `{ gone: true }` once the copy was found gone, so that the app can say so.
 
 ### When it syncs
 
-- After the app loads the browser's data, when the page becomes visible again, when the browser comes back online, 2 seconds after the last change, and at once when the page is hidden with a change still waiting.
+- After the app loads the browser's data and the playgrounds, when the page becomes visible again, when the browser comes back online, 2 seconds after the last change, and at once when the page is hidden with a change still waiting.
 - Not on a timer. A browser left open on another screen catches up when it is next looked at.
 - When the copy's `exportedAt` is more than 30 days old, the browser writes it again, so that a copy in use never expires.
 
@@ -180,7 +183,7 @@ Decided by the owner:
 
 ## Tests
 
-- **Vitest, app:** the code's characters, the derived token and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The merge against a fake server: 304, 404, 412, a newer version, a copy that doesn't decrypt, and an answer that isn't the script's, such as an HTML page. Edit tombstones in backups, including that 1.0's reader skips them.
+- **Vitest, app:** the code's characters, the derived token and the key, and the copy's bytes, against test vectors in `fixtures/sync.json`. The sync, in `web/sync/app.test.ts`, against the real script on a fake storage zone: 304, 404, 412, a newer version, a copy that doesn't decrypt, and an answer that isn't the script's, such as an HTML page. Edit tombstones in backups, including that 1.0's reader skips them.
 - **Vitest, script:** against a fake storage API: the token, the conditions, the size and count limits, CORS, and unknown paths and methods.
 - **Playwright:** a fake sync server with `page.route`, and two browser contexts. Turning sync on, joining by code with its preview, refusing a code with no copy, a change in one browser showing in the other once it is visible again, and deleting the synced data stopping the other.
 - **pytest:** which copies `pg sync-prune` deletes, when the billing guard closes and opens pull zones, and the sync zones in `pg cdn-config`.
@@ -241,7 +244,7 @@ Decided by the owner:
 
    Done when the test vectors pass. They were made with Python's `cryptography`, apart from the app's code.
 
-8. **The sync itself:** when it syncs, the merge, the conditions and retries, the lock, the 30-day rewrite, the `sync` setting, and a status for the UI to show.
+8. **The sync itself** (done 2027-01-02), in `web/src/store/sync.ts` and `sync-server.ts`: when it syncs, the merge, the conditions and retries, the lock, the 30-day rewrite, the `sync` setting, and a status for the UI to show.
 
    Done when the Vitest cases under "Tests" pass.
 

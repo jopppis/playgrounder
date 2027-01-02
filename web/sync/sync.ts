@@ -34,6 +34,11 @@ export const MAX_BYTES = 1024 * 1024;
  * whatever anyone sends.
  */
 export const MAX_PER_FOLDER = 200;
+/**
+ * The body of a 404 for a missing copy. The app stops syncing on it, and on no other 404
+ * (src/store/sync-server.ts), so it must not change.
+ */
+const NO_COPY = 'No copy';
 /** How long one call to storage may take. */
 const STORAGE_TIMEOUT_MS = 15_000;
 
@@ -104,7 +109,7 @@ function preflight(): Response {
 
 async function getCopy(request: Request, name: string, store: Store): Promise<Response> {
   const copy = await store.read(name);
-  if (!copy) throw new Refusal(404, 'No copy');
+  if (!copy) throw new Refusal(404, NO_COPY);
   const etag = await sha256(copy);
   const headers = { ETag: `"${etag}"` };
   if (readEtag(request.headers.get('If-None-Match')) === etag) {
@@ -145,7 +150,7 @@ async function putCopy(request: Request, name: string, store: Store): Promise<Re
 }
 
 async function deleteCopy(name: string, store: Store): Promise<Response> {
-  if (!(await store.remove(name))) throw new Refusal(404, 'No copy');
+  if (!(await store.remove(name))) throw new Refusal(404, NO_COPY);
   return new Response(null, { status: 204 });
 }
 

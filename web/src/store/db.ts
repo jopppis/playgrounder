@@ -20,6 +20,31 @@ import type { Visit } from './visits';
 
 export const DB_NAME = 'playgrounder';
 
+/** Sync between browsers, once the user has turned it on (src/store/sync.ts). */
+export interface SyncOn {
+  /** The sync code, as readCode in src/store/sync-code.ts gives it. */
+  code: string;
+  /** When this browser last had an answer from the server, as an ISO 8601 time in UTC. */
+  syncedAt?: string;
+  /** The copy this browser last read or wrote. Everything in it is in this browser too. */
+  copy?: KnownCopy;
+}
+
+export interface KnownCopy {
+  etag: string;
+  /** When a browser wrote it, as an ISO 8601 time in UTC. */
+  writtenAt: string;
+  /** The hash of this browser's visits and edits when they matched the copy. '' if they didn't. */
+  digest: string;
+  /** How many visits this browser had then, tombstones included. */
+  visits: number;
+}
+
+/** Sync stopped because the copy was gone: another browser deleted it, or it expired. */
+export interface SyncGone {
+  gone: true;
+}
+
 /** The settings store holds one record per key. */
 export interface Settings {
   base?: Base;
@@ -41,6 +66,8 @@ export interface Settings {
   backupReminderClosedAt?: string;
   /** Whether the user left the panel or the sheet open. False once closed: it then starts closed. */
   sidebarOpen?: boolean;
+  /** Left out while sync is off. */
+  sync?: SyncOn | SyncGone;
   /** The map app the user chose. Another device may not list it. */
   mapApp?: MapApp;
 }

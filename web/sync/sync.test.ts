@@ -100,7 +100,10 @@ describe('GET', () => {
   it('answers 404 without a copy, and never gives another token’s', async () => {
     files.set(FILE, bytes('copy'));
     const other = { Authorization: `Bearer ${'B'.repeat(43)}` };
-    expect((await send('GET', other)).status).toBe(404);
+    const response = await send('GET', other);
+    expect(response.status).toBe(404);
+    // The app stops syncing on these words.
+    expect(await response.text()).toBe('No copy');
   });
 });
 

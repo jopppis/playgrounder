@@ -6,6 +6,7 @@ import type { View } from './hash';
 import type { Base } from './map/style';
 import { baseFilters, type Filters, filterPlaygrounds } from './sidebar/filters';
 import type { LonLat } from './sidebar/geo';
+import type { SyncGone, SyncOn } from './store/db';
 import { applyEdits, type Edit } from './store/edits';
 import { isVisited, type Visit } from './store/visits';
 
@@ -49,6 +50,12 @@ export const visits = signal<ReadonlyMap<number, Visit>>(new Map());
 export const hasData = computed(
   () => visits.value.size > 0 || [...edits.value.values()].some((edit) => !edit.deleted),
 );
+
+/**
+ * Sync between browsers, as saved: on, stopped because the copy was gone, or undefined while
+ * off. src/store/local.ts fills it.
+ */
+export const sync = signal<SyncOn | SyncGone | undefined>(undefined);
 
 /** When the user last exported a backup, or undefined before the first one. */
 export const lastBackupAt = signal<string | undefined>(undefined);
