@@ -1,6 +1,6 @@
 # Sync plan
 
-Status: proposed 2026-12-19. Only the billing guard (step 11) is written. Each step says when it's done, as in the 1.0 plan.
+Status: proposed 2026-12-19. Step 1 and the edit tombstones (step 3) are done, and the billing guard (step 11) is installed but not yet tested on sync. Each step says when it's done, as in the 1.0 plan.
 
 This plan adds sync between browsers: a person's visits, ratings, notes and edits stay the same in every browser they use. It builds option 2 of "Sync between browsers, if it comes" in [decisions.md](decisions.md). Once every step is done, this file is deleted, and decisions.md keeps what was decided.
 
@@ -90,10 +90,10 @@ Set by the owner on 2026-12-18:
 
 ### Edits get tombstones
 
-- Discarding an edit deletes it today, so a sync would bring it back from another browser. It leaves a tombstone instead, in the `edits` store and in backups: `{ playgroundId, op: 'update', baseRev, patch: {}, updatedAt, deleted: true }`, with the published playground's rev as `baseRev`, or 0 for an added one.
+- Discarding an edit used to delete it, so a sync would have brought it back from another browser. It now leaves a tombstone, in the `edits` store and in backups: `{ playgroundId, op: 'update', baseRev, patch: {}, updatedAt, deleted: true }`, with the published playground's rev as `baseRev`, or 0 for an added one.
 - 1.0 reads that as an update that changes nothing, and skips it, so backups stay at `version` 1.
 - A tombstone stays for good, as a visit's does. Edits that the published playgrounds have caught up with are still deleted: every browser settles them the same way.
-- Whatever reads the edits skips tombstones: the map, the list of changes, the changes file, the backup reminder's count and the import summary.
+- Whatever reads the edits skips tombstones: the map, the list of changes, the changes file and the backup reminder's count. The import summary counts one only when it discards an edit this browser has.
 
 ### Where it runs, and what the server sees
 
@@ -205,7 +205,7 @@ Decided by the owner:
 
 ### Phase 1: Data
 
-3. **Edit tombstones,** as "Edits get tombstones" describes.
+3. **Edit tombstones** (done 2027-01-02, pull request #167), as "Edits get tombstones" describes.
 
    Done when discarding an edit leaves a tombstone, a backup carries it, an import applies it, nothing in the UI shows it, and a test reads it with 1.0's reader.
 
