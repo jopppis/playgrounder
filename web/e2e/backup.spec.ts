@@ -6,6 +6,7 @@ import {
   markVisited,
   openPage,
   sidebar,
+  storedEdit,
   storedSetting,
   storedVisit,
   test,
@@ -89,6 +90,52 @@ test('a backup brings visits and ratings back, and deleting the data removes the
   await expect(sidebar(page).getByText('0 / 2')).toBeVisible();
   await openPage(page, 'Omat tiedot');
   await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeHidden();
+});
+
+test('a discarded change is no data to back up, and a backup imported after it counts as one', async ({
+  page,
+}) => {
+  await page.goto('/#p=1');
+  const panel = details(page);
+  await panel.getByText('Kaikki tiedot').click();
+  await panel.getByRole('checkbox', { name: 'Muokkaustila' }).check();
+  await panel.getByRole('button', { name: 'Muokkaa tietoja' }).click();
+  await panel.getByLabel('Nimi').fill('Testipuisto');
+  await panel.getByRole('button', { name: 'Tallenna' }).click();
+  await panel.getByRole('button', { name: 'Hylkää muutokset' }).click();
+  await page
+    .getByRole('dialog', { name: 'Hylätäänkö muutokset?' })
+    .getByRole('button', { name: 'Hylkää' })
+    .click();
+  await expect.poll(() => storedEdit(page, 1)).toMatchObject({ deleted: true });
+  await panel.getByRole('button', { name: 'Sulje' }).click();
+
+  const myData = await openPage(page, 'Omat tiedot');
+  // The tombstone can still be deleted.
+  await expect(myData.getByRole('button', { name: 'Poista tiedot' })).toBeVisible();
+  await expect(myData.getByText('Et ole vielä tehnyt varmuuskopiota.')).toBeHidden();
+  await expect(myData.getByRole('button', { name: 'Vie varmuuskopio' })).toBeHidden();
+
+  const at = new Date().toISOString();
+  const backup = {
+    format: 'playgrounder-backup',
+    version: 1,
+    exportedAt: at,
+    visits: [{ playgroundId: 3, dates: [today()], updatedAt: at }],
+    edits: [],
+  };
+  await myData.locator('input[type=file]').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await page
+    .getByRole('dialog', { name: 'Tuodaanko varmuuskopio?' })
+    .getByRole('button', { name: 'Tuo', exact: true })
+    .click();
+  await expect(myData.getByText('Varmuuskopio tuotiin.')).toBeVisible();
+  await expect(myData.getByText('Viimeisin varmuuskopio tehtiin tänään.')).toBeVisible();
+  await expect.poll(() => storedSetting(page, 'lastBackupAt')).toBe(at);
 });
 
 test('a due backup shows a reminder until closed, and a badge on Omat tiedot', async ({ page }) => {

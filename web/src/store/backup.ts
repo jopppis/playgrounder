@@ -6,6 +6,7 @@ import type { Point } from '../data';
 import {
   cleanName,
   type Edit,
+  editTombstone,
   FIRST_ADDED_ID,
   type Op,
   type Patch,
@@ -47,7 +48,7 @@ export interface Imported {
   edits: Edit[];
 }
 
-/** The backup of these visits, tombstones included, and edits, sorted by playground. */
+/** The backup of these visits and edits, tombstones included, sorted by playground. */
 export function makeBackup(
   visits: Iterable<Visit>,
   edits: Iterable<Edit>,
@@ -139,11 +140,12 @@ function readVisit(value: unknown): Visit {
 /** An edit, or undefined for an update that changes nothing this version knows of. */
 function readEdit(value: unknown): Edit | undefined {
   check(typeof value === 'object' && value !== null);
-  const { playgroundId, op, baseRev, patch, updatedAt } = value as Record<string, unknown>;
+  const { playgroundId, op, baseRev, patch, updatedAt, deleted } = value as Record<string, unknown>;
   check(Number.isSafeInteger(playgroundId) && Number(playgroundId) > 0);
   check(op === 'add' || op === 'update' || op === 'delete');
   check(Number.isSafeInteger(baseRev) && Number(baseRev) >= 0);
   const id = playgroundId as number;
+  if (deleted === true) return editTombstone(id, baseRev as number, time(updatedAt));
   const edit = {
     playgroundId: id,
     op: op as Op,
@@ -238,7 +240,10 @@ export interface ImportSummary {
   kept: number;
   /** Visits in the backup that this browser removed later, so they don't come back. */
   stayRemoved: number;
-  /** Edits to playgrounds that are new to this browser or newer than its own. */
+  /**
+   * Edits to playgrounds that are new to this browser or newer than its own, and this browser's
+   * edits that the backup discards.
+   */
   edits: number;
 }
 
@@ -250,6 +255,7 @@ export function summarizeImport(
   const summary = { added: 0, updated: 0, removed: 0, kept: 0, stayRemoved: 0, edits: 0 };
   for (const edit of incoming.edits) {
     const own = currentEdits.get(edit.playgroundId);
+    if (edit.deleted && (own === undefined || own.deleted)) continue;
     if (own === undefined || edit.updatedAt > own.updatedAt) summary.edits += 1;
   }
   for (const visit of incoming.visits) {
@@ -267,7 +273,8 @@ export function summarizeImport(
 
 /**
  * How many visits and edits changed since the last backup, and whether to remind the user to
- * make one. Before the first backup, a removed visit isn't counted: there's nothing to lose.
+ * make one. Before the first backup, a removed visit isn't counted: there's nothing to lose. A
+ * discarded edit never is.
  */
 export function backupState(
   visits: Iterable<Visit>,
@@ -277,7 +284,7 @@ export function backupState(
 ): { unsaved: number; due: boolean } {
   let unsaved = 0;
   let oldest: string | undefined;
-  for (const record of [...visits, ...edits]) {
+  for (const record of [...visits, ...[...edits].filter((edit) => !edit.deleted)]) {
     const removed = 'deleted' in record && record.deleted;
     if (lastBackupAt === undefined ? removed : record.updatedAt <= lastBackupAt) continue;
     unsaved += 1;

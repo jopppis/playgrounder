@@ -3,7 +3,7 @@ import { forceCloseDatabase, IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Playground } from '../data';
 import { openDatabase } from './db';
-import { type Edit, FIRST_ADDED_ID, fieldsOf } from './edits';
+import { type Edit, editTombstone, FIRST_ADDED_ID, fieldsOf } from './edits';
 import { tombstone, type Visit } from './visits';
 
 // Each test runs like a fresh page: its own database, module state and channels to other tabs.
@@ -423,8 +423,47 @@ describe('edits', () => {
     await local.changePlayground(1, { ...fieldsOf(one), name: 'Uusi' });
     await local.changePlayground(1, fieldsOf(one));
 
+    const discarded = { op: 'update', baseRev: 2, patch: {}, deleted: true };
+    expect(state.edits.value.get(1)).toMatchObject(discarded);
+    expect(await storedEdit(1)).toMatchObject(discarded);
+    expect(state.playgroundsById.value.get(1)).toEqual(one);
+  });
+
+  it('leaves no tombstone for a playground without an edit', async () => {
+    await local.loadLocal();
+    await local.changePlayground(1, fieldsOf(one));
+    await local.discardEdits([1]);
+
     expect(state.edits.value.size).toBe(0);
     expect(await storedEdit(1)).toBeUndefined();
+  });
+
+  it('keeps an edit discarded when an older backup has it', async () => {
+    await local.loadLocal();
+    await local.changePlayground(1, { ...fieldsOf(one), name: 'Uusi' });
+    const older = state.edits.value.get(1) as Edit;
+    await local.discardEdits([1]);
+
+    await local.importBackup({ visits: [], edits: [older] });
+
+    expect(await storedEdit(1)).toMatchObject({ deleted: true });
+    expect(state.playgroundsById.value.get(1)?.properties.name).toBe('Puisto 1');
+  });
+
+  it('discards an edit when a backup has its tombstone', async () => {
+    await local.loadLocal();
+    await local.changePlayground(1, { ...fieldsOf(one), name: 'Uusi' });
+    const removed = editTombstone(1, 2, '2100-01-01T00:00:00.000Z');
+
+    await local.importBackup({ visits: [], edits: [removed] });
+
+    expect(await storedEdit(1)).toEqual(removed);
+    expect(state.playgroundsById.value.get(1)?.properties.name).toBe('Puisto 1');
+    // A later change here still replaces it, though its time is ahead of this clock.
+    await local.changePlayground(1, { ...fieldsOf(one), name: 'Uudempi' });
+    expect(state.playgroundsById.value.get(1)?.properties.name).toBe('Uudempi');
+    await local.discardEdits([1]);
+    expect(state.playgroundsById.value.get(1)?.properties.name).toBe('Puisto 1');
   });
 
   it('adds a playground, and deleting it discards it', async () => {
@@ -440,7 +479,10 @@ describe('edits', () => {
 
     await local.deletePlayground(id);
     expect(state.playgroundsById.value.has(id)).toBe(false);
-    expect(await storedEdit(id)).toBeUndefined();
+    expect(await storedEdit(id)).toMatchObject({ op: 'update', baseRev: 0, deleted: true });
+    // The published playgrounds never have it, and the tombstone stays.
+    await local.dropSettledEdits();
+    expect(await storedEdit(id)).toMatchObject({ deleted: true });
   });
 
   it('deletes a published playground with a delete edit', async () => {

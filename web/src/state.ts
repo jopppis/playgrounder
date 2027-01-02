@@ -23,7 +23,10 @@ export const masterById = computed(
   () => new Map<number, Playground>(master.value?.features.map((p) => [p.id, p])),
 );
 
-/** The user's edits to the playgrounds, by playground id. src/store/local.ts fills it. */
+/**
+ * The user's edits to the playgrounds by playground id, tombstones included. src/store/local.ts
+ * fills it.
+ */
 export const edits = signal<ReadonlyMap<number, Edit>>(new Map());
 
 /** The playgrounds as this browser shows them: the published file with the user's edits. */
@@ -38,6 +41,14 @@ export const playgroundsById = computed(
 
 /** The user's visits by playground id, tombstones included. src/store/local.ts fills it. */
 export const visits = signal<ReadonlyMap<number, Visit>>(new Map());
+
+/**
+ * Whether this browser holds anything for a backup to save. The tombstones of discarded edits
+ * alone don't count.
+ */
+export const hasData = computed(
+  () => visits.value.size > 0 || [...edits.value.values()].some((edit) => !edit.deleted),
+);
 
 /** When the user last exported a backup, or undefined before the first one. */
 export const lastBackupAt = signal<string | undefined>(undefined);

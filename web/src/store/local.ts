@@ -11,6 +11,7 @@ import {
   addEdit,
   deleteEdit,
   type Edit,
+  editTombstone,
   type Fields,
   isSettled,
   newPlaygroundId,
@@ -42,7 +43,9 @@ const clearChannel =
   typeof BroadcastChannel === 'function' ? new BroadcastChannel('playgrounder-cleared') : undefined;
 clearChannel?.addEventListener('message', forgetAll);
 
-/** A playground's edit, or none when it was discarded. */
+/**
+ * A playground's edit, or none when the edit is deleted without a tombstone, as a settled one is.
+ */
 interface EditChange {
   playgroundId: number;
   edit?: Edit;
@@ -179,14 +182,14 @@ export async function importBackup(incoming: {
 
 /**
  * Changes a playground's name, supervised state or place. A published playground gets an edit
- * with the fields that differ from it, or none when nothing does. An added one gets a new add.
+ * with the fields that differ from it. When nothing does, the edit it had is discarded. An
+ * added one gets a new add.
  */
 export function changePlayground(playgroundId: number, wanted: Fields): Promise<void> {
   const published = masterById.peek().get(playgroundId);
-  const edit = published
-    ? updateEdit(published, wanted, now())
-    : addEdit(playgroundId, wanted, now());
-  return writeEdits([{ playgroundId, edit }]);
+  const at = editTime(playgroundId);
+  const edit = published ? updateEdit(published, wanted, at) : addEdit(playgroundId, wanted, at);
+  return edit ? writeEdits([{ playgroundId, edit }]) : discardEdits([playgroundId]);
 }
 
 /** Adds a playground and returns its id. */
@@ -196,28 +199,42 @@ export function addPlayground(wanted: Fields): number {
   return id;
 }
 
-/** Deletes a published playground, which leaves a delete edit, or an added one, which goes. */
+/** Deletes a published playground, which leaves a delete edit, or discards an added one. */
 export function deletePlayground(playgroundId: number): Promise<void> {
   const published = masterById.peek().get(playgroundId);
-  return writeEdits([{ playgroundId, edit: published && deleteEdit(published, now()) }]);
+  if (!published) return discardEdits([playgroundId]);
+  return writeEdits([{ playgroundId, edit: deleteEdit(published, editTime(playgroundId)) }]);
 }
 
-/** Discards the edits of these playgrounds, which then show as published. */
-export function discardEdits(playgroundIds: readonly number[]): Promise<void> {
-  return writeEdits(playgroundIds.map((playgroundId) => ({ playgroundId })));
+/**
+ * Discards the edits of these playgrounds, which then show as published. Each leaves a
+ * tombstone. A playground without an edit gets none.
+ */
+export async function discardEdits(playgroundIds: readonly number[]): Promise<void> {
+  const published = masterById.peek();
+  const changes: EditChange[] = [];
+  for (const playgroundId of playgroundIds) {
+    const own = edits.peek().get(playgroundId);
+    if (!own || own.deleted) continue;
+    const baseRev = published.get(playgroundId)?.properties.rev ?? own.baseRev;
+    const edit = editTombstone(playgroundId, baseRev, editTime(playgroundId));
+    changes.push({ playgroundId, edit });
+  }
+  if (changes.length > 0) await writeEdits(changes);
 }
 
 /**
  * Deletes the edits the published playgrounds have caught up with (isSettled in
- * src/store/edits.ts). Does nothing until they have loaded.
+ * src/store/edits.ts). They leave no tombstones, because every browser settles them the same
+ * way. Does nothing until the playgrounds have loaded.
  */
 export function dropSettledEdits(): Promise<void> | undefined {
   if (!master.peek()) return undefined;
   const published = masterById.peek();
   const settled = [...edits.peek().values()]
     .filter((edit) => isSettled(edit, published.get(edit.playgroundId)))
-    .map((edit) => edit.playgroundId);
-  return settled.length > 0 ? discardEdits(settled) : undefined;
+    .map(({ playgroundId }) => ({ playgroundId }));
+  return settled.length > 0 ? writeEdits(settled) : undefined;
 }
 
 /**
@@ -402,6 +419,16 @@ async function persist(): Promise<void> {
   } catch (error) {
     console.error(error);
   }
+}
+
+/**
+ * The time for a change to a playground's edit: now, or just after the edit it replaces, when
+ * that came from a device whose clock runs ahead. The change would otherwise lose to it.
+ */
+function editTime(playgroundId: number): string {
+  const own = edits.peek().get(playgroundId);
+  const after = own ? Date.parse(own.updatedAt) + 1 : 0;
+  return new Date(Math.max(Date.now(), after)).toISOString();
 }
 
 function now(): string {
