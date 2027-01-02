@@ -165,7 +165,7 @@ Decided by the owner:
 2. **No link or QR code to add a browser** (2026-12-20). A browser joins with the code, pasted or typed, as "Adding a browser" describes. "Not chosen" says why.
 3. **The guard runs on the owner's own server** (2026-12-21), as a standalone script under systemd, apart from `pg` and GitHub. Besides the script's costs it watches the whole bill, and over $1.50 it closes the whole CDN. No GitHub workflow for now.
 4. **A server part** (2027-01-01). The script is the first code of the app that runs on a server. AGENTS.md's "No backend" becomes "No backend, except an Edge Script that stores encrypted sync copies".
-5. **Bunny setup** (2027-01-01). The API key got 403 on Edge Scripting and DNS on 2026-12-18. A new key adds Edge Scripting to its scope, which `pg sync-deploy` needs, as a key's scope can't be changed. The owner creates the storage zone, the script, the pull zone and the DNS record once in the dashboard, following RUNBOOK steps, as the key can't create pull zones. The guard has a key of its own, with only Billing.Read and PullZone.Update.
+5. **Bunny setup** (2027-01-01). The API key got 403 on Edge Scripting and DNS on 2026-12-18. A new key adds Edge Scripting to its scope, which `pg sync-deploy` needs, as a key's scope can't be changed. CI gets a key of its own that can only change this script. The owner creates the storage zone, the script, the pull zone and the DNS record once in the dashboard, following RUNBOOK steps, as the key can't create pull zones. The guard has a key of its own, with only Billing.Read and PullZone.Update.
 6. **The guard's limit for the script** (2027-01-01). $0.50 a month, the guard's default. Normal use costs the $0.22 minimum.
 7. **Expiry** (2027-01-01). 12 months without a write. A copy in use is rewritten at least every 30 days.
 8. **The backup reminder** (2027-01-01). Hidden while sync is on and its last attempt worked, since the data is then in the copy and the other browsers.
@@ -201,11 +201,13 @@ Decided by the owner:
    - the storage zone `playgrounder-sync`, in Stockholm, Standard tier, with no replication;
    - the standalone script `playgrounder-sync`, with a pull zone of its own;
    - the DNS record for `sync.leikkipuistokartta.fi`;
-   - the API key's scope (decision 5).
+   - the API keys' scopes (decision 5).
 
-   The IDs go in `tools/src/pgtools/bunny.py`. The storage password goes in `.env` and in the production environment's secrets, beside the workflows that use it.
+   RUNBOOK, "Setting the sync server up", has the steps.
 
-   Done when the script answers at `https://sync.leikkipuistokartta.fi`.
+   The IDs go in `tools/src/pgtools/bunny.py`. The storage password goes in `.env` as `BUNNY_SYNC_STORAGE_PASSWORD`, and in the production environment's secrets, for the workflow that deploys the script.
+
+   Done when `uv run pg sync-deploy --dry-run` finds the script, and `uv run pg cdn-config` shows what it would change on its pull zone. The hostname answers once step 5 adds it.
 
 ### Phase 1: Data
 
@@ -219,7 +221,7 @@ Decided by the owner:
 
    Done when its tests pass in `npm run verify`.
 
-5. **Deploying and configuring it.**
+5. **Deploying and configuring it** (written 2027-01-02, not yet run on Bunny, which needs step 2).
    - `pg sync-deploy` uploads `web/sync/sync.ts`, sets the secret `STORAGE_PASSWORD` and the variable `STORAGE_URL` (`https://se.storage.bunnycdn.com/playgrounder-sync`), and publishes. Bunny's docs show TypeScript scripts: check that one uploaded through the API runs as it is. If not, strip its types at deploy.
    - `pg cdn-config` also manages the sync pull zone: its settings (European edges only, logs without the IP address's last part, the monthly bandwidth limit, the per-IP request limit, no caching, and the hostname with its certificate and HTTPS), and its edge rules, with the zone's own values in `settings()`, as staging's lower bandwidth limit is. The site's limits are there already (pull request #159).
    - A CI job deploys the script when `web/sync/` changes on `main`.
@@ -231,7 +233,8 @@ Decided by the owner:
    - How fast the monthly bandwidth limit stops a zone, and how far past it traffic gets. Staging's zone gets a limit just above its use that month, is downloaded from as fast as possible until it stops, and gets its 10 GB back.
    - Whether the monthly bandwidth limit also stops the script. A pull zone made for the test, in front of the same script, or of a throwaway one if a script can't have two, gets a limit of 1 GB. Download a 1 MiB copy through it until it stops, check that the script's request count stops too, then delete what the test made, so that the real zone's limit isn't used up.
    - Whether requests that edge rules block, such as the guard's and those from outside Finland, stay away from the script and out of its request count.
-   - Whether an edge rule can match a missing `Authorization` header. If not, the script refuses such a request first.
+   - Whether an edge rule can match a missing `Authorization` header, as `pg: block requests without a token` tries to. If not, the script refuses such a request first.
+   - Whether the storage API still refuses some requests with 401 although the password is right, as it did on 2026-12-08 (`bunny.py`). The script doesn't try again, so the app would see a failed sync. If it does, the script tries again too.
    - Whether a body over 1 MiB is refused before it is read, and whether response headers count as bandwidth.
    - How soon the billing API's `MonthlyChargesScripting` and `ThisMonthCharges` follow requests.
    - Whether every pull zone in front of the script has the script's ID in `EdgeScriptId`, which is how the billing guard finds it. That includes the one Bunny makes by itself for the script's `bunny.run` address.

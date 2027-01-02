@@ -23,6 +23,7 @@ from pgtools import (
     osm,
     release,
     reviews,
+    sync_deploy,
     validate,
 )
 
@@ -45,6 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     municipalities.register(subparsers)
     dump.register(subparsers)
     cdn.register(subparsers)
+    sync_deploy.register(subparsers)
     release.register(subparsers)
     return parser
 

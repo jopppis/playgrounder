@@ -27,6 +27,7 @@ jobs:
       # changes nothing in web/, so that the about page shows the release.
       web: ${{ steps.filter.outputs.web == 'true' || steps.unreleased.outputs.changes == 'true' }}
       tools: ${{ steps.filter.outputs.tools }}
+      sync: ${{ steps.filter.outputs.sync }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -40,6 +41,8 @@ jobs:
               - 'fixtures/**'
               - '.github/workflows/ci.yml'
               - '.github/workflows/deploy-app.yml'
+            sync:
+              - 'web/sync/sync.ts'
             tools:
               - 'tools/**'
               - 'data/**'
@@ -114,6 +117,16 @@ jobs:
     with:
       version: ${{ needs.release.outputs.version }}
     # Without it, the called job gets no secrets, not even those of its own environment.
+    secrets: inherit
+    permissions:
+      contents: read
+
+  # Puts the sync server's script live once the web checks, which test it, pass on a push to
+  # main that changes it.
+  deploy-sync:
+    needs: [changes, web]
+    if: ${{ github.event_name == 'push' && needs.changes.outputs.sync == 'true' }}
+    uses: ./.github/workflows/deploy-sync.yml
     secrets: inherit
     permissions:
       contents: read

@@ -1,12 +1,13 @@
 """`pg cdn-config`: keep the pull zones' hostnames, settings and edge rules as written here.
 
-It goes through the sites in `bunny.SITES`, production first. Without `--apply` it only
-prints what differs. Each hostname of a site is added with a free certificate and HTTPS
-forced. A hostname of another site is removed, so that it can move. Other hostnames are
-left alone and listed. Edge rules whose description starts with `pg: ` belong to this
-command: it rewrites them to match and deletes the ones no longer listed. Other edge rules
-are left alone and listed. A site with `allowed_ips` (staging) blocks every other IP address,
-and the command stops if that environment variable is not set.
+It goes through the sites in `bunny.ZONES`, production first and the sync server last. Without
+`--apply` it only prints what differs. Each hostname of a site is added with a free
+certificate and HTTPS forced. A hostname of another site is removed, so that it can move.
+Other hostnames are left alone and listed. Edge rules whose description starts with `pg: `
+belong to this command: it rewrites them to match and deletes the ones no longer listed. Other
+edge rules are left alone and listed. A site with `allowed_ips` (staging) blocks every other IP
+address, and the command stops if that environment variable is not set. The sync server has
+settings and rules of its own, and is skipped until `bunny.SYNC` has its pull zone's ID.
 
 A pull zone with a Bunny Shield zone is reported, and the command exits with 1: Shield
 bills requests with no cap, and the API can't remove it.
@@ -99,10 +100,31 @@ SETTINGS: dict[str, Any] = {
 }
 
 
+# What the sync server's pull zone has instead. Every copy has the same address, and only the
+# Authorization header tells them apart, so nothing may be cached, or shared between requests.
+SYNC_SETTINGS: dict[str, Any] = {
+    "CacheControlMaxAgeOverride": 0,
+    "EnableSmartCache": False,
+    "PermaCacheStorageZoneId": 0,
+    # Would give requests made at the same time one answer from the script.
+    "EnableRequestCoalescing": False,
+    # Would ask the script for parts of a copy.
+    "EnableCacheSlice": False,
+    # Another stop on the way to the script, which may be outside the country.
+    "EnableOriginShield": False,
+    # A copy is at most 1 MiB, and a sync is one to three requests.
+    "MonthlyBandwidthLimit": 10_000_000_000,
+    "RequestLimit": 5,
+    "BurstSize": 10,
+}
+
+
 def settings(site: bunny.Site) -> dict[str, Any]:
     """The site's pull zone settings."""
     if site.name == bunny.PRODUCTION.name:
         return SETTINGS
+    if site.name == bunny.SYNC.name:
+        return {**SETTINGS, **SYNC_SETTINGS}
     # Staging used 0.5 GB in December 2026: it serves only the addresses in STAGING_ALLOWED_IPS.
     # The 403s it answers everyone else count toward its cap too, so a lower one bounds that.
     return {**SETTINGS, "MonthlyBandwidthLimit": 10_000_000_000}
@@ -114,15 +136,44 @@ OVERRIDE_CACHE_TIME = 3
 BLOCK_REQUEST = 4
 SET_RESPONSE_HEADER = 5
 URL_TRIGGER = 0
+REQUEST_HEADER_TRIGGER = 1
+COUNTRY_TRIGGER = 4
 REMOTE_IP_TRIGGER = 5
+METHOD_TRIGGER = 9
 MATCH_ANY = 0
+MATCH_ALL = 1
 MATCH_NONE = 2
 
 PREFIX = "pg: "
 
 
 @dataclass(frozen=True)
+class Trigger:
+    type: int
+    patterns: tuple[str, ...]
+    match_none: bool = False
+    # The header's name, for REQUEST_HEADER_TRIGGER.
+    parameter: str = ""
+
+    def key(self) -> tuple:
+        matching = MATCH_NONE if self.match_none else MATCH_ANY
+        return (self.type, self.patterns, matching, self.parameter)
+
+    def body(self) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "Type": self.type,
+            "PatternMatches": list(self.patterns),
+            "PatternMatchingType": MATCH_NONE if self.match_none else MATCH_ANY,
+        }
+        if self.parameter:
+            body["Parameter1"] = self.parameter
+        return body
+
+
+@dataclass(frozen=True)
 class Rule:
+    """An edge rule. It acts when its trigger matches, and the one in `also` too, if any."""
+
     description: str
     action: int
     param1: str
@@ -130,24 +181,26 @@ class Rule:
     patterns: tuple[str, ...] = ("*",)
     match_none: bool = False
     trigger: int = URL_TRIGGER
+    also: Trigger | None = None
+
+    def triggers(self) -> tuple[Trigger, ...]:
+        first = Trigger(self.trigger, self.patterns, self.match_none)
+        return (first, self.also) if self.also else (first,)
+
+    def matching(self) -> int:
+        return MATCH_ALL if self.also else MATCH_ANY
 
     def key(self) -> tuple:
-        trigger = (self.trigger, self.patterns, MATCH_NONE if self.match_none else MATCH_ANY)
-        return (self.action, self.param1, self.param2, (trigger,), MATCH_ANY, True)
+        triggers = tuple(trigger.key() for trigger in self.triggers())
+        return (self.action, self.param1, self.param2, triggers, self.matching(), True)
 
     def body(self, guid: str | None) -> dict[str, Any]:
         rule: dict[str, Any] = {
             "ActionType": self.action,
             "ActionParameter1": self.param1,
             "ActionParameter2": self.param2,
-            "Triggers": [
-                {
-                    "Type": self.trigger,
-                    "PatternMatches": list(self.patterns),
-                    "PatternMatchingType": MATCH_NONE if self.match_none else MATCH_ANY,
-                }
-            ],
-            "TriggerMatchingType": MATCH_ANY,
+            "Triggers": [trigger.body() for trigger in self.triggers()],
+            "TriggerMatchingType": self.matching(),
             "Description": self.description,
             "Enabled": True,
         }
@@ -156,8 +209,44 @@ class Rule:
         return rule
 
 
+def sync_rules(site: bunny.Site) -> tuple[Rule, ...]:
+    """The sync server's edge rules. What they block never reaches the script, which costs money.
+
+    The script sets its own headers, so the site's rules for those aren't needed.
+    """
+
+    def block(what: str, trigger: int, *allowed: str, also: Trigger | None = None) -> Rule:
+        return Rule(
+            f"{PREFIX}block {what}",
+            BLOCK_REQUEST,
+            "",
+            patterns=allowed,
+            match_none=True,
+            trigger=trigger,
+            also=also,
+        )
+
+    return (
+        block("requests from outside Finland", COUNTRY_TRIGGER, "FI"),
+        # With the hostname, so that the pull zone's b-cdn.net address is blocked too.
+        block("other addresses", URL_TRIGGER, f"*://{site.hostname}/v1/copy"),
+        block("other methods", METHOD_TRIGGER, "GET", "PUT", "DELETE", "OPTIONS"),
+        # A browser's CORS preflight, which is an OPTIONS request, has no Authorization header.
+        block(
+            "requests without a token",
+            METHOD_TRIGGER,
+            "OPTIONS",
+            also=Trigger(
+                REQUEST_HEADER_TRIGGER, ("Bearer *",), match_none=True, parameter="Authorization"
+            ),
+        ),
+    )
+
+
 def rules(site: bunny.Site) -> tuple[Rule, ...]:
     """The site's edge rules."""
+    if site.name == bunny.SYNC.name:
+        return sync_rules(site)
     own: list[Rule] = []
     if site.allowed_ips:
         ips = tuple(ip.strip() for ip in bunny.secret(site.allowed_ips).split(",") if ip.strip())
@@ -220,7 +309,12 @@ def rules(site: bunny.Site) -> tuple[Rule, ...]:
 
 def current_key(rule: dict[str, Any]) -> tuple:
     triggers = tuple(
-        (t["Type"], tuple(t.get("PatternMatches") or ()), t.get("PatternMatchingType"))
+        (
+            t["Type"],
+            tuple(t.get("PatternMatches") or ()),
+            t.get("PatternMatchingType"),
+            t.get("Parameter1") or "",
+        )
         for t in rule.get("Triggers") or ()
     )
     return (
@@ -269,7 +363,7 @@ class Plan:
 def make_plan(zone: dict[str, Any], site: bunny.Site) -> Plan:
     plan = Plan()
     have = {h["Value"]: h for h in zone.get("Hostnames") or () if not h.get("IsSystemHostname")}
-    others = [other for other in bunny.SITES if other.name != site.name]
+    others = [other for other in bunny.ZONES if other.name != site.name]
     elsewhere = {host for other in others for host in other.hostnames}
     for host in site.hostnames:
         current = have.get(host) or {}
@@ -320,7 +414,7 @@ def show(plan: Plan) -> None:
     for host in plan.force_ssl:
         print(f"force HTTPS: {host}")
     for host in plan.other_hostnames:
-        print(f"hostname left alone (not in bunny.SITES): {host}")
+        print(f"hostname left alone (not in bunny.ZONES): {host}")
     for name, (have, wanted) in plan.settings.items():
         print(f"setting {name}: {json.dumps(have)} -> {json.dumps(wanted)}")
     for rule, guid in plan.write:
@@ -367,6 +461,9 @@ def shield_zone(site: bunny.Site) -> int | None:
 
 def configure(site: bunny.Site, *, apply_changes: bool) -> int:
     print(f"{site.name} ({site.hostname}):")
+    if site.pull_zone_id is None:
+        print('Skipped: not set up yet (RUNBOOK, "Setting the sync server up").')
+        return 0
     plan = make_plan(fetch_zone(site), site)
     show(plan)
     shield = shield_zone(site)
@@ -394,7 +491,7 @@ def configure(site: bunny.Site, *, apply_changes: bool) -> int:
 def run(args: argparse.Namespace) -> int:
     # Production goes first, so that a hostname moving to staging is free when staging adds it.
     status = 0
-    for site in bunny.SITES:
+    for site in bunny.ZONES:
         status = max(status, configure(site, apply_changes=args.apply))
     return status
 
