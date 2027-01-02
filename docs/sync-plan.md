@@ -1,6 +1,6 @@
 # Sync plan
 
-Status: proposed 2026-12-19. Step 1 and the edit tombstones (step 3) are done, and the billing guard (step 11) is installed but not yet tested on sync. Each step says when it's done, as in the 1.0 plan.
+Status: proposed 2026-12-19. Step 1, the edit tombstones (step 3) and the server's script (step 4) are done, and the billing guard (step 11) is installed but not yet tested on sync. Each step says when it's done, as in the 1.0 plan.
 
 This plan adds sync between browsers: a person's visits, ratings, notes and edits stay the same in every browser they use. It builds option 2 of "Sync between browsers, if it comes" in [decisions.md](decisions.md). Once every step is done, this file is deleted, and decisions.md keeps what was decided.
 
@@ -24,7 +24,7 @@ Set by the owner on 2026-12-18:
 - The browser derives two values from the code with HKDF-SHA-256 in WebCrypto:
   - the key, for AES-256-GCM, which never leaves the browser;
   - the token, 32 bytes, which the browser sends to the server as `Authorization: Bearer`.
-- The server names the copy by the SHA-256 of the token. It never sees the code or the key, and the copy's name can't be used to call the API.
+- The token's 32 bytes go in base64url without padding, 43 characters. The server names the copy by the SHA-256 of that text, in hex. It never sees the code or the key, and the copy's name can't be used to call the API.
 - Whoever has the code can read and change the data. The app says to keep the code, for example in a password manager: it also brings the data back if every browser loses it.
 
 ### The synced copy
@@ -36,7 +36,7 @@ Set by the owner on 2026-12-18:
 
 ### The server
 
-- A standalone Bunny Edge Script, about 150 lines, at `https://sync.leikkipuistokartta.fi`. It keeps no state of its own. The copies are in a private storage zone, `playgrounder-sync`, in Stockholm, Standard tier, with no replication. Only the script and `pg` have its password.
+- A standalone Bunny Edge Script, `web/sync/sync.ts`, at `https://sync.leikkipuistokartta.fi`. It keeps no state of its own. The copies are in a private storage zone, `playgrounder-sync`, in Stockholm, Standard tier, with no replication. Only the script and `pg` have its password.
 - The same script, pull zone and storage zone serve the site, staging and development (decision 1). The app uses the sync host on those three, and hides sync on any other address, such as a b-cdn.net one.
 - Its API. Every request has `Authorization: Bearer <token>`:
 
@@ -46,11 +46,11 @@ Set by the owner on 2026-12-18:
   | `PUT /v1/copy`, with `If-Match: <etag>` to replace or `If-None-Match: *` to create | 200 or 201 with the new `ETag`; 412 when the copy changed meanwhile; 413 over 1 MiB; 507 when the store is full |
   | `DELETE /v1/copy` | 204, or 404 |
 
-- The ETag is the SHA-256 of the stored bytes. Bunny's storage API has no conditional writes, so for a PUT the script reads the current file, checks the condition, then writes. Two writes within the same few tens of milliseconds can still lose one. The browser that lost still has its data, and writes it again at its next sync.
+- It refuses the rest: 400 for an empty body, 401 for a malformed token, 403 for another origin or none, 404 for another path, 405 for another method, and 428 for a PUT without one of the two conditions. All of these, and a body over 1 MiB, are refused before it calls storage. It answers 502 when storage fails.
+- The ETag is the SHA-256 of the stored bytes. Bunny's storage API has no conditional writes, and the docs of its S3 API list none for uploads (read 2027-01-02), so for a PUT the script reads the current file, checks the condition, then writes. Two writes within the same few tens of milliseconds can still lose one. The browser that lost still has its data, and writes it again at its next sync.
 - A copy's file is its name's first two hex digits as a folder, then the whole name: 256 folders. Creating a copy is refused when its folder holds 200, which caps the store at 51,200 copies, about 50 GB.
-- It refuses a malformed token, or a body over 1 MiB, before it calls storage.
 - CORS allows only the site's, staging's and development's origins (`http://localhost:5173`), and `Access-Control-Max-Age: 7200` spares most preflights. Every answer has `Cache-Control: no-store`.
-- The script loads no code from other hosts when it runs. If it needs the Bunny SDK, the SDK is bundled in at deploy.
+- The script loads no code from other hosts when it runs. It doesn't need the Bunny SDK, whose `serve` only calls the runtime's `Bunny.v1.serve`.
 
 ### Staging
 
@@ -211,12 +211,12 @@ Decided by the owner:
 
 ### Phase 2: The server
 
-4. **The script,** in `web/sync/` with a tsconfig of its own, as the service worker has, and its tests. Find out whether the runtime's own serve function makes the SDK unnecessary. If not, bundle the SDK at deploy.
+4. **The script** (done 2027-01-02), in `web/sync/` with a tsconfig of its own, as the service worker has, and its tests. The runtime's own serve function makes the SDK unnecessary, so the script is one file without dependencies or a build.
 
    Done when its tests pass in `npm run verify`.
 
 5. **Deploying and configuring it.**
-   - `pg sync-deploy` uploads the code, sets the storage password as a secret and the rest as variables, and publishes.
+   - `pg sync-deploy` uploads `web/sync/sync.ts`, sets the secret `STORAGE_PASSWORD` and the variable `STORAGE_URL` (`https://se.storage.bunnycdn.com/playgrounder-sync`), and publishes. Bunny's docs show TypeScript scripts: check that one uploaded through the API runs as it is. If not, strip its types at deploy.
    - `pg cdn-config` also manages the sync pull zone: its settings (European edges only, logs without the IP address's last part, the monthly bandwidth limit, the per-IP request limit, no caching, and the hostname with its certificate and HTTPS), and its edge rules, with the zone's own values in `settings()`, as staging's lower bandwidth limit is. The site's limits are there already (pull request #159).
    - A CI job deploys the script when `web/sync/` changes on `main`.
 

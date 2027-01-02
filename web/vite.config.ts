@@ -99,6 +99,6 @@ export default defineConfig({
   // The end-to-end tests run on `vite preview` and serve their own data, never staging's.
   preview: { proxy: {} },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'sync/**/*.test.ts'],
   },
 });
