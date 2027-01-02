@@ -1,0 +1,64 @@
+{
+  "maxCopyBytes": 1048576,
+  "backup": {
+    "format": "playgrounder-backup",
+    "version": 1,
+    "exportedAt": "2027-01-02T12:00:00.000Z",
+    "visits": [
+      {
+        "playgroundId": 1,
+        "dates": ["2026-12-24", "2027-01-01"],
+        "rating": 4,
+        "note": "Hyvä hiekkalaatikko",
+        "updatedAt": "2027-01-01T10:00:00.000Z"
+      },
+      {
+        "playgroundId": 9,
+        "dates": [],
+        "updatedAt": "2027-01-01T11:00:00.000Z",
+        "deleted": true
+      }
+    ],
+    "edits": [
+      {
+        "playgroundId": 42,
+        "op": "update",
+        "baseRev": 3,
+        "patch": {},
+        "updatedAt": "2027-01-02T09:00:00.000Z",
+        "deleted": true
+      }
+    ],
+    "settings": {}
+  },
+  "codes": [
+    {
+      "bytes": "000102030405060708090a0b0c0d0e0f",
+      "code": "00041-06105-0R3GG-28A1C-60T3GF",
+      "token": "JNMSjtOQzdeYwJNpvU18JHVBplgDJe_BrhGmyebIsSY",
+      "name": "6c52a73ddf5bc14874ab708d2a4ced4410aa3aeae779a2b4d9e03b8124f02259",
+      "copy": "Ab5FyyYFvza+veaEhCdIWfmp1fu0HKBwWuzM2NvvndFHWA0kIHl1Mh8kVgabj+5bRHkWzHTXsqLCYaQAqaiIR0cVFLj64FAD9LvghBD7IT4t2hmin/2CIzgOYC/XpGv9xJtbRzoRwgByVBDCbqRYeXkON8Ej2ZHwUsgF7NUHs1DgJTWVNj5XH1SreQGRHuwHe2++66WFnbsj8HOA4wfyEXCG+zZRLLGuSMtgu4x+iHXIfoKs1iqXMaAdNo7bpxOktJ8WIwwn6J0iworbsV6Kc1/Wo4GpBOx/iaEeVyP2oKm9mXORAeL/cNRsnifkGn523Vhhg02sHxcF+4Run9fjvJEcx60X2RhruGzbBbAVri66zFV3ZBilTQ=="
+    },
+    {
+      "bytes": "00000000000000000000000000000000",
+      "code": "00000-00000-00000-00000-000000",
+      "token": "O-0sG1R-gGUKkVXbqNwyKGSkm55StlZYvXVifXPQNMk",
+      "name": "6f47cba82e8e1161116a7cedb575a89942609dc5b16ab6286881718490f1ba9a",
+      "copy": "ATdHCP/3cZ3Vl57IdfPXXAX7N1g+IeBU88tpFYhlmlijVmPrJEvFZVv9pYffjcg/tUqowoiyYCSBJRBZB8hXUsZqxdKmaryv/YtcBcr0qciFAdYyCV+WFo/pooswZoR0Fk4MVkGd06BMqOBkegNXhayn3KwKJPgyRlnUxKnEETArYg/fKBOFBCmY84gr72Hzyu3ReLhBKRAT53PL7PYnk+RhlNNsRbLqpyhQ3WreS0tkgr+mkd5YiY3DvkrxdzXygAH1rj3kl+uSRlpYrUtPL7Gb5VryMspE7miXg6t85uKSpJBB4Ml8D2P6wdNm4iBqBHiSyWrG8+2W3TVSQnzWSzUwt4iYLjgrSP/uLgJBfTaZPA9on4gP+Q=="
+    },
+    {
+      "bytes": "ffffffffffffffffffffffffffffffff",
+      "code": "7ZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZZ",
+      "token": "gX7gpqc0qN-yHo13m7jw3ImysQeRSyUFMdspFEKbtXk",
+      "name": "f24d977cbcc0b9a947adad03310dc8070b32827f35e096787c9e3ee427801af1",
+      "copy": "AVrGpZRfFlAJESGRKYteVjXYPs4D5WkndGR2cYZKRO5uaweRFTN/cLfAicoWVDdZLVenuOBhDoZIc2lOXMN9sJnCgACd+mtJmB3nC/nVrrnwM74Nq/q0wW/+1GeN9SLYggyYkwMWGB/rxiwEW4W7idXCzPVmEYTaKJi66iNc74GXg+z23xQxwMDp3RPmjtg1QqIKAmd7C0z+xvUQStELLFdg+xOybBYIoWIcuKe5Q8EJ9X2x+r1Z3SP5ukPVyzPrXqxcMCH5O66pSFFb6autuzLFDW4MMWWSqf/ByiB3X61At2lzIWhvGOv4G5MiAXzonvzY0HpG5ay12l9s9qwFOQDjqgPru5FI1ueMGBMuSFiKF5VVNhcTqA=="
+    },
+    {
+      "bytes": "9f2c61d80b7e45a3c8f01d5e7a92b46c",
+      "code": "4Z5HG-XG2VY-8PHWH-W0XBS-X95D3C",
+      "token": "Lq0nSXwMVoYzV-GIXkulxRxc9virnfFUiVsnOPjgiUI",
+      "name": "b0e6a79d7fa7291da94cd05752df56c02d9380ccbd8d4f897bb0de1e68c2205b",
+      "copy": "AXkoBIKk1lRZyccwJ0GWIdRlWNtBkY937iRQ1S855ulVIeghhi8BWpsyY938pMHjrX6Gofdx48FI/TCK/jY0N6QxKB/Q47TqPwYpoGP6/r7AxVa5KiJ4p0Moz4qadW4jEuAKTfu2ID0RpFP692kaK6b2EEOi89hZsU0NRKxrM5dJ/zIYfB8h1lSdNY1ZWavi30TGg9pmeU/u+0KwE3TPOpq/TZjMMCmwJscAm3128XgbtjDnMuleDSlFuQM6uJPrUAYF9khpYBAfVCYqYBpmpSbI6ggEv6LwJb+/+/uG0WLbH+BQryo3H4gYM1ogcwO4dskA323M7XEZgJoVJMQnWkDv7MWC1i9P9rmShWzJeFWyS7tiHQFHnw=="
+    }
+  ]
+}

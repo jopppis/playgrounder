@@ -1,6 +1,6 @@
 # Sync plan
 
-Status: proposed 2026-12-19. Step 1, the edit tombstones (step 3) and the server's script (step 4) are done, and the billing guard (step 11) is installed but not yet tested on sync. Each step says when it's done, as in the 1.0 plan.
+Status: proposed 2026-12-19. Step 1, the edit tombstones (step 3), the server's script (step 4) and the code, keys and copy (step 7) are done, and the billing guard (step 11) is installed but not yet tested on sync. Each step says when it's done, as in the 1.0 plan.
 
 This plan adds sync between browsers: a person's visits, ratings, notes and edits stay the same in every browser they use. It builds option 2 of "Sync between browsers, if it comes" in [decisions.md](decisions.md). Once every step is done, this file is deleted, and decisions.md keeps what was decided.
 
@@ -20,8 +20,8 @@ Set by the owner on 2026-12-18:
 
 ### The sync code
 
-- "Turn on sync" makes a sync code: 128 random bits, shown as 26 characters of Crockford's base32, in groups. Reading a code ignores case and hyphens, and takes I and L as 1 and O as 0.
-- The browser derives two values from the code with HKDF-SHA-256 in WebCrypto:
+- "Turn on sync" makes a sync code: 128 random bits, shown as 26 characters of Crockford's base32, in groups: `4Z5HG-XG2VY-8PHWH-W0XBS-X95D3C`. The first character is at most 7. Reading a code ignores case, spaces and dashes, and takes I and L as 1 and O as 0.
+- The browser derives two values from the code's 16 bytes with HKDF-SHA-256 in WebCrypto, without a salt and with the `info` `playgrounder-sync key` or `playgrounder-sync token`:
   - the key, for AES-256-GCM, which never leaves the browser;
   - the token, 32 bytes, which the browser sends to the server as `Authorization: Bearer`.
 - The token's 32 bytes go in base64url without padding, 43 characters. The server names the copy by the SHA-256 of that text, in hex. It never sees the code or the key, and the copy's name can't be used to call the API.
@@ -30,9 +30,9 @@ Set by the owner on 2026-12-18:
 ### The synced copy
 
 - One copy per code: the backup file's JSON as `makeBackup` writes it, with the visits, their tombstones and the edits. It is compressed with `CompressionStream('gzip')`, then encrypted.
-- Its bytes: a format byte, the 12-byte IV, then AES-GCM's ciphertext with its tag. Each write has a new random IV.
+- Its bytes: a format byte, now 1, the 12-byte IV, then AES-GCM's ciphertext with its tag. Each write has a new random IV.
 - `exportedAt` is the time of the write.
-- At most 1 MiB. 10,000 visits take about 1.5 MB as JSON (`MAX_BYTES` in `web/src/store/backup.ts`), and gzip makes that several times smaller. The app checks the size before it uploads and says why it can't.
+- At most 1 MiB. 10,000 visits take about 1.5 MB as JSON (`MAX_BYTES` in `web/src/store/backup.ts`), and gzip makes that several times smaller. The app checks the size before it uploads and says why it can't. It unpacks at most `MAX_BYTES`, so that a small copy from someone else's code can't fill the browser's memory.
 
 ### The server
 
@@ -237,9 +237,9 @@ Decided by the owner:
 
 ### Phase 3: The app
 
-7. **The code, the keys and the copy,** in `web/src/store/`: making and reading codes, deriving the token and the key, and writing and reading a copy.
+7. **The code, the keys and the copy** (done 2027-01-02), in `web/src/store/sync-code.ts` and `sync-copy.ts`: making and reading codes, deriving the token and the key, and writing and reading a copy.
 
-   Done when the test vectors pass.
+   Done when the test vectors pass. They were made with Python's `cryptography`, apart from the app's code.
 
 8. **The sync itself:** when it syncs, the merge, the conditions and retries, the lock, the 30-day rewrite, the `sync` setting, and a status for the UI to show.
 

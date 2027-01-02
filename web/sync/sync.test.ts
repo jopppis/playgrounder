@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import vectors from '../../fixtures/sync.json';
 import { createHandler, MAX_BYTES, MAX_PER_FOLDER } from './sync';
 
 const STORAGE = 'https://storage.test/zone';
@@ -112,6 +113,12 @@ describe('PUT', () => {
     expect(await (await send('GET')).text()).toBe('copy');
   });
 
+  it.each(vectors.codes)('files the token of $code as the test vectors do', async (vector) => {
+    const headers = { 'If-None-Match': '*', Authorization: `Bearer ${vector.token}` };
+    expect((await send('PUT', headers, bytes('copy'))).status).toBe(201);
+    expect([...files.keys()]).toEqual([`/${vector.name.slice(0, 2)}/${vector.name}`]);
+  });
+
   it("doesn't create one over another", async () => {
     await create('first');
     expect((await create('second')).status).toBe(412);
@@ -148,6 +155,7 @@ describe('PUT', () => {
   });
 
   it('takes 1 MiB and no more', async () => {
+    expect(MAX_BYTES).toBe(vectors.maxCopyBytes);
     const put = (size: number) => send('PUT', { 'If-None-Match': '*' }, new Uint8Array(size));
     expect((await put(MAX_BYTES + 1)).status).toBe(413);
     expect(calls).toEqual([]);

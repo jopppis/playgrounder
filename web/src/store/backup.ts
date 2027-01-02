@@ -21,7 +21,7 @@ export const FORMAT = 'playgrounder-backup';
 export const VERSION = 1;
 
 /** Larger files are not backups. 10,000 visits take about 1.5 MB. */
-const MAX_BYTES = 10_000_000;
+export const MAX_BYTES = 10_000_000;
 
 /** A reminder shows once this many playgrounds have changed since the last backup. */
 export const REMIND_CHANGES = 10;
